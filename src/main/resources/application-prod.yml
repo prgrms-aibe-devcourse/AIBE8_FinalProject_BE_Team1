@@ -1,0 +1,13 @@
+# 배포 서버에서 실행할 때. 값은 서버 환경변수로 넣고 저장소에는 올리지 않는다
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}

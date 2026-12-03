@@ -1,0 +1,12 @@
+# 모든 환경에서 같은 설정. 환경마다 다른 값은 application-local.yml / application-prod.yml에 둔다
+spring:
+  application:
+    name: readme
+  profiles:
+    # 프로필을 지정하지 않으면 local로 실행한다. 배포 서버는 SPRING_PROFILES_ACTIVE=prod로 실행한다
+    default: local
+  config:
+    # 저장소 밖에 두는 비밀 값(API 키 등). .env.example을 복사해서 만든다
+    import: optional:file:.env[.properties]
+  jpa:
+    open-in-view: false
