@@ -64,7 +64,7 @@ refactor/20-order-service
 ```
 
 **저장소 설정**
-- [ ] main·dev 삭제 방지, 직접 push 금지, 승인 1명·`backend check` 통과 필수 (Branch protection) — 백엔드 CI 추가 후 설정
+- [x] main·dev 삭제 방지, 직접 push 금지, 승인 1명·`backend check` 통과 필수 (Branch protection)
 - [x] 병합된 기능 브랜치 자동 삭제
 - [x] 기본 브랜치를 dev로 변경
 

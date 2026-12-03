@@ -1,0 +1,16 @@
+# 내 컴퓨터에서 실행할 때. DB·Redis는 docker-compose.yml이 띄운 것을 쓴다 (테스트·CI도 같은 값)
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/readme
+    username: readme
+    password: readme
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+  data:
+    redis:
+      host: localhost
+      port: 6379

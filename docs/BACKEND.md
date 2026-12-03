@@ -6,6 +6,7 @@
 ## 실행
 
 ```bash
+cp .env.example .env   # 처음 한 번 (외부 API 키를 넣는 파일, Git에 올라가지 않음)
 docker compose up -d   # MySQL·Redis 켜기 (처음엔 이미지를 내려받느라 조금 걸린다)
 ./gradlew bootRun      # http://localhost:8080
 docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
@@ -34,5 +35,8 @@ docker compose up -d     # 테스트가 MySQL·Redis에 연결한다
 
 | 파일 | 용도 |
 | --- | --- |
+| `application.yml` | 모든 환경 공통. 프로필을 지정하지 않으면 `local`로 실행 |
+| `application-local.yml` | 내 컴퓨터·테스트·CI. `docker-compose.yml`의 MySQL·Redis에 연결 |
+| `application-prod.yml` | 배포 서버. 값은 서버 환경변수(`DB_URL` 등)로 넣는다 |
+| `.env` / `.env.example` | 외부 API 키 같은 비밀 값. `.env`는 Git에 올리지 않고, 키 이름만 `.env.example`에 적는다 |
 | `docker-compose.yml` | 로컬 MySQL(3306)·Redis(6379). 계정은 `readme` / `readme` (내 컴퓨터 전용) |
-| `src/test/resources/application.yml` | 테스트가 연결할 DB 주소. CI도 같은 값을 쓴다 |
