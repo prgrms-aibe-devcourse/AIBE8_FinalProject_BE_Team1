@@ -228,7 +228,7 @@ domain/member/
 | 요청 DTO | 일반 클래스, 입력값 검증(`@Valid`)은 요청 DTO에 |
 | 응답 DTO | `record`. **엔티티를 응답으로 직접 반환하지 않는다** |
 | enum 저장 | `@Enumerated(EnumType.STRING)` |
-| 생성 시각 | `createdAt`은 `@Column(nullable = false, updatable = false)` + `@PrePersist` |
+| 생성·수정 시각 | 엔티티는 `BaseEntity`를 상속한다 (`createdAt`·`updatedAt` 자동). 직접 만들지 않는다 |
 | 예외 | `BusinessException` + `ErrorCode`. 기존 코드를 먼저 찾아 재사용, 새 코드는 자기 도메인 구역에 추가 |
 | 공통 예외 처리 | `GlobalExceptionHandler`는 **팀장만 수정** (필요하면 PR에 이유) |
 | 다른 도메인 조회 | 그 도메인 **Service가 제공하는 메서드**로 조회 (다른 도메인 Repository 직접 호출 X) |
