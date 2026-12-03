@@ -64,7 +64,7 @@ refactor/20-order-service
 ```
 
 **저장소 설정**
-- [x] main·dev 삭제 방지, 직접 push 금지, 승인 1명·`frontend check` 통과 필수 (Branch protection)
+- [ ] main·dev 삭제 방지, 직접 push 금지, 승인 1명·`backend check` 통과 필수 (Branch protection) — 백엔드 CI 추가 후 설정
 - [x] 병합된 기능 브랜치 자동 삭제
 - [x] 기본 브랜치를 dev로 변경
 
@@ -117,7 +117,8 @@ Bearer 인증 방식을 설정했다.
 - [ ] 잘못된 입력값에 검증 오류를 응답한다.
 ```
 
-- GitHub Projects 보드: 할 일 → 진행 중 → 완료 (자동화 설정)
+- 이슈는 **「작업」 템플릿으로만** 만든다 (빈 이슈 버튼 없음). 템플릿에 보드가 지정돼 있어 자동으로 올라간다.
+- GitHub Projects 보드: 이슈 → 진행 중 → 완료 (자동화 설정)
 - 이슈 1개 = 브랜치 1개 = PR 1개
 
 ---
@@ -175,22 +176,48 @@ Closes #이슈번호
 
 ## 패키지 구조
 
-- **엔티티 하나당 패키지 하나**
+```
+com.readme
+├── global/              ← 기본 코드 (공통으로 쓰는 것) — 팀장만 수정
+│   ├── config/          SecurityConfig, RedisConfig, WebConfig(CORS), SwaggerConfig, SchedulingConfig
+│   ├── security/        JWT 필터, 토큰 발급, 로그인 사용자 꺼내기
+│   ├── exception/       GlobalExceptionHandler, ErrorCode, BusinessException
+│   ├── response/        ApiResponse, CursorResponse
+│   ├── entity/          BaseEntity
+│   └── external/        외부 API 호출, RSS 파싱 공통 코드
+│
+└── domain/              ← 각자 맡은 도메인 (괄호 안은 ERD 테이블)
+    ├── member/          영서   Member, MemberSetting, AccessLog    (member, member_setting, access_log)
+    ├── friend/          영서   Friend                              (friend)
+    ├── report/          영서   Report, Sanction                    (report, sanction)
+    ├── community/       영서   Post, Comment, Reaction             (post, comment, reaction) 자유게시판
+    ├── collect/         현정   Source, Article                     (source, article) 공통 수집·공통 글
+    ├── blog/            현정   엔티티 없음 — Article을 읽어 기술 블로그 목록을 보여 준다
+    ├── news/            태민   NewsArticle, NewsEvent, NewsTag, ArticleCategory, NewsdataCollectDetail
+    │                           (news_article, news_event, news_tag, article_category, newsdata_collect_detail)
+    ├── keyword/         태민   Keyword, KeywordAlias, Subscription (keyword, keyword_alias, subscription)
+    ├── collectlog/      지웅   CollectLog                          (collect_log) 수집 기록
+    ├── techfeed/        지웅   HnItem                              (hn_item) GeekNews는 Article에 저장
+    ├── job/             지웅   JobPosting, JobPostingCategory, JobPostingRegion
+    │                           (job_posting, job_posting_category, job_posting_region)
+    └── game/            영서   GameRecord, GameRating              (game_record, game_rating)
+```
+
+- **엔티티 하나당 패키지 하나**. 다른 엔티티에 딸린 엔티티 (`MemberSetting`, `JobPostingRegion` 등)는 주인 엔티티 패키지에 같이 둔다.
 - Controller, Service, Repository, Mapper, 엔티티, enum은 같은 패키지 / DTO만 `dto` 하위 패키지
 
 ```
-domain/
-└ member/
-   ├ Member.java
-   ├ MemberRole.java
-   ├ MemberController.java
-   ├ MemberService.java
-   ├ MemberRepository.java
-   ├ MemberMapper.java
-   └ dto/
-      ├ SignupRequest.java
-      └ MemberResponse.java
-global/   ← 공통 (예외, 보안, 설정)
+domain/member/
+├ Member.java
+├ MemberRole.java
+├ MemberSetting.java
+├ MemberController.java
+├ MemberService.java
+├ MemberRepository.java
+├ MemberMapper.java
+└ dto/
+   ├ SignupRequest.java
+   └ MemberResponse.java
 ```
 
 ## Backend 규칙
@@ -224,37 +251,6 @@ global/   ← 공통 (예외, 보안, 설정)
 - 경로 변수는 대상을 명확히: `{postId}` (O) `{id}` (X)
 - 공개 API에는 Swagger `@SecurityRequirements` 표시 (실제 허용은 SecurityConfig에서)
 - 본인 여부·권한은 URL과 별개로 **서버에서 검증**
-
-## Frontend 규칙 (`frontend/`)
-
-| 대상 | 규칙 | 예 |
-| --- | --- | --- |
-| 컴포넌트 파일 | PascalCase | `LoginForm.tsx` |
-| 훅 | `use` + 이름 | `useAuth` |
-| API 호출 | `api/` 계층에서만, `api/client.ts`의 `apiClient`로 보낸다 (컴포넌트에서 직접 fetch·axios 금지) | `api/member.ts` |
-| 외부 UI 라이브러리 | Monaco, xterm.js, cmdk는 각각 감싸는 컴포넌트 하나에서만 import | `NewsEditor.tsx`만 `monaco-editor`를 import |
-| 폴더 구조 | 아래 「폴더 구조」 | `domains/news/` |
-
-### 폴더 구조 (`frontend/src/`)
-
-```txt
-src/
-  api/          서버 요청. client.ts(axios 인스턴스) + 도메인별 파일(news.ts, member.ts)
-  vscode/       VSCode 모양 화면 틀. 레이아웃, 탐색기, 탭, 에디터, 터미널, 상태바, 아이콘
-  domains/
-    member/     회원 (가입, 로그인, 개인 설정)
-    news/       뉴스 (목록, 기사 → 코드 변환, 검색, 터미널 news 명령, 북마크·구독)
-    chat/       채팅·친구 (AI agent 창)
-    community/  커뮤니티
-    salary/     월급 현황
-    admin/      관리자
-  styles/       VSCode 색 변수 (theme.css)
-```
-
-- 도메인 담당자는 **자기 `domains/<도메인>/` 폴더**와 `api/<도메인>.ts`를 맡는다. 폴더마다 `README.md`에 맡는 기능과 화면 위치가 있다.
-- `vscode/`는 모든 도메인이 같이 쓰는 화면이다. 고칠 때는 PR에 이유를 적고 팀장 리뷰를 받는다.
-- `vscode/`는 도메인 코드를 가져다 화면에 놓을 수 있지만, 도메인끼리는 서로 import하지 않는다. 다른 도메인의 데이터가 필요하면 `api/`로 받는다.
-- 도메인이 `vscode/`에서 가져다 쓰는 것은 터미널 명령어 모양(`vscode/terminalCommand.ts`)뿐이다. 터미널 명령어 추가법은 docs/FRONTEND.md.
 
 ---
 
@@ -294,7 +290,5 @@ src/
 | 하드코딩한 숫자·문자열 | 뜻을 모르고, 바꿀 때 여러 곳 수정 | 이름 있는 상수 (`MAX_FILE_COUNT`) |
 | 주석 처리한 옛 코드, `TODO 나중에` 🔧 | 쌓여서 아무도 안 지운다 | 지우기 (Git에 남아 있다). 할 일은 이슈로 |
 | 키·비밀번호를 코드에 직접 작성 🔧 | 커밋하는 순간 유출 | `application-secret.properties` / 환경변수 |
-| 프론트 컴포넌트에서 직접 fetch·axios 🔧 | API 주소·에러 처리가 흩어진다 | `api/` 계층 함수만 사용 |
-| `any`, `@ts-ignore` 🔧 | 타입 검사가 꺼진다 | 정확한 타입 정의, 필요하면 이유를 PR에 |
 | `GlobalExceptionHandler` 등 공통 코드 임의 수정 | 모든 도메인에 영향 | 팀장에게 요청, PR에 이유 |
 | AI가 만든 코드를 이해 못 한 채 커밋 | 면접에서 설명 못 하고, 버그를 못 고친다 | 설명할 수 있을 때까지 읽고, 실행 결과 확인 후 커밋 ([CLAUDE.md](../CLAUDE.md)) |
