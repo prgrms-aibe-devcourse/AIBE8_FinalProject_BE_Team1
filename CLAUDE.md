@@ -25,7 +25,8 @@
   테스트로 자동 차단할 방법을 먼저 제안한다.
 
 ## 명령어
-- ./gradlew check / ./gradlew test / ./gradlew bootRun
+- docker compose up -d (MySQL·Redis, 테스트 전에 필요)
+- ./gradlew build / ./gradlew test / ./gradlew spotlessApply / ./gradlew bootRun
 
 ## 구조
 - 패키지 루트: com.readme

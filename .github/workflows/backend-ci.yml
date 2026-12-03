@@ -1,0 +1,58 @@
+# dev·main에 PR을 올리거나 병합될 때 백엔드 검사(컴파일·테스트·코드 모양)를 자동으로 실행한다.
+# 두 브랜치 모두 보호 규칙에서 이 검사(backend check) 통과를 요구한다
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+# 같은 PR에 새 커밋을 올리면 이전 검사는 멈추고 새 커밋만 검사한다
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: backend check
+    runs-on: ubuntu-latest
+
+    # 테스트가 연결할 MySQL·Redis. 값은 docker-compose.yml과 같다
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: readme
+          MYSQL_USER: readme
+          MYSQL_PASSWORD: readme
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # build = 컴파일 + 테스트 + spotlessCheck
+      - run: ./gradlew build
