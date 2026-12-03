@@ -3,6 +3,7 @@ name: 작업
 about: 기능, 버그 수정, 리팩토링, 문서, 설정 작업
 title: "<type>: 할 일"
 labels: ""
+projects: ["prgrms-aibe-devcourse/112"]
 ---
 
 ## 기능 설명
