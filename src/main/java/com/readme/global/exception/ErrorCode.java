@@ -28,7 +28,9 @@ public enum ErrorCode {
     DATA_CONFLICT_EXCEPTION(HttpStatus.CONFLICT, "다른 데이터와 충돌합니다."),
     INTERNAL_SERVER_ERROR_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
 
-// 회원·친구·신고·커뮤니티·게임 (영서)
+    // 회원·친구·신고·커뮤니티·게임 (영서)
+    DUPLICATE_EMAIL_EXCEPTION(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다."),
+    DUPLICATE_NICKNAME_EXCEPTION(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
 
 // 공통 수집·기술 블로그 (현정)
 
