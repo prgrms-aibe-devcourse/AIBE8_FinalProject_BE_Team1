@@ -11,3 +11,8 @@ spring:
     redis:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
+
+readme:
+  cors:
+    # 배포된 프론트 주소. 여러 개면 쉼표로 구분
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
