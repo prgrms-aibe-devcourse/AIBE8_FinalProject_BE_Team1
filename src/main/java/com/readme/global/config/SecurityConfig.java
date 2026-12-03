@@ -1,26 +1,33 @@
 package com.readme.global.config;
 
+import com.readme.global.exception.ErrorCode;
+import com.readme.global.exception.ErrorResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class SecurityConfig {
 
     private final List<String> allowedOrigins;
+    private final JsonMapper jsonMapper;
 
-    public SecurityConfig(@Value("${readme.cors.allowed-origins}") List<String> allowedOrigins) {
+    public SecurityConfig(@Value("${readme.cors.allowed-origins}") List<String> allowedOrigins, JsonMapper jsonMapper) {
         this.allowedOrigins = allowedOrigins;
+        this.jsonMapper = jsonMapper;
     }
 
     @Bean
@@ -39,10 +46,21 @@ public class SecurityConfig {
                         .authenticated()
                         .anyRequest()
                         .denyAll())
-                // 로그인하지 않은 요청은 401. 권한이 없는 요청은 기본값 403
-                .exceptionHandling(exception ->
-                        exception.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                // 로그인하지 않은 요청은 401, 권한이 없는 요청은 403. 응답 모양은 GlobalExceptionHandler와 같다
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint((request, response, e) ->
+                                writeErrorResponse(response, ErrorCode.UNAUTHORIZED_EXCEPTION))
+                        .accessDeniedHandler(
+                                (request, response, e) -> writeErrorResponse(response, ErrorCode.FORBIDDEN_EXCEPTION)));
         return http.build();
+    }
+
+    // Security 필터에서 막힌 요청은 컨트롤러까지 가지 않아 GlobalExceptionHandler를 거치지 않으므로 여기서 직접 쓴다
+    private void writeErrorResponse(HttpServletResponse response, ErrorCode errorCode) throws IOException {
+        response.setStatus(errorCode.getStatus().value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        jsonMapper.writeValue(response.getWriter(), ErrorResponse.from(errorCode));
     }
 
     private CorsConfigurationSource corsConfigurationSource() {

@@ -3,6 +3,7 @@ package com.readme.global.config;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,9 @@ class SecurityConfigTest {
 
     @Test
     void 로그인이_필요한_API는_로그인하지_않으면_401() throws Exception {
-        mockMvc.perform(get("/api/anything")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/anything"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED_EXCEPTION"));
     }
 
     @Test
@@ -46,7 +49,9 @@ class SecurityConfigTest {
     @Test
     @WithMockUser(roles = "USER")
     void 관리자_API는_일반_사용자면_403() throws Exception {
-        mockMvc.perform(get("/api/admin/anything")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/anything"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
     }
 
     @Test

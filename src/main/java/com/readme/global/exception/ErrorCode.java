@@ -1,0 +1,43 @@
+package com.readme.global.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+/**
+ * 서비스에서 던지는 모든 에러의 상태 코드와 메시지.
+ *
+ * <p>사용 규칙
+ * <ol>
+ *   <li>자기 도메인 구역 안에만 추가한다. 구역이 떨어져 있어서 Git 충돌이 나지 않는다.
+ *   <li>추가하기 전에 같은 뜻의 상수가 있는지 먼저 찾는다. (예: MEMBER_NOT_FOUND_EXCEPTION은 모든 도메인에서 재사용)
+ *   <li>던질 때는 {@code throw new BusinessException(ErrorCode.XXX_EXCEPTION);} 한 줄이면 된다.
+ * </ol>
+ */
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+    // 공통 (팀장)
+    INVALID_INPUT_EXCEPTION(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+    INVALID_JSON_EXCEPTION(HttpStatus.BAD_REQUEST, "요청 본문을 읽을 수 없습니다. JSON 형식을 확인해 주세요."),
+    INVALID_TYPE_EXCEPTION(HttpStatus.BAD_REQUEST, "경로 또는 쿼리 값의 타입이 올바르지 않습니다."),
+    UNAUTHORIZED_EXCEPTION(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    FORBIDDEN_EXCEPTION(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+    PATH_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED_EXCEPTION(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
+    DATA_CONFLICT_EXCEPTION(HttpStatus.CONFLICT, "다른 데이터와 충돌합니다."),
+    INTERNAL_SERVER_ERROR_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
+
+// 회원·친구·신고·커뮤니티·게임 (영서)
+
+// 공통 수집·기술 블로그 (현정)
+
+// 뉴스·키워드 (태민)
+
+// 수집 기록·테크 피드·채용공고 (지웅)
+
+;
+
+    private final HttpStatus status;
+    private final String message;
+}
