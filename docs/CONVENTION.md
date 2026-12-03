@@ -182,7 +182,7 @@ com.readme
 │   ├── config/          SecurityConfig, RedisConfig, WebConfig(CORS), SwaggerConfig, SchedulingConfig
 │   ├── security/        JWT 필터, 토큰 발급, 로그인 사용자 꺼내기
 │   ├── exception/       GlobalExceptionHandler, ErrorCode, BusinessException
-│   ├── response/        ApiResponse, CursorResponse
+│   ├── response/        CursorResponse (성공 응답은 DTO를 그대로 반환)
 │   ├── entity/          BaseEntity
 │   └── external/        외부 API 호출, RSS 파싱 공통 코드
 │
