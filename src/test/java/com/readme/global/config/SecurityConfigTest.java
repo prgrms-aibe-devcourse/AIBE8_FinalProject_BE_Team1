@@ -34,6 +34,12 @@ class SecurityConfigTest {
     }
 
     @Test
+    void Swagger_문서는_로그인_없이_열린다() throws Exception {
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+        mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    }
+
+    @Test
     void 로그인이_필요한_API는_로그인하지_않으면_401() throws Exception {
         mockMvc.perform(get("/api/anything"))
                 .andExpect(status().isUnauthorized())
