@@ -18,6 +18,8 @@ docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 배포 서버(prod)에서는 문서를 끈다.
 
 - 모든 API에는 기본으로 자물쇠(JWT 토큰 필요)가 붙는다. 오른쪽 위 **Authorize**에 Access Token을 넣으면 로그인한 상태로 호출된다.
+- 로그인이 필요한 API 시험하기: `POST /api/public/auth/signup`으로 가입 → `POST /api/public/auth/login` 응답의 `accessToken` 복사 → **Authorize**에 붙여 넣기 (15분 동안 유효)
+- 컨트롤러에서 로그인한 사용자는 `@AuthenticationPrincipal LoginMember loginMember`로 받는다. `loginMember.memberId()`가 회원 ID다.
 - 로그인 없이 쓰는 API(`/api/public/**`)는 메서드에 `@SecurityRequirements`를 붙여 자물쇠를 뺀다. 실제 허용 여부는 `SecurityConfig`가 정한다.
 
 ```java

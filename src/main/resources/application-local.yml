@@ -19,3 +19,6 @@ readme:
   cors:
     # 프론트 개발 서버 주소
     allowed-origins: http://localhost:5173
+  jwt:
+    # 내 컴퓨터 전용 서명 키. .env에 JWT_SECRET을 넣으면 그 값을 쓴다
+    secret: ${JWT_SECRET:local-only-jwt-secret-key-must-be-at-least-32-bytes}

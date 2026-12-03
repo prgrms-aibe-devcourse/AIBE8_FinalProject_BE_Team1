@@ -2,6 +2,8 @@ package com.readme.global.config;
 
 import com.readme.global.exception.ErrorCode;
 import com.readme.global.exception.ErrorResponse;
+import com.readme.global.security.JwtAuthenticationFilter;
+import com.readme.global.security.JwtProvider;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +18,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -26,10 +29,15 @@ public class SecurityConfig {
 
     private final List<String> allowedOrigins;
     private final JsonMapper jsonMapper;
+    private final JwtProvider jwtProvider;
 
-    public SecurityConfig(@Value("${readme.cors.allowed-origins}") List<String> allowedOrigins, JsonMapper jsonMapper) {
+    public SecurityConfig(
+            @Value("${readme.cors.allowed-origins}") List<String> allowedOrigins,
+            JsonMapper jsonMapper,
+            JwtProvider jwtProvider) {
         this.allowedOrigins = allowedOrigins;
         this.jsonMapper = jsonMapper;
+        this.jwtProvider = jwtProvider;
     }
 
     @Bean
@@ -57,6 +65,8 @@ public class SecurityConfig {
                                 writeErrorResponse(response, ErrorCode.UNAUTHORIZED_EXCEPTION))
                         .accessDeniedHandler(
                                 (request, response, e) -> writeErrorResponse(response, ErrorCode.FORBIDDEN_EXCEPTION)));
+        // 경로 규칙을 검사하기 전에 Access Token으로 로그인한 사용자를 찾는다
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

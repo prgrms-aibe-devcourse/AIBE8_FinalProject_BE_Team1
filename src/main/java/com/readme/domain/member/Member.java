@@ -66,6 +66,10 @@ public class Member extends BaseEntity {
         this.role = MemberRole.USER;
     }
 
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
     // 이메일로 가입한 회원. 비밀번호는 암호화한 값을 받는다
     public static Member createByEmail(String email, String encodedPassword, String nickname, String friendCode) {
         return new Member(email, encodedPassword, nickname, friendCode);

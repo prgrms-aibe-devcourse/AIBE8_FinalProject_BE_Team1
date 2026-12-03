@@ -23,6 +23,18 @@ public class MemberService {
     private final MemberMapper memberMapper;
     private final PasswordEncoder passwordEncoder;
 
+    public MemberResponse getMyInfo(Long memberId) {
+        return memberMapper.toResponse(getMember(memberId));
+    }
+
+    // 다른 도메인도 회원을 가져올 때 이 메서드를 쓴다 (MemberRepository를 직접 부르지 않는다)
+    public Member getMember(Long memberId) {
+        return memberRepository
+                .findById(memberId)
+                .filter(member -> !member.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND_EXCEPTION));
+    }
+
     @Transactional
     public MemberResponse createMember(SignupRequest request) {
         validateNewEmail(request.getEmail());
