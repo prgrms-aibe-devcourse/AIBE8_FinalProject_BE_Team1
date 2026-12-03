@@ -12,6 +12,20 @@ docker compose up -d   # MySQL·Redis 켜기 (처음엔 이미지를 내려받�
 docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 ```
 
+## API 문서 (Swagger)
+
+서버를 켜고 <http://localhost:8080/swagger-ui/index.html>을 연다. 컨트롤러를 만들면 문서가 자동으로 생기고, 화면에서 바로 요청을 보내 볼 수 있다.
+배포 서버(prod)에서는 문서를 끈다.
+
+- 모든 API에는 기본으로 자물쇠(JWT 토큰 필요)가 붙는다. 오른쪽 위 **Authorize**에 Access Token을 넣으면 로그인한 상태로 호출된다.
+- 로그인 없이 쓰는 API(`/api/public/**`)는 메서드에 `@SecurityRequirements`를 붙여 자물쇠를 뺀다. 실제 허용 여부는 `SecurityConfig`가 정한다.
+
+```java
+@SecurityRequirements
+@GetMapping("/api/public/news")
+public List<NewsResponse> getNews() { ... }
+```
+
 ## 검사 (CI)
 
 dev·main에 PR을 올리면 GitHub Actions(`.github/workflows/backend-ci.yml`)가 `./gradlew build`를 실행한다.

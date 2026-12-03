@@ -40,6 +40,9 @@ public class SecurityConfig {
                 // /error는 서버가 에러 응답을 만들 때 내부에서 거치는 경로라 막으면 에러가 401로 바뀐다
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/api/public/**", "/error")
                         .permitAll()
+                        // Swagger 문서 화면. prod에서는 application-prod.yml에서 문서 자체를 끈다
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**")
+                        .permitAll()
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
                         .requestMatchers("/api/**")
