@@ -117,8 +117,8 @@ Bearer 인증 방식을 설정했다.
 - [ ] 잘못된 입력값에 검증 오류를 응답한다.
 ```
 
-- 이슈는 **「작업 이슈」 템플릿으로만** 만든다 (빈 이슈 버튼 없음). 템플릿에 보드가 지정돼 있어 자동으로 올라간다.
-- GitHub Projects 보드: 이슈 → 진행 중 → 완료 (자동화 설정)
+- 이슈는 **「작업 이슈」 템플릿으로** 만든다 (빈 이슈 버튼 없음).
+- GitHub Projects 보드 「README (최종 프로젝트) BE」: 새 이슈는 자동으로 올라가고, 이슈 → 진행 중 → 완료 (자동화 설정)
 - 이슈 1개 = 브랜치 1개 = PR 1개
 
 ---
@@ -233,7 +233,7 @@ domain/member/
 | 공통 예외 처리 | `GlobalExceptionHandler`는 **팀장만 수정** (필요하면 PR에 이유) |
 | 다른 도메인 조회 | 그 도메인 **Service가 제공하는 메서드**로 조회 (다른 도메인 Repository 직접 호출 X) |
 | 트랜잭션 | Service 클래스에 `@Transactional(readOnly = true)`, 쓰기 메서드에만 `@Transactional` |
-| 포맷 | 들여쓰기 공백 4칸, 메서드 사이 빈 줄 1줄, 포매터 설정 파일은 저장소에 공유 |
+| 포맷 | Spotless(Palantir Java Format)가 정한다. 커밋 전 `./gradlew spotlessApply`, CI가 `spotlessCheck`로 검사 |
 
 ## API 경로
 
