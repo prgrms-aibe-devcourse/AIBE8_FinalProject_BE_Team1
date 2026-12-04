@@ -23,6 +23,7 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
     private final PasswordEncoder passwordEncoder;
+    private final BannedNicknameChecker bannedNicknameChecker;
 
     public MemberResponse getMyInfo(Long memberId) {
         return memberMapper.toResponse(getMember(memberId));
@@ -42,7 +43,9 @@ public class MemberService {
     }
 
     public AvailabilityResponse checkNickname(String nickname) {
-        return new AvailabilityResponse(!memberRepository.existsByNickname(nickname));
+        boolean available =
+                !bannedNicknameChecker.containsBannedWord(nickname) && !memberRepository.existsByNickname(nickname);
+        return new AvailabilityResponse(available);
     }
 
     @Transactional
@@ -65,6 +68,9 @@ public class MemberService {
     }
 
     private void validateNewNickname(String nickname) {
+        if (bannedNicknameChecker.containsBannedWord(nickname)) {
+            throw new BusinessException(ErrorCode.BANNED_NICKNAME_EXCEPTION);
+        }
         if (memberRepository.existsByNickname(nickname)) {
             throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME_EXCEPTION);
         }
