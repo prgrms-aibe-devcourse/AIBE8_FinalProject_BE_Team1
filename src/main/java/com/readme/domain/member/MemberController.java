@@ -1,12 +1,17 @@
 package com.readme.domain.member;
 
 import com.readme.domain.member.dto.MemberResponse;
+import com.readme.domain.member.dto.WithdrawRequest;
 import com.readme.global.security.LoginMember;
+import com.readme.global.security.RefreshTokenCookie;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -16,6 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
     private final MemberService memberService;
+    private final RefreshTokenCookie refreshTokenCookie;
+
+    @Operation(summary = "회원 탈퇴", description = "이메일 가입 회원은 비밀번호를 보낸다. 모든 기기에서 로그아웃된다")
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> withdraw(
+            @AuthenticationPrincipal LoginMember loginMember, @RequestBody(required = false) WithdrawRequest request) {
+        memberService.withdraw(loginMember.memberId(), request == null ? null : request.password());
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
+                .build();
+    }
 
     @Operation(summary = "내 정보 조회")
     @GetMapping("/me")

@@ -75,6 +75,19 @@ public class Member extends BaseEntity {
         return deletedAt != null;
     }
 
+    // 탈퇴: 2주 안에는 deletedAt을 지우면 복구된다
+    public void withdraw(LocalDateTime now) {
+        deletedAt = now;
+    }
+
+    // 탈퇴 2주 뒤: 개인정보를 비워 같은 이메일·닉네임을 다시 쓸 수 있게 한다
+    public void clearPersonalInfo() {
+        email = null;
+        nickname = null;
+        password = null;
+        googleId = null;
+    }
+
     public boolean isLocked(LocalDateTime now) {
         return lockedUntil != null && now.isBefore(lockedUntil);
     }
