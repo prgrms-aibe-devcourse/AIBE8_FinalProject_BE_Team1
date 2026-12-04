@@ -6,6 +6,9 @@ import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import com.readme.global.security.JwtProvider;
 import com.readme.global.security.RefreshTokenStore;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,11 +25,16 @@ public class AuthService {
     private final RefreshTokenStore refreshTokenStore;
 
     // 이메일이 없는지, 비밀번호가 틀렸는지, 탈퇴했는지는 구분해서 알려 주지 않는다
+    // 실패 횟수는 예외를 던져도 저장해야 하므로 BusinessException으로는 되돌리지 않는다
+    @Transactional(noRollbackFor = BusinessException.class)
     public LoginResult login(LoginRequest request) {
         Member member = memberRepository
                 .findByEmail(request.getEmail())
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED_EXCEPTION));
-        validateLoginable(member, request.getPassword());
+        LocalDateTime now = LocalDateTime.now();
+        validateNotLocked(member, now);
+        validateLoginable(member, request.getPassword(), now);
+        member.resetLoginFailure();
 
         String accessToken =
                 jwtProvider.createAccessToken(member.getId(), member.getRole().name());
@@ -60,11 +68,30 @@ public class AuthService {
         }
     }
 
-    private void validateLoginable(Member member, String rawPassword) {
+    // 잠겨 있으면 비밀번호가 맞아도 막고, 실패 횟수도 늘리지 않는다
+    private void validateNotLocked(Member member, LocalDateTime now) {
+        if (member.isLocked(now)) {
+            throw lockedException(member);
+        }
+    }
+
+    private void validateLoginable(Member member, String rawPassword, LocalDateTime now) {
         boolean passwordMatches =
                 member.getPassword() != null && passwordEncoder.matches(rawPassword, member.getPassword());
-        if (!passwordMatches || member.isDeleted()) {
+        if (!passwordMatches) {
+            member.recordLoginFailure(now);
+            throw member.isLocked(now)
+                    ? lockedException(member)
+                    : new BusinessException(ErrorCode.LOGIN_FAILED_EXCEPTION);
+        }
+        if (member.isDeleted()) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED_EXCEPTION);
         }
+    }
+
+    private BusinessException lockedException(Member member) {
+        String unlockAt =
+                member.getLockedUntil().truncatedTo(ChronoUnit.SECONDS).toString();
+        return new BusinessException(ErrorCode.LOGIN_LOCKED_EXCEPTION, Map.of("unlockAt", unlockAt));
     }
 }
