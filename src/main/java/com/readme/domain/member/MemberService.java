@@ -1,5 +1,6 @@
 package com.readme.domain.member;
 
+import com.readme.domain.member.dto.AvailabilityResponse;
 import com.readme.domain.member.dto.MemberResponse;
 import com.readme.domain.member.dto.SignupRequest;
 import com.readme.global.exception.BusinessException;
@@ -33,6 +34,15 @@ public class MemberService {
                 .findById(memberId)
                 .filter(member -> !member.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND_EXCEPTION));
+    }
+
+    // 탈퇴 후 2주가 안 지난 회원도 아직 이메일·닉네임을 갖고 있으므로 쓸 수 없다고 답한다
+    public AvailabilityResponse checkEmail(String email) {
+        return new AvailabilityResponse(!memberRepository.existsByEmail(email));
+    }
+
+    public AvailabilityResponse checkNickname(String nickname) {
+        return new AvailabilityResponse(!memberRepository.existsByNickname(nickname));
     }
 
     @Transactional
