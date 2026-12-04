@@ -5,7 +5,12 @@ import com.readme.domain.member.dto.MemberResponse;
 import com.readme.domain.member.dto.SignupRequest;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import com.readme.global.security.RefreshTokenStore;
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +29,7 @@ public class MemberService {
     private final MemberMapper memberMapper;
     private final PasswordEncoder passwordEncoder;
     private final BannedNicknameChecker bannedNicknameChecker;
+    private final RefreshTokenStore refreshTokenStore;
 
     public MemberResponse getMyInfo(Long memberId) {
         return memberMapper.toResponse(getMember(memberId));
@@ -61,9 +67,62 @@ public class MemberService {
         return memberMapper.toResponse(memberRepository.save(member));
     }
 
+    // 탈퇴하고 2주 안이면 이메일이 아직 남아 있다 → 다시 가입하지 못하게 따로 알려 준다
     private void validateNewEmail(String email) {
-        if (memberRepository.existsByEmail(email)) {
-            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL_EXCEPTION);
+        memberRepository.findByEmail(email).ifPresent(member -> {
+            throw new BusinessException(
+                    member.isDeleted() ? ErrorCode.WITHDRAWN_EMAIL_EXCEPTION : ErrorCode.DUPLICATE_EMAIL_EXCEPTION);
+        });
+    }
+
+    // 같은 닉네임이면 바꾸지 않는다 (7일 제한도 시작하지 않는다)
+    @Transactional
+    public MemberResponse changeNickname(Long memberId, String nickname) {
+        Member member = getMember(memberId);
+        if (nickname.equals(member.getNickname())) {
+            return memberMapper.toResponse(member);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        validateNicknameChangeable(member, now);
+        validateNewNickname(nickname);
+        member.changeNickname(nickname, now);
+        return memberMapper.toResponse(member);
+    }
+
+    // 이메일 가입 회원은 비밀번호를 확인한다. 구글로만 가입한 회원은 비밀번호가 없다
+    @Transactional
+    public void withdraw(Long memberId, String rawPassword) {
+        Member member = getMember(memberId);
+        validatePassword(member, rawPassword);
+        member.withdraw(LocalDateTime.now());
+        refreshTokenStore.deleteAll(memberId);
+    }
+
+    // 매일 스케줄러가 부른다. 탈퇴한 지 2주가 지난 회원의 개인정보를 비운다
+    @Transactional
+    public int clearWithdrawnMembers(LocalDateTime now) {
+        List<Member> members =
+                memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(Member.WITHDRAWAL_GRACE_PERIOD));
+        members.forEach(Member::clearPersonalInfo);
+        return members.size();
+    }
+
+    private void validateNicknameChangeable(Member member, LocalDateTime now) {
+        if (!member.canChangeNickname(now)) {
+            String changeableAt = member.getNicknameChangeableAt()
+                    .truncatedTo(ChronoUnit.SECONDS)
+                    .toString();
+            throw new BusinessException(
+                    ErrorCode.NICKNAME_CHANGE_TOO_SOON_EXCEPTION, Map.of("changeableAt", changeableAt));
+        }
+    }
+
+    private void validatePassword(Member member, String rawPassword) {
+        if (member.getPassword() == null) {
+            return;
+        }
+        if (rawPassword == null || !passwordEncoder.matches(rawPassword, member.getPassword())) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH_EXCEPTION);
         }
     }
 

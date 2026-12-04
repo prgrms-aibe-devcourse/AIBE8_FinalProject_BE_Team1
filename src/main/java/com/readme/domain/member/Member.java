@@ -25,6 +25,10 @@ public class Member extends BaseEntity {
     private static final int LOCK_THRESHOLD = 5;
     private static final Duration FIRST_LOCK_DURATION = Duration.ofMinutes(10);
     private static final Duration NEXT_LOCK_DURATION = Duration.ofMinutes(30);
+    // 회원·계정 정책: 탈퇴 후 2주 안에는 복구할 수 있고, 같은 이메일로 다시 가입할 수 없다
+    public static final Duration WITHDRAWAL_GRACE_PERIOD = Duration.ofDays(14);
+    // 회원·계정 정책: 닉네임은 일주일에 한 번 바꿀 수 있다
+    private static final Duration NICKNAME_CHANGE_INTERVAL = Duration.ofDays(7);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,6 +77,42 @@ public class Member extends BaseEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    // 탈퇴: 2주 안에는 deletedAt을 지우면 복구된다
+    public void withdraw(LocalDateTime now) {
+        deletedAt = now;
+    }
+
+    public boolean isRestorable(LocalDateTime now) {
+        return deletedAt != null && now.isBefore(deletedAt.plus(WITHDRAWAL_GRACE_PERIOD));
+    }
+
+    public void restore() {
+        deletedAt = null;
+    }
+
+    // 탈퇴 2주 뒤: 개인정보를 비워 같은 이메일·닉네임을 다시 쓸 수 있게 한다
+    public void clearPersonalInfo() {
+        email = null;
+        nickname = null;
+        password = null;
+        googleId = null;
+    }
+
+    // 한 번도 바꾸지 않았으면(가입 직후) 바로 바꿀 수 있다
+    public LocalDateTime getNicknameChangeableAt() {
+        return nicknameUpdatedAt == null ? null : nicknameUpdatedAt.plus(NICKNAME_CHANGE_INTERVAL);
+    }
+
+    public boolean canChangeNickname(LocalDateTime now) {
+        LocalDateTime changeableAt = getNicknameChangeableAt();
+        return changeableAt == null || !now.isBefore(changeableAt);
+    }
+
+    public void changeNickname(String nickname, LocalDateTime now) {
+        this.nickname = nickname;
+        this.nicknameUpdatedAt = now;
     }
 
     public boolean isLocked(LocalDateTime now) {
