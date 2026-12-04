@@ -22,9 +22,15 @@ git status
 git add <관련 파일>
 git commit -m "feat: 회원가입 API 구현"
 
-# 4. 원격에 올리기 → GitHub에서 dev 대상으로 PR
+# 4. 이슈 정리 작성 → 커밋 (docs/issues/12-member-signup.md)
+git add docs/issues/12-member-signup.md
+git commit -m "docs: 회원가입 이슈 정리"
+
+# 5. 원격에 올리기 → GitHub에서 dev 대상으로 PR
 git push -u origin feat/12-member-signup
 ```
+
+> 4번 이슈 정리는 [docs/issues/README.md](issues/README.md)의 규칙과 양식으로 쓴다. Claude Code를 쓰면 `/issue-note`로 초안을 만들 수 있다.
 
 ### 상황별 명령어
 
@@ -148,6 +154,7 @@ Closes #이슈번호
 | 다른 사람 도메인 코드를 고친 PR | 그 도메인 담당자가 승인 |
 | 공통 코드·다른 도메인이 쓰는 API를 바꾼 PR | 영향받는 담당자가 승인 |
 
+- PR에는 **이슈 정리 문서(`docs/issues/<이슈번호>-<기능명>.md`)를 같이 넣는다.** 리뷰어는 이 문서를 먼저 읽는다.
 - 병합 방식: **Squash and merge** (PR 하나 = dev 커밋 하나)
 - `Closes #번호` → 병합 시 이슈 자동 종료 (기본 브랜치가 dev여야 동작)
 - 충돌은 PR 올린 사람이 해결하되, **같이 고친 팀원과 확인하며** 해결
