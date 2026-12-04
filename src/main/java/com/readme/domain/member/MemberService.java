@@ -8,7 +8,9 @@ import com.readme.global.exception.ErrorCode;
 import com.readme.global.security.RefreshTokenStore;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -73,6 +75,20 @@ public class MemberService {
         });
     }
 
+    // 같은 닉네임이면 바꾸지 않는다 (7일 제한도 시작하지 않는다)
+    @Transactional
+    public MemberResponse changeNickname(Long memberId, String nickname) {
+        Member member = getMember(memberId);
+        if (nickname.equals(member.getNickname())) {
+            return memberMapper.toResponse(member);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        validateNicknameChangeable(member, now);
+        validateNewNickname(nickname);
+        member.changeNickname(nickname, now);
+        return memberMapper.toResponse(member);
+    }
+
     // 이메일 가입 회원은 비밀번호를 확인한다. 구글로만 가입한 회원은 비밀번호가 없다
     @Transactional
     public void withdraw(Long memberId, String rawPassword) {
@@ -89,6 +105,16 @@ public class MemberService {
                 memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(Member.WITHDRAWAL_GRACE_PERIOD));
         members.forEach(Member::clearPersonalInfo);
         return members.size();
+    }
+
+    private void validateNicknameChangeable(Member member, LocalDateTime now) {
+        if (!member.canChangeNickname(now)) {
+            String changeableAt = member.getNicknameChangeableAt()
+                    .truncatedTo(ChronoUnit.SECONDS)
+                    .toString();
+            throw new BusinessException(
+                    ErrorCode.NICKNAME_CHANGE_TOO_SOON_EXCEPTION, Map.of("changeableAt", changeableAt));
+        }
     }
 
     private void validatePassword(Member member, String rawPassword) {
