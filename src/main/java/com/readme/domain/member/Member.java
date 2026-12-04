@@ -25,6 +25,8 @@ public class Member extends BaseEntity {
     private static final int LOCK_THRESHOLD = 5;
     private static final Duration FIRST_LOCK_DURATION = Duration.ofMinutes(10);
     private static final Duration NEXT_LOCK_DURATION = Duration.ofMinutes(30);
+    // 회원·계정 정책: 탈퇴 후 2주 안에는 복구할 수 있고, 같은 이메일로 다시 가입할 수 없다
+    public static final Duration WITHDRAWAL_GRACE_PERIOD = Duration.ofDays(14);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -73,6 +75,27 @@ public class Member extends BaseEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    // 탈퇴: 2주 안에는 deletedAt을 지우면 복구된다
+    public void withdraw(LocalDateTime now) {
+        deletedAt = now;
+    }
+
+    public boolean isRestorable(LocalDateTime now) {
+        return deletedAt != null && now.isBefore(deletedAt.plus(WITHDRAWAL_GRACE_PERIOD));
+    }
+
+    public void restore() {
+        deletedAt = null;
+    }
+
+    // 탈퇴 2주 뒤: 개인정보를 비워 같은 이메일·닉네임을 다시 쓸 수 있게 한다
+    public void clearPersonalInfo() {
+        email = null;
+        nickname = null;
+        password = null;
+        googleId = null;
     }
 
     public boolean isLocked(LocalDateTime now) {
