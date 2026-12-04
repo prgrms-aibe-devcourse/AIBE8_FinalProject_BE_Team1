@@ -30,4 +30,15 @@ public class RefreshTokenCookie {
                 .maxAge(refreshTokenExpiration)
                 .build();
     }
+
+    // 같은 이름·경로에 Max-Age=0을 보내면 브라우저가 쿠키를 지운다
+    public ResponseCookie expire() {
+        return ResponseCookie.from(NAME, "")
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("Strict")
+                .path(PATH)
+                .maxAge(0)
+                .build();
+    }
 }

@@ -34,6 +34,32 @@ public class AuthService {
         return new LoginResult(accessToken, refreshToken);
     }
 
+    // 쓴 Refresh Token은 지우고 새로 준다. 훔친 토큰을 다시 쓸 수 없게 한다
+    public LoginResult reissue(String refreshToken) {
+        if (refreshToken == null) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN_EXCEPTION);
+        }
+        Long memberId = refreshTokenStore
+                .getMemberIdAndDelete(refreshToken)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN_EXCEPTION));
+        Member member = memberRepository
+                .findById(memberId)
+                .filter(found -> !found.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN_EXCEPTION));
+
+        String accessToken =
+                jwtProvider.createAccessToken(member.getId(), member.getRole().name());
+        String newRefreshToken = refreshTokenStore.createRefreshToken(member.getId());
+        return new LoginResult(accessToken, newRefreshToken);
+    }
+
+    // 이미 로그아웃된 상태(쿠키 없음)도 결과가 같으므로 예외를 던지지 않는다
+    public void logout(String refreshToken) {
+        if (refreshToken != null) {
+            refreshTokenStore.delete(refreshToken);
+        }
+    }
+
     private void validateLoginable(Member member, String rawPassword) {
         boolean passwordMatches =
                 member.getPassword() != null && passwordEncoder.matches(rawPassword, member.getPassword());

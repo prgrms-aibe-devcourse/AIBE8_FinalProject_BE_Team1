@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,5 +46,29 @@ public class AuthController {
                         HttpHeaders.SET_COOKIE,
                         refreshTokenCookie.create(result.refreshToken()).toString())
                 .body(new LoginResponse(result.accessToken()));
+    }
+
+    @Operation(summary = "토큰 재발급", description = "Refresh Token 쿠키로 새 Access Token을 받는다. Refresh Token도 새로 바뀐다")
+    @SecurityRequirements
+    @PostMapping("/reissue")
+    public ResponseEntity<LoginResponse> reissue(
+            @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
+        LoginResult result = authService.reissue(refreshToken);
+        return ResponseEntity.ok()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        refreshTokenCookie.create(result.refreshToken()).toString())
+                .body(new LoginResponse(result.accessToken()));
+    }
+
+    @Operation(summary = "로그아웃", description = "Refresh Token을 지우고 쿠키를 만료시킨다. 쿠키가 없어도 204")
+    @SecurityRequirements
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken) {
+        authService.logout(refreshToken);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
+                .build();
     }
 }
