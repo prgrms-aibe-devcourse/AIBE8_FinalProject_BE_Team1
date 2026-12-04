@@ -47,6 +47,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # PR에 이슈 정리(docs/issues/<브랜치에서 type을 뺀 이름>.md)가 있어야 한다. 빌드 전에 먼저 확인한다
+      # dev → main 배포 PR은 이슈 하나에 해당하지 않아서 검사하지 않는다
+      - name: 이슈 정리 확인
+        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        run: |
+          note="docs/issues/${GITHUB_HEAD_REF#*/}.md"
+          if [ ! -f "$note" ]; then
+            echo "::error::$note 파일이 없습니다. docs/issues/README.md를 보고 작성하세요 (Claude Code: /issue-note)."
+            exit 1
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
