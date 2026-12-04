@@ -11,6 +11,27 @@
 - 양식: [TEMPLATE.md](TEMPLATE.md)
 - Claude Code를 쓰면 `/issue-note`로 초안을 만들 수 있다. 초안은 반드시 직접 읽고 고친다.
 
+## 사용법
+
+### Claude Code로 쓸 때
+
+```
+1. 기능 브랜치에서 코드 작업을 끝낸다            예) feat/31-nickname-banned-words
+2. 저장소 폴더에서 Claude Code를 켜고 입력한다    /issue-note
+3. Claude가 이슈·변경 코드를 읽고 초안을 쓴다     → docs/issues/31-nickname-banned-words.md
+4. 초안을 읽고 고친다. 「(작성자가 채우기)」는 직접 채운다
+5. 커밋해서 코드와 같은 PR에 넣는다
+```
+
+- "PR 올려 줘"라고만 해도 Claude가 이 스킬을 먼저 실행한다 (CLAUDE.md 「PR을 올리기 전에」).
+- 명령어 이름은 스킬 폴더 이름(`.claude/skills/issue-note/`)에서 정해진다. 따로 설치·등록하지 않는다.
+- `/issue-note`가 목록에 없으면: 최신 dev를 받았는지(`git pull`), 저장소 폴더 안에서 Claude Code를 켰는지 확인한다.
+
+### 직접 쓸 때
+
+1. [TEMPLATE.md](TEMPLATE.md)를 복사해 `docs/issues/<브랜치에서 type을 뺀 이름>.md`로 저장한다.
+2. 아래 작성 규칙대로 채우고, 해당 없는 칸은 지운다.
+
 ## 작성 규칙
 
 1. **흐름이 먼저, 코드는 나중에.** 흐름만 읽어도 무슨 일이 일어나는지 알 수 있게 쓴다.
