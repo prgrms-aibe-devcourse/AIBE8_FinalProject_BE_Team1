@@ -10,3 +10,9 @@ spring:
     import: optional:file:.env[.properties]
   jpa:
     open-in-view: false
+
+readme:
+  jwt:
+    # 회원·계정 정책: Access Token 15분, Refresh Token 14일
+    access-token-expiration: 15m
+    refresh-token-expiration: 14d
