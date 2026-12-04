@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,6 +21,10 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Member extends BaseEntity {
+
+    private static final int LOCK_THRESHOLD = 5;
+    private static final Duration FIRST_LOCK_DURATION = Duration.ofMinutes(10);
+    private static final Duration NEXT_LOCK_DURATION = Duration.ofMinutes(30);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -68,6 +73,25 @@ public class Member extends BaseEntity {
 
     public boolean isDeleted() {
         return deletedAt != null;
+    }
+
+    public boolean isLocked(LocalDateTime now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
+    }
+
+    // 회원·계정 정책: 5번째 실패에 10분, 그 뒤로는 실패할 때마다 30분 잠근다. 성공해야 횟수가 0이 된다
+    public void recordLoginFailure(LocalDateTime now) {
+        loginFailCount++;
+        if (loginFailCount == LOCK_THRESHOLD) {
+            lockedUntil = now.plus(FIRST_LOCK_DURATION);
+        } else if (loginFailCount > LOCK_THRESHOLD) {
+            lockedUntil = now.plus(NEXT_LOCK_DURATION);
+        }
+    }
+
+    public void resetLoginFailure() {
+        loginFailCount = 0;
+        lockedUntil = null;
     }
 
     // 이메일로 가입한 회원. 비밀번호는 암호화한 값을 받는다
