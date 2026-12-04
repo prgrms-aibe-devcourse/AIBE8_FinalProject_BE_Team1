@@ -5,7 +5,11 @@ import com.readme.domain.member.dto.MemberResponse;
 import com.readme.domain.member.dto.SignupRequest;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import com.readme.global.security.RefreshTokenStore;
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -19,11 +23,14 @@ public class MemberService {
     private static final String FRIEND_CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int FRIEND_CODE_LENGTH = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
+    // 회원·계정 정책: 탈퇴 후 2주 안에는 복구할 수 있고, 같은 이메일로 다시 가입할 수 없다
+    private static final Duration WITHDRAWAL_GRACE_PERIOD = Duration.ofDays(14);
 
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
     private final PasswordEncoder passwordEncoder;
     private final BannedNicknameChecker bannedNicknameChecker;
+    private final RefreshTokenStore refreshTokenStore;
 
     public MemberResponse getMyInfo(Long memberId) {
         return memberMapper.toResponse(getMember(memberId));
@@ -61,9 +68,38 @@ public class MemberService {
         return memberMapper.toResponse(memberRepository.save(member));
     }
 
+    // 탈퇴하고 2주 안이면 이메일이 아직 남아 있다 → 다시 가입하지 못하게 따로 알려 준다
     private void validateNewEmail(String email) {
-        if (memberRepository.existsByEmail(email)) {
-            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL_EXCEPTION);
+        memberRepository.findByEmail(email).ifPresent(member -> {
+            throw new BusinessException(
+                    member.isDeleted() ? ErrorCode.WITHDRAWN_EMAIL_EXCEPTION : ErrorCode.DUPLICATE_EMAIL_EXCEPTION);
+        });
+    }
+
+    // 이메일 가입 회원은 비밀번호를 확인한다. 구글로만 가입한 회원은 비밀번호가 없다
+    @Transactional
+    public void withdraw(Long memberId, String rawPassword) {
+        Member member = getMember(memberId);
+        validatePassword(member, rawPassword);
+        member.withdraw(LocalDateTime.now());
+        refreshTokenStore.deleteAll(memberId);
+    }
+
+    // 매일 스케줄러가 부른다. 탈퇴한 지 2주가 지난 회원의 개인정보를 비운다
+    @Transactional
+    public int clearWithdrawnMembers(LocalDateTime now) {
+        List<Member> members =
+                memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(WITHDRAWAL_GRACE_PERIOD));
+        members.forEach(Member::clearPersonalInfo);
+        return members.size();
+    }
+
+    private void validatePassword(Member member, String rawPassword) {
+        if (member.getPassword() == null) {
+            return;
+        }
+        if (rawPassword == null || !passwordEncoder.matches(rawPassword, member.getPassword())) {
+            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH_EXCEPTION);
         }
     }
 
