@@ -1,9 +1,12 @@
 package com.readme.domain.member;
 
+import com.readme.domain.member.dto.AvailabilityResponse;
+import com.readme.domain.member.dto.EmailCheckRequest;
 import com.readme.domain.member.dto.LoginRequest;
 import com.readme.domain.member.dto.LoginResponse;
 import com.readme.domain.member.dto.LoginResult;
 import com.readme.domain.member.dto.MemberResponse;
+import com.readme.domain.member.dto.NicknameCheckRequest;
 import com.readme.domain.member.dto.SignupRequest;
 import com.readme.global.security.RefreshTokenCookie;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +17,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,6 +39,20 @@ public class AuthController {
     public ResponseEntity<MemberResponse> signup(@Valid @RequestBody SignupRequest request) {
         MemberResponse response = memberService.createMember(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Operation(summary = "이메일 중복 확인", description = "가입 화면 안내용. 가입 API도 다시 검사한다")
+    @SecurityRequirements
+    @GetMapping("/check-email")
+    public ResponseEntity<AvailabilityResponse> checkEmail(@Valid @ModelAttribute EmailCheckRequest request) {
+        return ResponseEntity.ok(memberService.checkEmail(request.getEmail()));
+    }
+
+    @Operation(summary = "닉네임 중복 확인", description = "가입 화면 안내용. 가입 API도 다시 검사한다")
+    @SecurityRequirements
+    @GetMapping("/check-nickname")
+    public ResponseEntity<AvailabilityResponse> checkNickname(@Valid @ModelAttribute NicknameCheckRequest request) {
+        return ResponseEntity.ok(memberService.checkNickname(request.getNickname()));
     }
 
     @Operation(summary = "이메일 로그인", description = "Access Token은 응답 본문, Refresh Token은 HttpOnly 쿠키로 내려간다")
