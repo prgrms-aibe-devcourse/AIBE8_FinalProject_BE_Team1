@@ -46,7 +46,14 @@ public class Source extends BaseEntity {
     @Column(nullable = false)
     private boolean enabled;
 
-    public Source(String name, String url, SourceFormat format, SourceDomain domain, String collectCron, Integer dailyLimit, String collectorKey) {
+    public Source(
+            String name,
+            String url,
+            SourceFormat format,
+            SourceDomain domain,
+            String collectCron,
+            Integer dailyLimit,
+            String collectorKey) {
         this.name = name;
         this.url = url;
         this.format = format;
