@@ -185,7 +185,7 @@ Closes #이슈번호
 
 ```
 com.readme
-├── global/              ← 기본 코드 (공통으로 쓰는 것) — 팀장만 수정
+├── global/              ← 기본 코드 (공통으로 쓰는 것) — 팀장만 수정 (ErrorCode만 각자 자기 구역에 추가)
 │   ├── config/          SecurityConfig, RedisConfig, WebConfig(CORS), SwaggerConfig, SchedulingConfig
 │   ├── security/        JWT 필터, 토큰 발급, 로그인 사용자 꺼내기
 │   ├── exception/       GlobalExceptionHandler, ErrorCode, BusinessException
