@@ -14,11 +14,10 @@
 | --- | --- | --- | --- |
 | 회원·인증 | 이메일 가입·로그인, JWT(Access 15분 / Refresh 14일, HttpOnly 쿠키), 구글 로그인, 탈퇴(2주 유예) | `member` | 영서 |
 | 친구·신고·커뮤니티·게임 | 친구 코드로 친구 추가, 신고·제재, 자유게시판, 미니게임 기록 | `friend`, `report`, `community`, `game` | 영서 |
-| 공통 수집 | 출처 목록에 등록한 RSS·Atom 피드를 주기마다 가져와 정제하고 중복을 거름 | `collect` | 현정 |
+| 공통 수집 | 출처 목록에 등록한 RSS·Atom 피드를 주기마다 가져와 정제하고 중복을 거름, 수집할 때마다 실행 결과를 수집 기록으로 남김 | `collect` | 현정 |
 | 기술 블로그 | 기술 블로그 9곳의 글을 회사별 목록으로 | `blog` | 현정 |
 | 뉴스 | 이투데이·TechCrunch(RSS)와 NewsData.io 수집, 카테고리·태그 지정, 같은 사건 묶기, 카테고리 목록 | `news` | 태민 |
 | 키워드 | 키워드 검색, 구독·해제, 구독한 기사 모아 보기 | `keyword` | 태민 |
-| 수집 기록 | 출처마다 마지막 수집 시각·실패 횟수, 수집 상태 조회 | `collectlog` | 지웅 |
 | 테크 피드 | GeekNews(RSS)·Hacker News(공식 API) 수집과 목록 | `techfeed` | 지웅 |
 | 채용공고 | 사람인·잡알리오 API로 백엔드·프론트엔드·클라우드·DevOps 공고 수집, 마감 공고 정리 | `job` | 지웅 |
 
@@ -74,7 +73,7 @@ docker compose up -d   # MySQL·Redis 켜기 (테스트도 이 DB를 쓴다)
 
 ```
 com.readme
-├── global/     공통 코드 — 팀장만 수정
+├── global/     공통 코드 — 팀장만 수정 (ErrorCode만 각자 자기 구역에 추가)
 │   ├── config/      SecurityConfig, SwaggerConfig
 │   ├── security/    JWT 필터·토큰, 로그인한 사용자(LoginMember)
 │   ├── exception/   ErrorCode, BusinessException, GlobalExceptionHandler
@@ -82,7 +81,7 @@ com.readme
 │   ├── response/    CursorResponse (예정)
 │   └── external/    외부 API 호출 공통 코드 (예정)
 └── domain/     도메인별 코드 (엔티티 하나당 패키지 하나, DTO만 dto/)
-    └── member, friend, report, community, game, collect, blog, news, keyword, collectlog, techfeed, job
+    └── member, friend, report, community, game, collect, blog, news, keyword, techfeed, job
 ```
 
 - 다른 도메인의 데이터는 그 도메인 Service 메서드로만 가져옵니다. (예: 회원은 `memberService.getMember()`)

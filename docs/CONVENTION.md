@@ -185,7 +185,7 @@ Closes #이슈번호
 
 ```
 com.readme
-├── global/              ← 기본 코드 (공통으로 쓰는 것) — 팀장만 수정
+├── global/              ← 기본 코드 (공통으로 쓰는 것) — 팀장만 수정 (ErrorCode만 각자 자기 구역에 추가)
 │   ├── config/          SecurityConfig, RedisConfig, WebConfig(CORS), SwaggerConfig, SchedulingConfig
 │   ├── security/        JWT 필터, 토큰 발급, 로그인 사용자 꺼내기
 │   ├── exception/       GlobalExceptionHandler, ErrorCode, BusinessException
@@ -198,12 +198,11 @@ com.readme
     ├── friend/          영서   Friend                              (friend)
     ├── report/          영서   Report, Sanction                    (report, sanction)
     ├── community/       영서   Post, Comment, Reaction             (post, comment, reaction) 자유게시판
-    ├── collect/         현정   Source, Article                     (source, article) 공통 수집·공통 글
+    ├── collect/         현정   Source, Article, CollectLog         (source, article, collect_log) 공통 수집·공통 글·수집 기록
     ├── blog/            현정   엔티티 없음 — Article을 읽어 기술 블로그 목록을 보여 준다
     ├── news/            태민   NewsArticle, NewsEvent, NewsTag, ArticleCategory, NewsdataCollectDetail
     │                           (news_article, news_event, news_tag, article_category, newsdata_collect_detail)
     ├── keyword/         태민   Keyword, KeywordAlias, Subscription (keyword, keyword_alias, subscription)
-    ├── collectlog/      지웅   CollectLog                          (collect_log) 수집 기록
     ├── techfeed/        지웅   HnItem                              (hn_item) GeekNews는 Article에 저장
     ├── job/             지웅   JobPosting, JobPostingCategory, JobPostingRegion
     │                           (job_posting, job_posting_category, job_posting_region)
@@ -234,7 +233,7 @@ domain/member/
 | 의존성 주입 | `private final` + 생성자 주입. 보통 `@RequiredArgsConstructor`, 설정값이 필요하면 생성자 직접 작성 |
 | 요청 DTO | 일반 클래스, 입력값 검증(`@Valid`)은 요청 DTO에 |
 | 응답 DTO | `record`. **엔티티를 응답으로 직접 반환하지 않는다** |
-| enum 저장 | `@Enumerated(EnumType.STRING)` + `@Column(columnDefinition = "varchar(20)")`. 없으면 MySQL `ENUM` 타입이나 `CHECK` 제약으로 만들어져, enum에 값을 추가했을 때 저장이 실패한다 |
+| enum 저장 | `Member.role`처럼 `@Enumerated(EnumType.STRING)`에 `@Column(columnDefinition = "varchar(길이)")`를 같이 붙인다. 안 붙이면 ERD는 VARCHAR인데 DB에는 MySQL ENUM 타입으로 만들어진다. 길이는 ERD에 적힌 대로 (자세한 이유는 `docs/issues/21-enum-varchar.md`) |
 | 생성·수정 시각 | 엔티티는 `BaseEntity`를 상속한다 (`createdAt`·`updatedAt` 자동). 직접 만들지 않는다 |
 | 예외 | `BusinessException` + `ErrorCode`. 기존 코드를 먼저 찾아 재사용, 새 코드는 자기 도메인 구역에 추가 |
 | 공통 예외 처리 | `GlobalExceptionHandler`는 **팀장만 수정** (필요하면 PR에 이유) |
@@ -293,7 +292,7 @@ domain/member/
 | 새 예외 클래스·ErrorCode 마구 만들기 | 같은 에러가 여러 이름으로 | 기존 `ErrorCode` 먼저 검색해 재사용 |
 | `System.out.println` 디버깅 흔적 🔧 | 로그 관리가 안 된다 | `@Slf4j` 로그, 커밋 전 제거 |
 | `Thread.sleep()`으로 타이밍 문제 덮기 🔧 | 원인은 그대로, 성능만 나빠진다 | 원인(동시성·트랜잭션 순서)을 찾아 고치기 |
-| enum을 `ORDINAL`로 저장 🔧 | 순서 바뀌면 기존 데이터 의미가 바뀜 | `@Enumerated(EnumType.STRING)` + `@Column(columnDefinition = "varchar(20)")` |
+| enum을 `ORDINAL`로 저장 🔧 | 순서 바뀌면 기존 데이터 의미가 바뀜 | `@Enumerated(EnumType.STRING)` + `@Column(columnDefinition = "varchar(길이)")` |
 | 하드코딩한 숫자·문자열 | 뜻을 모르고, 바꿀 때 여러 곳 수정 | 이름 있는 상수 (`MAX_FILE_COUNT`) |
 | 주석 처리한 옛 코드, `TODO 나중에` 🔧 | 쌓여서 아무도 안 지운다 | 지우기 (Git에 남아 있다). 할 일은 이슈로 |
 | 키·비밀번호를 코드에 직접 작성 🔧 | 커밋하는 순간 유출 | `application-secret.properties` / 환경변수 |

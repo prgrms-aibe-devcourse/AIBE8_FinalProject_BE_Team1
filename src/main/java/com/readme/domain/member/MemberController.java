@@ -27,7 +27,7 @@ public class MemberController {
     @DeleteMapping("/me")
     public ResponseEntity<Void> withdraw(
             @AuthenticationPrincipal LoginMember loginMember, @RequestBody(required = false) WithdrawRequest request) {
-        memberService.withdraw(loginMember.memberId(), request == null ? null : request.password());
+        memberService.withdraw(loginMember.memberId(), request == null ? null : request.getPassword());
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
                 .build();

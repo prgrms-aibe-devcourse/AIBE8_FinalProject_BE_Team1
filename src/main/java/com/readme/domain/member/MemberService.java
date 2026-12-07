@@ -28,6 +28,7 @@ public class MemberService {
     private final PasswordEncoder passwordEncoder;
     private final BannedNicknameChecker bannedNicknameChecker;
     private final RefreshTokenStore refreshTokenStore;
+    private final AuthService authService;
 
     public MemberResponse getMyInfo(Long memberId) {
         return memberMapper.toResponse(getMember(memberId));
@@ -73,11 +74,14 @@ public class MemberService {
         });
     }
 
-    // 이메일 가입 회원은 비밀번호를 확인한다. 구글로만 가입한 회원은 비밀번호가 없다
-    @Transactional
+    // 비밀번호를 틀린 횟수는 예외를 던져도 저장해야 하므로 BusinessException으로는 되돌리지 않는다
+    @Transactional(noRollbackFor = BusinessException.class)
     public void withdraw(Long memberId, String rawPassword) {
         Member member = getMember(memberId);
-        validatePassword(member, rawPassword);
+        // 구글로만 가입한 회원은 비밀번호가 없어서 확인하지 않는다
+        if (member.getPassword() != null) {
+            authService.validatePassword(member, rawPassword);
+        }
         member.withdraw(LocalDateTime.now());
         refreshTokenStore.deleteAll(memberId);
     }
@@ -89,15 +93,6 @@ public class MemberService {
                 memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(Member.WITHDRAWAL_GRACE_PERIOD));
         members.forEach(Member::clearPersonalInfo);
         return members.size();
-    }
-
-    private void validatePassword(Member member, String rawPassword) {
-        if (member.getPassword() == null) {
-            return;
-        }
-        if (rawPassword == null || !passwordEncoder.matches(rawPassword, member.getPassword())) {
-            throw new BusinessException(ErrorCode.PASSWORD_MISMATCH_EXCEPTION);
-        }
     }
 
     private void validateNewNickname(String nickname) {
