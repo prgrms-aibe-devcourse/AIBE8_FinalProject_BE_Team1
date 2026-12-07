@@ -18,13 +18,14 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(uniqueConstraints = @UniqueConstraint(name = "uk_keyword_word", columnNames = "word"))
 public class Keyword extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false, length = 50)
+    @Column(nullable = false, length = 50)
     private String word;
 
     @Enumerated(EnumType.STRING)
@@ -39,7 +40,7 @@ public class Keyword extends BaseEntity {
     @CollectionTable(
             name = "keyword_alias",
             joinColumns = @JoinColumn(name = "keyword_id"),
-            uniqueConstraints = @UniqueConstraint(columnNames = "alias"))
+            uniqueConstraints = @UniqueConstraint(name = "uk_keyword_alias_alias", columnNames = "alias"))
     @Column(name = "alias", nullable = false, length = 50)
     private final Set<String> aliases = new HashSet<>();
 
