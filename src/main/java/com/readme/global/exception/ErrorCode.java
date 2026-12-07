@@ -33,6 +33,7 @@ public enum ErrorCode {
     WITHDRAWN_EMAIL_EXCEPTION(HttpStatus.CONFLICT, "탈퇴한 지 2주가 지나지 않은 이메일입니다."),
     DUPLICATE_NICKNAME_EXCEPTION(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),
     BANNED_NICKNAME_EXCEPTION(HttpStatus.BAD_REQUEST, "사용할 수 없는 단어가 들어간 닉네임입니다."),
+    NICKNAME_CHANGE_TOO_SOON_EXCEPTION(HttpStatus.TOO_MANY_REQUESTS, "닉네임은 일주일에 한 번만 바꿀 수 있습니다."),
     MEMBER_WITHDRAWN_EXCEPTION(HttpStatus.FORBIDDEN, "탈퇴한 계정입니다. 2주 안에는 복구할 수 있습니다."),
     RESTORABLE_MEMBER_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "복구할 수 있는 계정이 없습니다."),
     MEMBER_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."),
