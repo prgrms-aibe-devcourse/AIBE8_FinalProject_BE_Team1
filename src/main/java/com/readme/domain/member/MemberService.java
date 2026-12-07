@@ -7,7 +7,6 @@ import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import com.readme.global.security.RefreshTokenStore;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -23,8 +22,6 @@ public class MemberService {
     private static final String FRIEND_CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int FRIEND_CODE_LENGTH = 8;
     private static final SecureRandom RANDOM = new SecureRandom();
-    // 회원·계정 정책: 탈퇴 후 2주 안에는 복구할 수 있고, 같은 이메일로 다시 가입할 수 없다
-    private static final Duration WITHDRAWAL_GRACE_PERIOD = Duration.ofDays(14);
 
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
@@ -93,7 +90,7 @@ public class MemberService {
     @Transactional
     public int clearWithdrawnMembers(LocalDateTime now) {
         List<Member> members =
-                memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(WITHDRAWAL_GRACE_PERIOD));
+                memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(Member.WITHDRAWAL_GRACE_PERIOD));
         members.forEach(Member::clearPersonalInfo);
         return members.size();
     }
