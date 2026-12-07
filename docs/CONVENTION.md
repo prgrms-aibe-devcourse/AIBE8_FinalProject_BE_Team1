@@ -189,16 +189,14 @@ com.readme
 │   ├── config/          SecurityConfig, RedisConfig, WebConfig(CORS), SwaggerConfig, SchedulingConfig
 │   ├── security/        JWT 필터, 토큰 발급, 로그인 사용자 꺼내기
 │   ├── exception/       GlobalExceptionHandler, ErrorCode, BusinessException
-│   ├── response/        CursorResponse (성공 응답은 DTO를 그대로 반환)
-│   ├── entity/          BaseEntity
-│   └── external/        외부 API 호출, RSS 파싱 공통 코드
+│   └── entity/          BaseEntity
 │
 └── domain/              ← 각자 맡은 도메인 (괄호 안은 ERD 테이블)
     ├── member/          영서   Member, MemberSetting, AccessLog    (member, member_setting, access_log)
     ├── friend/          영서   Friend                              (friend)
     ├── report/          영서   Report, Sanction                    (report, sanction)
     ├── community/       영서   Post, Comment, Reaction             (post, comment, reaction) 자유게시판
-    ├── collect/         현정   Source, Article, CollectLog         (source, article, collect_log) 공통 수집·공통 글·수집 기록
+    ├── collect/         현정   Source, Article, CollectLog         (source, article, collect_log) 공통 수집·공통 글·수집 기록, RSS·Atom 읽기
     ├── blog/            현정   엔티티 없음 — Article을 읽어 기술 블로그 목록을 보여 준다
     ├── news/            태민   NewsArticle, NewsEvent, NewsTag, ArticleCategory, NewsdataCollectDetail
     │                           (news_article, news_event, news_tag, article_category, newsdata_collect_detail)
@@ -211,6 +209,7 @@ com.readme
 
 - **엔티티 하나당 패키지 하나**. 다른 엔티티에 딸린 엔티티 (`MemberSetting`, `JobPostingRegion` 등)는 주인 엔티티 패키지에 같이 둔다.
 - Controller, Service, Repository, Mapper, 엔티티, enum은 같은 패키지 / DTO만 `dto` 하위 패키지
+- 도메인 패키지에 파일이 많아지면 기능별 하위 패키지로 나눌 수 있다. (예: `collect/api`, `collect/rss`) 엔티티·enum처럼 종류별로는 나누지 않는다.
 
 ```
 domain/member/
