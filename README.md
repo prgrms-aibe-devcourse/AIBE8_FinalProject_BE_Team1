@@ -73,7 +73,7 @@ docker compose up -d   # MySQL·Redis 켜기 (테스트도 이 DB를 쓴다)
 
 ```
 com.readme
-├── global/     공통 코드 — 팀장만 수정
+├── global/     공통 코드 — 팀장만 수정 (ErrorCode만 각자 자기 구역에 추가)
 │   ├── config/      SecurityConfig, SwaggerConfig
 │   ├── security/    JWT 필터·토큰, 로그인한 사용자(LoginMember)
 │   ├── exception/   ErrorCode, BusinessException, GlobalExceptionHandler
