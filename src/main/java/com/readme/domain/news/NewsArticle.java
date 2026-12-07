@@ -27,7 +27,7 @@ public class NewsArticle extends BaseEntity {
     private String publisherDomain;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(columnDefinition = "varchar(20)", nullable = false)
     private Block block;
 
     @Column(name = "is_representative", nullable = false)
