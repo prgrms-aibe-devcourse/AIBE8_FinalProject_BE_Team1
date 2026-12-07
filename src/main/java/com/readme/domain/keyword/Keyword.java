@@ -53,7 +53,7 @@ public class Keyword extends BaseEntity {
         this.category = category;
     }
 
-    private static String normalize(String value) {
+    static String normalize(String value) {
         return value.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 
