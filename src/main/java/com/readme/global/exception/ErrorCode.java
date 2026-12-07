@@ -37,11 +37,11 @@ public enum ErrorCode {
     LOGIN_LOCKED_EXCEPTION(HttpStatus.LOCKED, "로그인을 여러 번 실패해 잠시 잠겼습니다. 잠시 후 다시 시도해 주세요."),
     INVALID_REFRESH_TOKEN_EXCEPTION(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
 
-// 공통 수집·기술 블로그 (현정)
+// 공통 수집·수집 기록·기술 블로그 (현정)
 
 // 뉴스·키워드 (태민)
 
-// 수집 기록·테크 피드·채용공고 (지웅)
+// 테크 피드·채용공고 (지웅)
 
 ;
 

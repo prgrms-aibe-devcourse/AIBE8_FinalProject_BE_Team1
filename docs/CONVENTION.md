@@ -198,12 +198,11 @@ com.readme
     ├── friend/          영서   Friend                              (friend)
     ├── report/          영서   Report, Sanction                    (report, sanction)
     ├── community/       영서   Post, Comment, Reaction             (post, comment, reaction) 자유게시판
-    ├── collect/         현정   Source, Article                     (source, article) 공통 수집·공통 글
+    ├── collect/         현정   Source, Article, CollectLog         (source, article, collect_log) 공통 수집·공통 글·수집 기록
     ├── blog/            현정   엔티티 없음 — Article을 읽어 기술 블로그 목록을 보여 준다
     ├── news/            태민   NewsArticle, NewsEvent, NewsTag, ArticleCategory, NewsdataCollectDetail
     │                           (news_article, news_event, news_tag, article_category, newsdata_collect_detail)
     ├── keyword/         태민   Keyword, KeywordAlias, Subscription (keyword, keyword_alias, subscription)
-    ├── collectlog/      지웅   CollectLog                          (collect_log) 수집 기록
     ├── techfeed/        지웅   HnItem                              (hn_item) GeekNews는 Article에 저장
     ├── job/             지웅   JobPosting, JobPostingCategory, JobPostingRegion
     │                           (job_posting, job_posting_category, job_posting_region)
