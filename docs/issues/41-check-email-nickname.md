@@ -47,7 +47,51 @@ public ResponseEntity<AvailabilityResponse> checkEmail(@Valid @ModelAttribute Em
 
 ## 헷갈리기 쉬운 것
 
-- **`@ModelAttribute`**: JSON 본문(`@RequestBody`)이 아니라 쿼리 파라미터·폼 값을 객체의 setter로 채운다.
+### 값을 받는 방법: GET은 주소, POST는 본문
+
+| | 값이 어디 있나 | 받는 방법 |
+| --- | --- | --- |
+| POST 가입 | 요청 **본문**(JSON) `{"email": "..."}` | `@RequestBody` |
+| GET 중복 확인 | **주소 뒤** `?email=...` | `@RequestParam` 또는 `@ModelAttribute` |
+
+```java
+// ① @RequestParam: 값 하나를 바로 String으로
+public ... checkEmail(@RequestParam String email)
+
+// ② @ModelAttribute: 값을 DTO의 setter로 채움 ← 이 이슈에서 쓴 것
+public ... checkEmail(@Valid @ModelAttribute EmailCheckRequest request)
+```
+
+- ②를 고른 이유: 가입(`SignupRequest`)과 똑같이 setter에서 다듬고(공백·소문자), `@Email`·`@Size`로 검사하고, 실패하면 같은 모양(`errors.email`)으로 400을 주려고.
+
+### `available`은 "써도 되나?" — 그래서 `!`로 뒤집는다
+
+```java
+return new AvailabilityResponse(!memberRepository.existsByEmail(email));
+```
+
+| DB에 있나? `existsByEmail` | `!`로 뒤집으면 | 응답 |
+| --- | --- | --- |
+| 있음 → `true` | `false` | `{ "available": false }` 못 씀 |
+| 없음 → `false` | `true` | `{ "available": true }` 써도 됨 |
+
+- `AvailabilityResponse`는 검사하는 클래스가 아니라 **결과를 담아 보내는 그릇**(record)이다. 검사는 `existsByEmail`이 한다.
+- 탈퇴 후 2주 안 회원이 `false`가 되는 건 목적이 아니라 결과다. 그 기간에는 이메일이 DB에 남아 있어서 "있음"이 된다.
+
+### 객체를 리턴하면 JSON이 나간다
+
+```
+MemberService:    return new AvailabilityResponse(false);   ← 자바 객체
+AuthController:   return ResponseEntity.ok(그 객체);         ← "200 + 이 객체를 본문으로"
+스프링(Jackson):   AvailabilityResponse(available=false) → {"available":false}
+프론트가 받는 것:   HTTP 200, {"available":false}
+```
+
+- record의 필드 이름이 그대로 JSON 키가 된다 (`available`).
+- Jackson: 스프링에 들어 있는 객체 ↔ JSON 변환기. `@RequestBody`로 받을 때는 반대로 JSON → 객체.
+
+### 그 밖에
+
 - **화면 안내용이다**: 여기서 `true`여도 가입하는 순간 다른 사람이 먼저 가입할 수 있다. 가입 API가 다시 검사한다.
 
 ## 한계·다음 이슈

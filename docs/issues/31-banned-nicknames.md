@@ -4,57 +4,70 @@
 
 ## 한 줄 요약
 
-욕설·운영자 사칭 단어가 들어간 닉네임으로 가입하면 400 `BANNED_NICKNAME_EXCEPTION`, 중복 확인은 `available: false`.
+욕설·운영자 사칭이 들어간 닉네임으로 가입하면 400 `BANNED_NICKNAME_EXCEPTION`, 중복 확인은 `available: false`. 받침·숫자·비슷한 소리로 바꿔 써도 막는다.
 
 ## 한 일
 
 | 종류 | 내용 |
 | --- | --- |
-| 새 파일 | `src/main/resources/banned-nicknames.txt` — 금칙어 목록 (한 줄에 하나, `#`은 설명) |
-| 새 클래스 | `BannedNicknameChecker` — 닉네임에 금칙어가 들어 있는지 검사 |
+| 새 파일 | `src/main/resources/banned-nicknames.txt` — 금칙어 **단어** (사칭, 욕설, 부모 욕, 혐오 표현, 초성 욕, 영어) |
+| 새 파일 | `src/main/resources/banned-nickname-patterns.txt` — 변형을 막는 **자음·모음 정규식** |
+| 새 클래스 | `BannedNicknameChecker` — 두 파일로 닉네임을 검사 |
 | 바뀐 것 | `MemberService` — 가입(`validateNewNickname`)·중복 확인(`checkNickname`)에서 검사 |
 | 에러 | `BANNED_NICKNAME_EXCEPTION` (400) |
 
 ## 흐름
 
 ```
-서버 시작 → BannedNicknameChecker가 banned-nicknames.txt를 읽어 공백 제거·소문자로 저장
+서버 시작 → BannedNicknameChecker가 두 파일을 한 번 읽어 둠
 
-POST /api/public/auth/signup {nickname: "Ad Min01"}
- → MemberService.createMember() → validateNewNickname()
-      ① 금칙어 포함?  "admin01"에 "admin"이 있음 → 400 BANNED_NICKNAME_EXCEPTION
-      ② 중복?        → 409 DUPLICATE_NICKNAME_EXCEPTION
+닉네임 "씻빨 련아1"
+ → ① 글자만 남기기: 공백·숫자·특수문자 제거, 소문자   → "씻빨련아"
+ → ② 단어 검사: 목록 단어가 들어 있나? (contains)       → 없음
+ → ③ 자음·모음으로 쪼개기                                → "ㅆㅣㅅㅃㅏㄹㄹㅕㄴㅇㅏ"
+ → ④ 패턴 검사: [ㅅㅆ][ㅣㅟㅢ][ㄱ-ㅎ]?[ㅂㅃㅍ][ㅏㅓ]      → "ㅆㅣㅅㅃㅏ" 일치 → 금칙어
+
+가입: 금칙어 → 400 BANNED_NICKNAME_EXCEPTION (중복 검사 409보다 먼저)
+중복 확인: 금칙어 → {"available": false}
 ```
 
 ## 핵심 메서드
 
-### `BannedNicknameChecker.containsBannedWord()`
+### `lettersOnly()` — 숫자·기호 끼우기 막기
 
-- 하는 일: 닉네임의 공백을 지우고 소문자로 바꾼 뒤, 금칙어 중 하나라도 들어 있으면 true.
-- 왜 "포함"으로 검사하나: "나는관리자다"처럼 앞뒤에 글자를 붙여 피하지 못하게.
-- 왜 공백을 지우나: "관리 자", "Ad Min"처럼 띄어 써서 피하지 못하게.
+- 한글 음절, 한글 자음·모음, 영문만 남긴다. `시1발`, `씨@발`, `관 리 자` → `시발`, `씨발`, `관리자`.
+
+### `toJamo()` — 받침·소리 변형 막기
+
+- 한글 음절을 자음·모음으로 쪼갠다. 한글 음절은 유니코드에서 `(초성 × 21 + 중성) × 28 + 종성` 순서로 번호가 매겨져 있어서, 번호를 나누면 초성·중성·종성을 꺼낼 수 있다.
+- 왜: 쪼개 놓으면 "받침이 있어도 되고 없어도 된다"를 정규식 `[ㄱ-ㅎ]?` 한 칸으로 쓸 수 있다. 씨발·씻빨·씹발·씨팔·십팔·쒸발을 패턴 하나로 막는다.
 
 ```java
-public boolean containsBannedWord(String nickname) {
-    String normalized = normalize(nickname);   // 공백 제거 + 소문자
-    return bannedWords.stream().anyMatch(normalized::contains);
-}
+int index = letter - '가';
+jamo.append(INITIALS.charAt(index / (21 * 28)));      // 초성
+jamo.append(MEDIALS.charAt(index % (21 * 28) / 28));  // 중성
+if (index % 28 > 0) jamo.append(FINALS.charAt(index % 28));   // 종성(받침)
 ```
 
-### 목록을 resources 파일에 둔 이유
+### 단어 목록 vs 패턴 목록
 
-- 단어를 추가할 때 Java 코드를 고치지 않고 파일에 한 줄만 넣으면 된다. 서버를 다시 켜면 반영된다.
-- DB에 두면 관리자 화면에서 고칠 수 있지만 테이블·API가 더 필요해서, 지금은 파일로 충분하다.
+| 파일 | 언제 쓰나 | 예 |
+| --- | --- | --- |
+| `banned-nicknames.txt` | 글자 그대로 막으면 되는 단어 | 창녀, 니미, 느금, 엠창, ㅅㅂ, fuck |
+| `banned-nickname-patterns.txt` | 받침·소리를 바꿔 피하는 욕 | 시발 계열, 병신 계열, 존나, 지랄, 새끼, 애미·애비 |
 
 ## 다른 사람이 쓰는 법
 
-- 금칙어 추가: `banned-nicknames.txt`에 한 줄 추가 (PR로)
-- 닉네임을 받는 다른 기능도 `bannedNicknameChecker.containsBannedWord()`를 쓴다 (닉네임 변경 이슈에서 재사용)
+- 단어 추가: `banned-nicknames.txt`에 한 줄. 변형이 많으면 `banned-nickname-patterns.txt`에 정규식 한 줄 (파일 안 설명 참고). 서버를 다시 켜면 반영
+- 테스트: `BannedNicknameCheckerTest`의 `@ValueSource`에 막혀야 할 닉네임·통과해야 할 닉네임을 추가
 
 ## 헷갈리기 쉬운 것
 
-- **포함 검사의 부작용**: 정상 단어 안에 금칙어가 들어 있으면 같이 막힌다 (예: "새끼"가 들어간 다른 단어). 문제가 생기면 그 단어를 목록에서 빼거나 더 긴 단어로 바꾼다.
+- **정상 단어도 같이 막힌다 (닉네임이라 받아들임)**: `시발점`, `새끼손가락`, `시바견`, `애비뉴`, `에비앙`, `한남동`, `호로록`, `후레시`, `에미넴`, `다시바다`(다**시바**다). 닉네임은 다른 걸 쓰면 되니 과하게 막는 쪽을 택했다.
+- **채팅에는 이 클래스를 그대로 쓰지 않는다**: 사칭 단어("관리자")까지 막을 필요가 없고, 정상 문장이 막히면 불편하다. 채팅은 거절 대신 가리기(`**`)가 보통이다.
+- **`@ParameterizedTest` + `@ValueSource`**: 같은 테스트를 값만 바꿔 여러 번 돌린다. 하나라도 실패하면 어떤 값인지 보인다.
 
 ## 한계·다음 이슈
 
-- 채팅·커뮤니티 글의 금칙어는 이 클래스가 아니라 그 기능에서 따로 정한다 (닉네임 전용 목록).
+- 채팅·커뮤니티에서도 욕설을 막으려면: 욕설 목록을 `global/`의 공통 `ProfanityFilter`로 옮기고(닉네임·채팅·커뮤니티가 같이 씀), 사칭 단어만 닉네임에 남긴다. 채팅을 만들 때 한다.
+- 목록에 없는 새 욕, 영어 변형(f*ck 등)은 계속 보충해야 한다.

@@ -16,7 +16,7 @@
 - 이름만 보고 **무엇을 담는지, 무엇을 하는지** 알 수 있게 짓는다.
 - 한 글자·축약 이름은 쓰지 않는다. 짧은 반복문의 `i`만 예외.
 - **메서드는 동사**로 시작하고, **변수·클래스는 명사**로 짓는다.
-- 여러 개를 담으면 **복수형** (`members`, `orderItems`).
+- 여러 개를 담으면 **복수형** (`members`, `newsArticles`).
 - `boolean`은 `is`, `has`, `can`으로 시작한다 (`isDeleted`, `hasStock`, `canCancel`).
 - **한 개념에는 한 단어만.** `get`, `find`, `fetch`, `load`를 같은 뜻으로 섞지 않는다.
 - 이름이 하는 일을 숨기지 않는다. `getMember`가 저장까지 한다면 이름이 틀린 것.
@@ -27,16 +27,16 @@
 | 하는 일                  | 접두어                                                   | 예                              |
 |--------------------------|----------------------------------------------------------|---------------------------------|
 | 하나 조회 (없으면 예외)  | `get`                                                    | `getMember(memberId)`           |
-| 하나 조회 (없을 수 있음) | `find` → `Optional` 반환 (TypeScript는 `T \| undefined`) | `findByEmail(email)`            |
+| 하나 조회 (없을 수 있음) | `find` → `Optional` 반환                                 | `findByEmail(email)`            |
 | 목록 조회                | `get` + 복수형                                           | `getPosts(condition)`           |
-| 생성                     | `create`                                                 | `createOrder(request)`          |
+| 생성                     | `create`                                                 | `createMember(request)`         |
 | 수정                     | `update`                                                 | `updateNickname(...)`           |
 | 삭제                     | `delete`                                                 | `deletePost(postId)`            |
 | 검증 (실패 시 예외)      | `validate`                                               | `validateOwner(post, memberId)` |
 | 여부 확인                | `is` / `has` / `can` / `exists`                          | `existsByEmail(email)`          |
 | 변환 (매퍼)              | `to` + 대상                                              | `toEntity`, `toResponse`        |
 
-> 팀에서 확정 후 이 표만 고친다. 확정하면 섞어 쓰지 않는다.
+> 섞어 쓰지 않는다. 바꿀 때는 이 표부터 고친다.
 
 ### 예시
 
@@ -51,11 +51,11 @@ public boolean check(Member m) { ...}    // 무엇을 확인?
 
 // ✅
 List<Member> activeMembers = memberRepository.findAllByStatus(ACTIVE);
-private static final int REFUND_LIMIT_DAYS = 7;
+private static final int LOCK_THRESHOLD = 5;
 
 public Member getMember(Long memberId) { ...}
 
-public boolean canRefund(Order order) { ...}
+public boolean isLocked(LocalDateTime now) { ...}
 ```
 
 ## 2. 메서드
@@ -66,26 +66,28 @@ public boolean canRefund(Order order) { ...}
 - 인자는 **3개 이하.** 넘으면 객체 (DTO, 조건 객체)로 묶는다. 🔧
 - `true/false`로 동작을 바꾸는 **플래그 인자 금지.** 메서드를 둘로 나눈다.
 - **값을 바꾸는 메서드와 값을 알려주는 메서드를 나눈다.** 조회처럼 보이는 메서드가 몰래 상태를 바꾸지 않는다.
-- 복잡한 조건은 이름 있는 메서드·변수로 뺀다 (`if (canPurchase(member))`). 부정의 부정 (`!isNotValid`) 금지.
+- 복잡한 조건은 이름 있는 메서드·변수로 뺀다 (`if (member.isLocked(now))`). 부정의 부정 (`!isNotValid`) 금지.
 - 너무 잘게 쪼개지도 않는다. 메서드 하나를 이해하려고 여러 파일을 오가야 하면 지나친 것.
 
 ```java
-// ❌ 한 메서드에 검증·계산·저장·알림이 섞임
-public void order(Long memberId, Long productId, int qty, boolean notify) { ...80 줄 ...}
+// ❌ 한 메서드에 검증·암호화·코드 생성·저장이 섞임
+public MemberResponse signup(String email, String password, String nickname, boolean checkBanned) { ...80 줄 ...}
 
 // ✅ 큰 흐름만 보이고, 세부는 아래 메서드로
 @Transactional
-public OrderResponse createOrder(Long memberId, OrderCreateRequest request) {
-    Member member = memberService.getMember(memberId);
-    Product product = productService.getProduct(request.productId());
-    validateStock(product, request.quantity());
+public MemberResponse createMember(SignupRequest request) {
+    validateNewEmail(request.getEmail());
+    validateNewNickname(request.getNickname());
 
-    Order order = Order.create(member, product, request.quantity());
-    orderRepository.save(order);
-    return orderMapper.toResponse(order);
+    Member member = Member.createByEmail(
+            request.getEmail(),
+            passwordEncoder.encode(request.getPassword()),
+            request.getNickname(),
+            createFriendCode());
+    return memberMapper.toResponse(memberRepository.save(member));
 }
 
-private void validateStock(Product product, int quantity) { ...}
+private void validateNewEmail(String email) { ...}
 ```
 
 ## 3. 주석
@@ -101,20 +103,18 @@ private void validateStock(Product product, int quantity) { ...}
 Member member = memberService.getMember(memberId);
 
 // ✅ (이유가 있을 때만)
-// 토스 결제 승인 API는 같은 orderId로 두 번 호출하면 409를 주므로, 승인 전에 상태를 먼저 확인한다
+// 회원·계정 정책: 5번째 실패에 10분, 그 뒤로는 실패할 때마다 30분 잠근다. 성공해야 횟수가 0이 된다
 ```
 
 ## 4. 객체와 데이터
 
 - 상태를 가진 객체 (엔티티)는 밖에서 필드를 직접 바꾸지 않고 **객체에게 시킨다.**
-    - `order.setStatus(CANCELED)` 대신 `order.cancel()` → 취소 규칙이 바뀌면 한 곳만 고친다.
+    - `@Setter`를 쓰지 않는다. 의미 없이 필드를 열어 두지 않고, 값을 바꾸는 이유가 이름에 드러나는 메서드를 엔티티에 만든다.
+    - 함께 바뀌어야 하는 값과 지켜야 할 규칙은 그 메서드 안에 둔다. 규칙이 바뀌면 한 곳만 고친다.
+    - 예: `setLoginFailCount(count + 1)`, `setLockedUntil(...)` 대신 `member.recordLoginFailure(now)` (횟수를 올리고, 5번째부터 잠금 시각을 정한다)
 - 데이터를 옮기기만 하는 타입 (DTO)에는 로직을 넣지 않는다.
-- 객체를 줄줄이 타고 들어가지 않는다 (`order.getMember().getAddress().getCity()`). 필요한 것을 직접 묻는 메서드를 둔다. (DTO는 예외)
+- 객체를 줄줄이 타고 들어가지 않는다 (`comment.getPost().getMember().getNickname()`). 필요한 것을 직접 묻는 메서드를 둔다. (DTO는 예외)
 - 종류에 따라 갈라지는 `switch/if`가 여러 곳에 반복되면, enum 메서드나 인터페이스로 옮긴다.
-
-> ⚠️ **팀 결정 필요**: EFY 컨벤션은 "엔티티를 요청·응답에 직접 쓰지 않으므로 `@Setter` 허용"이었다.
-> 이번 프로젝트는 상태 변경 규칙이 있는 필드 (상태, 재고, 잔액 등)만이라도 **의미 있는 메서드**(`cancel()`, `decreaseStock()`)로 바꾸는 것을 제안한다. 동시성·부하 테스트에서
-> 규칙을 한 곳에서 지키기 쉽다.
 
 ## 5. 오류 처리
 
@@ -122,12 +122,11 @@ Member member = memberService.getMember(memberId);
 - 예외 메시지에는 **어떤 작업이, 어떤 값 때문에, 왜** 실패했는지 넣는다.
 - **예외를 삼키지 않는다.** 빈 `catch`, 로그만 찍고 넘어가는 `catch` 금지. 처리할 수 없으면 위로 던진다. 🔧
 - 예외 처리는 한 곳에 모은다 (`GlobalExceptionHandler`).
-- `null`을 반환하지도, 인자로 넘기지도 않는다. 목록은 빈 리스트, 없을 수 있는 값은 `Optional` / `T | undefined`.
+- `null`을 반환하지도, 인자로 넘기지도 않는다. 목록은 빈 리스트, 없을 수 있는 값은 `Optional`.
 
 ## 6. 외부 코드와의 경계
 
-- 외부 라이브러리·API (결제, S3, 소셜 로그인, 외부 HTTP API)는 **감싸는 클래스 하나**에서만 쓴다. 서비스에서 직접 부르지 않는다. 🔧
-    - 예: `global/storage/S3StorageClient`, `global/payment/TossPaymentClient`
+- 외부 API (네이버 검색 등 외부 HTTP API)와 RSS는 **`global/external`의 감싸는 클래스**에서만 쓴다. 서비스에서 직접 부르지 않는다. 🔧
 - 감싸는 클래스는 외부 응답을 **우리 타입**으로, 외부 예외를 **우리 예외**로 바꿔서 돌려준다.
 - 아직 없는 API에 맞춰 개발할 때는 원하는 모양의 인터페이스를 먼저 정하고, 나중에 실제 API를 연결한다.
 
@@ -143,7 +142,7 @@ Member member = memberService.getMember(memberId);
 - 새 메서드·클래스·ErrorCode를 만들기 전에 **비슷한 것이 이미 있는지 먼저 찾는다.**
 - 지금 필요 없는 추상화 (쓰는 곳이 하나뿐인 인터페이스, 팩토리, 설정 옵션)를 "나중을 위해" 미리 만들지 않는다.
 - 쓰지 않는 코드 (죽은 메서드, 안 쓰는 import·변수)는 남기지 않는다. 🔧
-- **같은 일은 같은 방식으로.** 예외 처리, 응답 형식, 날짜 처리, `async/await`와 `.then()` 등을 섞지 않는다.
+- **같은 일은 같은 방식으로.** 예외 처리, 응답 형식, 날짜 처리 등을 섞지 않는다.
 
 ---
 

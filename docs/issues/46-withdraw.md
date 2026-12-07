@@ -15,7 +15,8 @@
 | 새 클래스 | `MemberCleanupScheduler` — 매일 새벽 4시 탈퇴 2주 지난 회원 정리 |
 | 새 클래스 (global) | `SchedulingConfig` — `@Scheduled`를 켬 |
 | 바뀐 것 | `Member` — `withdraw()`, `clearPersonalInfo()` / `MemberService` — `withdraw()`, `clearWithdrawnMembers()`, 가입 시 탈퇴 이메일 확인 |
-| 에러 | `PASSWORD_MISMATCH_EXCEPTION` (401), `WITHDRAWN_EMAIL_EXCEPTION` (409) |
+| 에러 | `PASSWORD_MISMATCH_EXCEPTION` (401), `WITHDRAWN_EMAIL_EXCEPTION` (409), 5번 틀리면 `LOGIN_LOCKED_EXCEPTION` (423) |
+| 바뀐 것 | `AuthService.validatePassword()` — 비밀번호를 다시 물을 때 로그인과 같은 실패 횟수로 잠근다 |
 
 ## 흐름
 
@@ -23,7 +24,8 @@
 DELETE /api/members/me  {password}   (Access Token 필요)
  → MemberService.withdraw()
       ① 회원 찾기 (getMember)
-      ② 비밀번호 확인 (구글로만 가입한 회원은 건너뜀)   (틀리면 401 PASSWORD_MISMATCH_EXCEPTION)
+      ② 비밀번호 확인 (구글로만 가입한 회원은 건너뜀)   (틀리면 401 PASSWORD_MISMATCH_EXCEPTION,
+         AuthService.validatePassword                    5번째부터 423 LOGIN_LOCKED_EXCEPTION. 로그인과 같은 횟수)
       ③ deletedAt = 지금                                  ← 2주 안에는 이 값을 지우면 복구
       ④ RefreshTokenStore.deleteAll() → 모든 기기 로그아웃
  → 204 + Set-Cookie: refreshToken=; Max-Age=0
@@ -57,6 +59,7 @@ redisTemplate.delete(refreshTokens.stream().map(token -> KEY_PREFIX + token).toL
 
 - **탈퇴 직후 Access Token**: 서버에 저장하지 않아서 최대 15분 남는다. 하지만 회원 조회(`getMember`)가 탈퇴 회원을 걸러서 `/api/members/me`는 404가 된다.
 - **`@RequestBody(required = false)`**: 구글로만 가입한 회원은 비밀번호가 없어 본문 없이 보낸다.
+- **비밀번호 틀린 횟수는 로그인과 함께 센다**: 탈퇴에서 5번 틀리면 로그인도 잠긴다. Access Token을 훔친 사람이 탈퇴 API로 비밀번호를 계속 맞혀 보는 걸 막는다. `withdraw()`와 `validatePassword()` 둘 다 `noRollbackFor = BusinessException.class`여야 실패 횟수가 저장된다 (안쪽 메서드가 예외로 트랜잭션을 "되돌리기"로 표시하면 바깥에서 커밋할 수 없다).
 - **스케줄러 시간은 서버 시간** (cron `0 0 4 * * *` = 매일 04:00:00).
 
 ## 한계·다음 이슈

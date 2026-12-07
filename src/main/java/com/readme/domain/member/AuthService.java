@@ -94,6 +94,21 @@ public class AuthService {
         return new LoginResult(accessToken, refreshToken);
     }
 
+    // 로그인한 회원에게 비밀번호를 다시 물을 때(탈퇴) 쓴다. 틀린 횟수는 로그인과 함께 세고 똑같이 잠근다
+    // 부르는 쪽 트랜잭션에 참여하므로, 여기서도 BusinessException으로 되돌리지 않게 해야 실패 횟수가 저장된다
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void validatePassword(Member member, String rawPassword) {
+        LocalDateTime now = LocalDateTime.now();
+        validateNotLocked(member, now);
+        if (rawPassword == null || !passwordEncoder.matches(rawPassword, member.getPassword())) {
+            member.recordLoginFailure(now);
+            throw member.isLocked(now)
+                    ? lockedException(member)
+                    : new BusinessException(ErrorCode.PASSWORD_MISMATCH_EXCEPTION);
+        }
+        member.resetLoginFailure();
+    }
+
     // 잠겨 있으면 비밀번호가 맞아도 막고, 실패 횟수도 늘리지 않는다
     private void validateNotLocked(Member member, LocalDateTime now) {
         if (member.isLocked(now)) {
