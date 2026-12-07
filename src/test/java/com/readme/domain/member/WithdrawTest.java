@@ -94,6 +94,48 @@ class WithdrawTest {
     }
 
     @Test
+    void 이메일_가입_회원이_비밀번호_없이_요청하면_401이고_탈퇴되지_않는다() throws Exception {
+        String accessToken = login();
+
+        withdrawWithoutBody(accessToken)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("PASSWORD_MISMATCH_EXCEPTION"));
+        assertThat(memberRepository.findByEmail(EMAIL).orElseThrow().isDeleted())
+                .isFalse();
+    }
+
+    @Test
+    void 구글로만_가입한_회원은_본문_없이_탈퇴할_수_있다() throws Exception {
+        String accessToken = login();
+        Member member = memberRepository.findById(memberId).orElseThrow();
+        ReflectionTestUtils.setField(member, "password", null);
+
+        withdrawWithoutBody(accessToken).andExpect(status().isNoContent());
+        assertThat(member.isDeleted()).isTrue();
+    }
+
+    @Test
+    void 비밀번호를_5번_틀리면_잠기고_로그인도_막힌다() throws Exception {
+        String accessToken = login();
+        for (int i = 0; i < 4; i++) {
+            withdraw(accessToken, "wrong-password1!").andExpect(status().isUnauthorized());
+        }
+
+        withdraw(accessToken, "wrong-password1!")
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.code").value("LOGIN_LOCKED_EXCEPTION"));
+        withdraw(accessToken, PASSWORD).andExpect(status().isLocked());
+        assertThat(memberRepository.findByEmail(EMAIL).orElseThrow().isDeleted())
+                .isFalse();
+        mockMvc.perform(post("/api/public/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "%s", "password": "%s"}
+                                """.formatted(EMAIL, PASSWORD)))
+                .andExpect(status().isLocked());
+    }
+
+    @Test
     void 탈퇴하고_2주_안에_같은_이메일로_가입하면_409이고_중복_확인은_false() throws Exception {
         withdraw(login(), PASSWORD).andExpect(status().isNoContent());
 
@@ -134,6 +176,10 @@ class WithdrawTest {
                 .content("""
                         {"password": "%s"}
                         """.formatted(password)));
+    }
+
+    private ResultActions withdrawWithoutBody(String accessToken) throws Exception {
+        return mockMvc.perform(delete("/api/members/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
     }
 
     private ResultActions signup(String email) throws Exception {
