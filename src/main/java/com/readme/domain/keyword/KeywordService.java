@@ -18,7 +18,7 @@ public class KeywordService {
     @Transactional
     public void seed(List<KeywordSeed> seeds) {
         Map<String, Keyword> existing = keywordRepository.findAllWithAliases().stream()
-                .collect(Collectors.toMap(Keyword::getWord, Function.identity()));
+                .collect(Collectors.toMap(Keyword::getNormalizedWord, Function.identity()));
 
         for (KeywordSeed seed : seeds) {
             Keyword keyword = existing.get(Keyword.normalize(seed.word()));
