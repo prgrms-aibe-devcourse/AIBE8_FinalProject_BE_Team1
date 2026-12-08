@@ -71,7 +71,7 @@ class AuthControllerTest {
     void 비밀번호에_특수기호가_없으면_400() throws Exception {
         signup("test@readme.com", "password1", "영서")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.password").value("비밀번호는 영문, 숫자, 특수기호를 모두 넣어 주세요."));
+                .andExpect(jsonPath("$.errors.password").value("비밀번호는 8~64자이며 영문, 숫자, 특수기호를 모두 넣어 주세요."));
     }
 
     @Test

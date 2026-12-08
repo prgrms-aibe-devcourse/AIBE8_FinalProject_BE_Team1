@@ -1,0 +1,23 @@
+package com.readme.domain.techfeed;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+public interface HnItemRepository extends JpaRepository<HnItem, Long> {
+
+    List<HnItem> findAllByHnIdIn(Collection<Long> hnIds);
+
+    List<HnItem> findAllByTopRankIsNotNullOrderByTopRankAsc();
+
+    List<HnItem> findAllByOrderByPostedAtDesc(Limit limit);
+
+    // 한 번에 UPDATE하므로 BaseEntity의 @PreUpdate가 돌지 않아 updatedAt을 직접 넣는다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update HnItem h set h.topRank = null, h.updatedAt = :now where h.topRank is not null")
+    int updateAllTopRanksToNull(LocalDateTime now);
+}

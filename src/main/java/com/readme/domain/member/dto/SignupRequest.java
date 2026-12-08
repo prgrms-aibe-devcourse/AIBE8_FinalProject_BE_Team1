@@ -2,7 +2,6 @@ package com.readme.domain.member.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 
@@ -14,10 +13,7 @@ public class SignupRequest {
     @Size(max = 255, message = "이메일은 255자 이내로 입력해 주세요.")
     private String email;
 
-    // BCrypt는 72바이트까지만 쓰므로 최대 길이를 둔다
-    @NotBlank(message = "비밀번호를 입력해 주세요.")
-    @Size(min = 8, max = 64, message = "비밀번호는 8자 이상 64자 이하로 입력해 주세요.")
-    @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[^A-Za-z\\d\\s]).*$", message = "비밀번호는 영문, 숫자, 특수기호를 모두 넣어 주세요.")
+    @PasswordRule
     private String password;
 
     @NotBlank(message = "닉네임을 입력해 주세요.")

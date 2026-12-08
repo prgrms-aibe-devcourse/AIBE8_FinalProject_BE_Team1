@@ -90,6 +90,19 @@ public class MemberService {
         return memberMapper.toResponse(member);
     }
 
+    // 바꾸면 모든 기기에서 로그아웃된다. 구글로만 가입한 회원은 바꿀 비밀번호가 없다
+    // 현재 비밀번호를 틀린 횟수는 로그인과 함께 세므로 BusinessException으로는 되돌리지 않는다
+    @Transactional(noRollbackFor = BusinessException.class)
+    public void changePassword(Long memberId, String currentPassword, String newPassword) {
+        Member member = getMember(memberId);
+        if (member.getPassword() == null) {
+            throw new BusinessException(ErrorCode.PASSWORD_NOT_SET_EXCEPTION);
+        }
+        authService.validatePassword(member, currentPassword);
+        member.changePassword(passwordEncoder.encode(newPassword));
+        refreshTokenStore.deleteAll(memberId);
+    }
+
     // 비밀번호를 틀린 횟수는 예외를 던져도 저장해야 하므로 BusinessException으로는 되돌리지 않는다
     @Transactional(noRollbackFor = BusinessException.class)
     public void withdraw(Long memberId, String rawPassword) {
