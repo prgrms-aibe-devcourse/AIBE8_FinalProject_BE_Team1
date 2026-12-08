@@ -6,6 +6,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -15,6 +17,11 @@ import lombok.NoArgsConstructor;
  * Hacker News 글. 인기글 블록과 최신글 블록이 이 테이블 하나를 같이 쓴다.
  */
 @Entity
+@Table(
+        indexes = {
+            @Index(name = "idx_hn_item_top_rank", columnList = "top_rank"),
+            @Index(name = "idx_hn_item_posted_at", columnList = "posted_at")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class HnItem extends BaseEntity {

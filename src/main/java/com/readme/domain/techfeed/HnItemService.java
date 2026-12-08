@@ -1,6 +1,7 @@
 package com.readme.domain.techfeed;
 
 import com.readme.domain.techfeed.dto.CollectedHnItem;
+import com.readme.domain.techfeed.dto.HnItemResponse;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,7 +20,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class HnItemService {
 
+    private static final int LATEST_ITEM_COUNT = 30;
+
     private final HnItemRepository hnItemRepository;
+    private final HnItemMapper hnItemMapper;
+
+    public List<HnItemResponse> getTopItems() {
+        return hnItemRepository.findAllByTopRankIsNotNullOrderByTopRankAsc().stream()
+                .map(hnItemMapper::toResponse)
+                .toList();
+    }
+
+    public List<HnItemResponse> getLatestItems() {
+        return hnItemRepository.findAllByOrderByPostedAtDesc(Limit.of(LATEST_ITEM_COUNT)).stream()
+                .map(hnItemMapper::toResponse)
+                .toList();
+    }
 
     /**
      * 인기글 목록의 순서가 곧 순위다 (첫 글이 1위). 이미 저장된 hnId는 새로 저장하지 않고 순위만 바꾼다.
