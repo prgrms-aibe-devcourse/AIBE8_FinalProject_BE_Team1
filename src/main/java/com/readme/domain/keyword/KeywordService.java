@@ -1,0 +1,32 @@
+package com.readme.domain.keyword;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class KeywordService {
+
+    private final KeywordRepository keywordRepository;
+
+    @Transactional
+    public void seed(List<KeywordSeed> seeds) {
+        Map<String, Keyword> existing = keywordRepository.findAllWithAliases().stream()
+                .collect(Collectors.toMap(Keyword::getWord, Function.identity()));
+
+        for (KeywordSeed seed : seeds) {
+            Keyword keyword = existing.get(Keyword.normalize(seed.word()));
+
+            if (keyword == null) {
+                keyword = keywordRepository.save(new Keyword(seed.word(), seed.type(), seed.category()));
+            }
+            seed.aliases().forEach(keyword::addAlias);
+        }
+    }
+}
