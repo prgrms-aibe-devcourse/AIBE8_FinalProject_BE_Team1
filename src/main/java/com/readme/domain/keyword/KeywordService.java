@@ -15,6 +15,8 @@ public class KeywordService {
 
     private final KeywordRepository keywordRepository;
 
+    private KeywordMatcher keywordMatcher;
+
     @Transactional
     public void seed(List<KeywordSeed> seeds) {
         Map<String, Keyword> existing = keywordRepository.findAllWithAliases().stream()
@@ -28,5 +30,13 @@ public class KeywordService {
             }
             seed.aliases().forEach(keyword::addAlias);
         }
+    }
+
+    public void loadMatcher() {
+        keywordMatcher = new KeywordMatcher(keywordRepository.findAllWithAliases());
+    }
+
+    public KeywordMatchResult match(String title, String summary) {
+        return keywordMatcher.match(title, summary);
     }
 }

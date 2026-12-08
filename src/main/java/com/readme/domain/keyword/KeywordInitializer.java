@@ -7,12 +7,13 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class KeywordSeeder implements ApplicationRunner {
+public class KeywordInitializer implements ApplicationRunner {
 
     private final KeywordService keywordService;
 
     @Override
     public void run(ApplicationArguments args) {
         keywordService.seed(KeywordSeeds.ALL);
+        keywordService.loadMatcher();
     }
 }
