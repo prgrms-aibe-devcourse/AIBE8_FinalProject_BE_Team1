@@ -42,3 +42,4 @@
     - domain/{도메인}: 엔티티 하나당 패키지 하나, DTO만 dto 하위 패키지. 파일이 많으면 기능별 하위 패키지로 나눌 수 있다 (종류별 X)
     - global/: 공통 (예외, 보안, 설정) — 팀장만 수정. 단, ErrorCode는 도메인 담당자가 각자 자기 도메인 구역에 추가한다
     - 다른 도메인 데이터는 그 도메인 Service 메서드로만 조회
+    - Swagger 어노테이션(@Operation, @SecurityRequirements)은 컨트롤러가 아니라 같은 패키지의 ~ControllerDocs 인터페이스에 (이름은 컨트롤러 이름 + Docs, ~Api X). 컨트롤러는 implements만
