@@ -110,6 +110,10 @@ public class Member extends BaseEntity {
         return changeableAt == null || !now.isBefore(changeableAt);
     }
 
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
     public void changeNickname(String nickname, LocalDateTime now) {
         this.nickname = nickname;
         this.nicknameUpdatedAt = now;

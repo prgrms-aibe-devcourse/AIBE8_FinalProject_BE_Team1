@@ -2,6 +2,7 @@ package com.readme.domain.member;
 
 import com.readme.domain.member.dto.MemberResponse;
 import com.readme.domain.member.dto.NicknameChangeRequest;
+import com.readme.domain.member.dto.PasswordChangeRequest;
 import com.readme.domain.member.dto.WithdrawRequest;
 import com.readme.global.security.LoginMember;
 import com.readme.global.security.RefreshTokenCookie;
@@ -31,6 +32,16 @@ public class MemberController implements MemberControllerDocs {
             @AuthenticationPrincipal LoginMember loginMember, @Valid @RequestBody NicknameChangeRequest request) {
         MemberResponse response = memberService.changeNickname(loginMember.memberId(), request.getNickname());
         return ResponseEntity.ok(response);
+    }
+
+    @Override
+    @PatchMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @AuthenticationPrincipal LoginMember loginMember, @Valid @RequestBody PasswordChangeRequest request) {
+        memberService.changePassword(loginMember.memberId(), request.getCurrentPassword(), request.getNewPassword());
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.expire().toString())
+                .build();
     }
 
     @Override
