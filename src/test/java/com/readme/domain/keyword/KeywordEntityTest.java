@@ -27,15 +27,16 @@ class KeywordEntityTest {
     private EntityManager entityManager;
 
     @Test
-    void 키워드를_저장하면_공백을_지운_소문자로_조회된다() {
-        Keyword keyword = new Keyword("Test Word", KeywordType.COLLECT, Category.AI);
+    void 키워드를_저장하면_원래_표기와_공백을_지운_소문자가_함께_조회된다() {
+        Keyword keyword = new Keyword("  Test Word ", KeywordType.COLLECT, Category.AI);
         keyword.addAlias("Test Alias");
         Keyword saved = keywordRepository.save(keyword);
         flushAndClear();
 
         Keyword found = keywordRepository.findById(saved.getId()).orElseThrow();
 
-        assertThat(found.getWord()).isEqualTo("testword");
+        assertThat(found.getDisplayWord()).isEqualTo("Test Word");
+        assertThat(found.getNormalizedWord()).isEqualTo("testword");
         assertThat(found.getType()).isEqualTo(KeywordType.COLLECT);
         assertThat(found.getCategory()).isEqualTo(Category.AI);
         assertThat(found.getAliases()).containsExactly("testalias");
@@ -87,7 +88,7 @@ class KeywordEntityTest {
         List<Keyword> keywords = keywordRepository.findAllWithAliases();
         int aliasCount = keywords.stream().mapToInt(k -> k.getAliases().size()).sum();
 
-        assertThat(keywords).extracting(Keyword::getWord).contains("testword", "testword2");
+        assertThat(keywords).extracting(Keyword::getNormalizedWord).contains("testword", "testword2");
         assertThat(aliasCount).isGreaterThanOrEqualTo(3);
         assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
     }

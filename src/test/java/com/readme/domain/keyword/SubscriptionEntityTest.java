@@ -34,7 +34,7 @@ class SubscriptionEntityTest {
         Subscription found = subscriptionRepository.findById(saved.getId()).orElseThrow();
 
         assertThat(found.getMemberId()).isEqualTo(1L);
-        assertThat(found.getKeyword().getWord()).isEqualTo("testword");
+        assertThat(found.getKeyword().getNormalizedWord()).isEqualTo("testword");
         assertThat(found.getCreatedAt()).isNotNull();
     }
 

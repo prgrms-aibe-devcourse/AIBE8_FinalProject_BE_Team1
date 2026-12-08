@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(uniqueConstraints = @UniqueConstraint(name = "uk_keyword_word", columnNames = "word"))
+@Table(uniqueConstraints = @UniqueConstraint(name = "uk_keyword_normalized_word", columnNames = "normalized_word"))
 public class Keyword extends BaseEntity {
 
     @Id
@@ -26,7 +26,10 @@ public class Keyword extends BaseEntity {
     private Long id;
 
     @Column(nullable = false, length = 50)
-    private String word;
+    private String displayWord;
+
+    @Column(nullable = false, length = 50)
+    private String normalizedWord;
 
     @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "varchar(20)", nullable = false)
@@ -48,7 +51,8 @@ public class Keyword extends BaseEntity {
         if (category == ETC) {
             throw new BusinessException(ErrorCode.KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION);
         }
-        this.word = normalize(word);
+        this.displayWord = word.strip();
+        this.normalizedWord = normalize(word);
         this.type = type;
         this.category = category;
     }

@@ -28,6 +28,8 @@ class KeywordSeedTest {
         Keyword openai = findByWord("오픈ai");
         Keyword hynix = findByWord("sk하이닉스");
 
+        assertThat(openai.getDisplayWord()).isEqualTo("오픈AI");
+        assertThat(hynix.getDisplayWord()).isEqualTo("SK하이닉스");
         assertThat(openai.getType()).isEqualTo(KeywordType.COLLECT);
         assertThat(openai.getCategory()).isEqualTo(Category.AI);
         assertThat(openai.getAliases()).containsExactly("openai");
@@ -65,7 +67,7 @@ class KeywordSeedTest {
 
     private Keyword findByWord(String word) {
         return keywordRepository.findAllWithAliases().stream()
-                .filter(keyword -> keyword.getWord().equals(word))
+                .filter(keyword -> keyword.getNormalizedWord().equals(word))
                 .findFirst()
                 .orElseThrow();
     }
