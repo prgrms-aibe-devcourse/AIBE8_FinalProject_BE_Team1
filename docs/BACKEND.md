@@ -1,7 +1,10 @@
 # 백엔드 구조
 
-뉴스 서비스 README의 API 서버다 (Spring Boot 4.2, Java 25). 공통 코드(`global/`)는 팀장이 만들고,
-각 도메인 담당자는 자기 기능을 `domain/<패키지>/`에 만든다. 패키지별 담당은 [CONVENTION.md](CONVENTION.md) 「패키지 구조」.
+뉴스 서비스 README의 API 서버다 (Spring Boot 4.2, Java 25).
+
+공통 코드(`global/`)는 팀장이 만들고, 각 도메인 담당자는 자기 기능을 `domain/<패키지>/`에 만든다.
+
+패키지별 담당은 [CONVENTION.md](CONVENTION.md) 「패키지 구조」.
 
 ## 실행
 
@@ -15,6 +18,7 @@ docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 ## API 문서 (Swagger)
 
 서버를 켜고 <http://localhost:8080/swagger-ui/index.html>을 연다. 컨트롤러를 만들면 문서가 자동으로 생기고, 화면에서 바로 요청을 보내 볼 수 있다.
+
 배포 서버(prod)에서는 문서를 끈다.
 
 - 모든 API에는 기본으로 자물쇠(JWT 토큰 필요)가 붙는다. 오른쪽 위 **Authorize**에 Access Token을 넣으면 로그인한 상태로 호출된다.
@@ -31,6 +35,7 @@ public List<NewsResponse> getNews() { ... }
 ## 검사 (CI)
 
 dev·main에 PR을 올리면 GitHub Actions(`.github/workflows/backend-ci.yml`)가 `./gradlew build`를 실행한다.
+
 PR 아래에 ✅(`backend check`)가 떠야 병합한다. ❌면 Details에서 실패한 단계를 보고 고친다.
 
 | 단계 | 도구 | 무엇을 검사하나 |

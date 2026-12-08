@@ -1,9 +1,11 @@
 # README — API 서버
 
-> 회사에서는 코드를 보는 척, 사실은 오늘의 뉴스를 읽는다.
+> AI에게 작업을 맡기고 기다리는 잠깐의 시간 동안 자연스럽게 오늘의 개발 소식을 보며 리프레시할 수 있는 위장 서비스
 
 **README**는 VSCode처럼 보이는 직장인·개발자용 뉴스 웹 서비스입니다.
+
 에디터에는 항상 진짜 같은 코드가 떠 있고, Z 키를 누르는 동안에만 뉴스가 보입니다.
+
 화면 설명은 [프론트엔드 저장소](https://github.com/prgrms-aibe-devcourse/AIBE8_FinalProject_FE_Team1)에 있습니다.
 
 이 저장소는 **API 서버**입니다. 뉴스·기술 블로그·테크 피드·채용공고를 모아 저장하고, 화면에 목록과 회원 기능을 제공합니다.
@@ -77,10 +79,8 @@ com.readme
 │   ├── config/      SecurityConfig, SwaggerConfig
 │   ├── security/    JWT 필터·토큰, 로그인한 사용자(LoginMember)
 │   ├── exception/   ErrorCode, BusinessException, GlobalExceptionHandler
-│   ├── entity/      BaseEntity (생성·수정 시각)
-│   ├── response/    CursorResponse (예정)
-│   └── external/    외부 API 호출 공통 코드 (예정)
-└── domain/     도메인별 코드 (엔티티 하나당 패키지 하나, DTO만 dto/)
+│   └── entity/      BaseEntity (생성·수정 시각)
+└── domain/     도메인별 코드 (엔티티 하나당 패키지 하나, DTO만 dto/, 파일이 많으면 기능별 하위 패키지)
     └── member, friend, report, community, game, collect, blog, news, keyword, techfeed, job
 ```
 
