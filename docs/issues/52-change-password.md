@@ -37,13 +37,18 @@ PATCH /api/members/me/password  {currentPassword, newPassword}   (Access Token �
 
 - 하는 일: `@NotBlank`·`@Size`·`@Pattern` 세 개를 하나로 묶은 어노테이션. 필드에 `@PasswordRule` 하나만 붙이면 된다.
 - 왜: 가입과 비밀번호 변경의 규칙이 같다. 두 곳에 따로 적으면 한쪽만 고치는 실수가 생긴다.
+- 왜 `@ReportAsSingleViolation`: 세 규칙은 검사 순서가 정해져 있지 않다. 여러 개를 어기면 응답에 어느 메시지가 담길지 매번 달라지므로, 어느 규칙을 어겨도 `message()` 하나로 응답한다.
 
 ```java
-@NotBlank(message = "비밀번호를 입력해 주세요.")
-@Size(min = 8, max = 64, message = "...")
-@Pattern(regexp = "...", message = "...")
+@NotBlank
+@Size(min = 8, max = 64)
+@Pattern(regexp = "...")
+@ReportAsSingleViolation        // 어느 규칙을 어겨도 아래 message 하나로 응답
 @Constraint(validatedBy = {})   // 직접 검사하는 클래스 없이, 위에 붙은 어노테이션들로만 검사
-public @interface PasswordRule { ... }
+public @interface PasswordRule {
+    String message() default "비밀번호는 8~64자이며 영문, 숫자, 특수기호를 모두 넣어 주세요.";
+    ...
+}
 ```
 
 ### `MemberService.changePassword()`
