@@ -1,4 +1,4 @@
-package com.readme.domain.collect;
+package com.readme.domain.collect.rss;
 
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;

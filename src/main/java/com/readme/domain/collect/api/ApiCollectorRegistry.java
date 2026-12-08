@@ -1,4 +1,4 @@
-package com.readme.domain.collect;
+package com.readme.domain.collect.api;
 
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;

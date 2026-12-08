@@ -1,4 +1,4 @@
-package com.readme.domain.collect;
+package com.readme.domain.collect.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
