@@ -209,6 +209,7 @@ com.readme
 
 - **엔티티 하나당 패키지 하나**. 다른 엔티티에 딸린 엔티티 (`MemberSetting`, `JobPostingRegion` 등)는 주인 엔티티 패키지에 같이 둔다.
 - Controller, Service, Repository, Mapper, 엔티티, enum은 같은 패키지 / DTO만 `dto` 하위 패키지
+- Swagger 어노테이션은 컨트롤러와 같은 패키지의 `~ControllerDocs` 인터페이스에 둔다. 컨트롤러는 그 인터페이스를 구현한다. (예: `MemberControllerDocs`)
 - 도메인 패키지에 파일이 많아지면 기능별 하위 패키지로 나눌 수 있다. (예: `collect/api`, `collect/rss`) 엔티티·enum처럼 종류별로는 나누지 않는다.
 
 ```
@@ -217,6 +218,7 @@ domain/member/
 ├ MemberRole.java
 ├ MemberSetting.java
 ├ MemberController.java
+├ MemberControllerDocs.java
 ├ MemberService.java
 ├ MemberRepository.java
 ├ MemberMapper.java
@@ -254,7 +256,7 @@ domain/member/
 - 로그인한 본인: `/members/me`, `/members/me/posts`
 - 여러 단어는 하이픈: `/expert-profiles`
 - 경로 변수는 대상을 명확히: `{postId}` (O) `{id}` (X)
-- 공개 API에는 Swagger `@SecurityRequirements` 표시 (실제 허용은 SecurityConfig에서)
+- 공개 API에는 `~ControllerDocs` 메서드에 Swagger `@SecurityRequirements` 표시 (실제 허용은 SecurityConfig에서)
 - 본인 여부·권한은 URL과 별개로 **서버에서 검증**
 
 ---
