@@ -13,6 +13,7 @@
 | API | `GET /api/public/hn-items/top` — topRank가 있는 글을 순위순(1위부터)으로 |
 | API | `GET /api/public/hn-items/latest` — postedAt 최신순 30개 |
 | 새 클래스 | `HnItemController`, `HnItemMapper`, `dto/HnItemResponse`(hnId, title, link, discussionLink, postedAt, topRank) |
+| 새 인터페이스 | `HnItemApi` — Swagger 문서(`@Operation`, `@SecurityRequirements`)만 모아 둔 인터페이스. `HnItemController`가 구현한다 |
 | 바뀐 것 | `HnItemService` — `getTopItems()`, `getLatestItems()` 추가 |
 | 바뀐 것 | `HnItemRepository` — 조회 메서드 두 개 추가 |
 | 바뀐 것 | `HnItem` — `top_rank`, `posted_at` 인덱스 추가 |
@@ -81,6 +82,8 @@ return hnItemRepository.findAllByTopRankIsNotNullOrderByTopRankAsc().stream()
 - 프론트: 테크 피드 화면의 두 블록이 각각 `/top`, `/latest`를 부른다. 응답은 배열 그대로다 (`CursorResponse`를 쓰지 않는다. 개수가 고정이라 다음 페이지가 없다).
 
 ## 헷갈리기 쉬운 것
+
+- **Swagger 문서 인터페이스 분리**(이 저장소에서 처음 씀): 리뷰 제안으로 문서 어노테이션을 `HnItemApi`로 옮겼다. springdoc(Swagger 문서를 만드는 라이브러리)은 컨트롤러가 구현한 인터페이스의 어노테이션도 읽는다. 경로(`@GetMapping`)는 컨트롤러에 그대로 둔다. 다른 컨트롤러(`AuthController`, `MemberController`)는 아직 컨트롤러 안에 문서를 둔다.
 
 - **`Limit`**(이 저장소에서 처음 씀): Spring Data의 개수 제한 인자다. `Limit.of(30)`을 넘기면 쿼리에 `limit 30`이 붙는다. 페이지 번호가 필요 없을 때 `Pageable` 대신 쓴다.
 - **`@Index`**(이 저장소에서 처음 씀): `columnList`에는 자바 필드 이름(`topRank`)이 아니라 DB 컬럼 이름(`top_rank`)을 쓴다.
