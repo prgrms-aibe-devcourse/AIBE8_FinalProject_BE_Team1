@@ -5,7 +5,6 @@ import com.readme.domain.member.dto.NicknameChangeRequest;
 import com.readme.domain.member.dto.WithdrawRequest;
 import com.readme.global.security.LoginMember;
 import com.readme.global.security.RefreshTokenCookie;
-import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -21,12 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/members")
-public class MemberController {
+public class MemberController implements MemberControllerDocs {
 
     private final MemberService memberService;
     private final RefreshTokenCookie refreshTokenCookie;
 
-    @Operation(summary = "닉네임 변경", description = "일주일에 한 번. 가입 후 첫 변경은 바로 가능")
+    @Override
     @PatchMapping("/me/nickname")
     public ResponseEntity<MemberResponse> changeNickname(
             @AuthenticationPrincipal LoginMember loginMember, @Valid @RequestBody NicknameChangeRequest request) {
@@ -34,7 +33,7 @@ public class MemberController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "회원 탈퇴", description = "이메일 가입 회원은 비밀번호를 보낸다. 모든 기기에서 로그아웃된다")
+    @Override
     @DeleteMapping("/me")
     public ResponseEntity<Void> withdraw(
             @AuthenticationPrincipal LoginMember loginMember, @RequestBody(required = false) WithdrawRequest request) {
@@ -44,7 +43,7 @@ public class MemberController {
                 .build();
     }
 
-    @Operation(summary = "내 정보 조회")
+    @Override
     @GetMapping("/me")
     public ResponseEntity<MemberResponse> getMyInfo(@AuthenticationPrincipal LoginMember loginMember) {
         MemberResponse response = memberService.getMyInfo(loginMember.memberId());
