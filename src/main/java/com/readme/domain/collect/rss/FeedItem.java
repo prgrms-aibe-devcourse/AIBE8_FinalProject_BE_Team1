@@ -1,4 +1,4 @@
-package com.readme.domain.collect;
+package com.readme.domain.collect.rss;
 
 import java.time.LocalDateTime;
 

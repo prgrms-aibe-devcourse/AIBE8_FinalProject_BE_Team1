@@ -1,4 +1,4 @@
-package com.readme.domain.collect;
+package com.readme.domain.collect.api;
 
 public enum QuotaStatus {
     ALLOWED, // 호출 가능
