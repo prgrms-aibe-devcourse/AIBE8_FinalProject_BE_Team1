@@ -49,6 +49,7 @@ public enum ErrorCode {
 
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
+    KEYWORD_TERM_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "단어나 별칭 하나가 키워드 두 개를 가리킵니다."),
 
 // 테크 피드·채용공고 (지웅)
 
