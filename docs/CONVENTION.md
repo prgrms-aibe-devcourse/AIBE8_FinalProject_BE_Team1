@@ -209,7 +209,7 @@ com.readme
 
 - **엔티티 하나당 패키지 하나**. 다른 엔티티에 딸린 엔티티 (`MemberSetting`, `JobPostingRegion` 등)는 주인 엔티티 패키지에 같이 둔다.
 - Controller, Service, Repository, Mapper, 엔티티, enum은 같은 패키지 / DTO만 `dto` 하위 패키지
-- Swagger 어노테이션은 컨트롤러와 같은 패키지의 `~ControllerDocs` 인터페이스에 둔다. 컨트롤러는 그 인터페이스를 구현한다. (예: `MemberControllerDocs`)
+- Swagger 어노테이션은 컨트롤러와 같은 패키지의 `~ControllerDocs` 인터페이스에 둔다. 컨트롤러는 그 인터페이스를 구현한다. 이름은 컨트롤러 이름 뒤에 `Docs`를 붙인다. (`MemberControllerDocs` (O) `MemberApi`, `MemberDocs` (X))
 - 도메인 패키지에 파일이 많아지면 기능별 하위 패키지로 나눌 수 있다. (예: `collect/api`, `collect/rss`) 엔티티·enum처럼 종류별로는 나누지 않는다.
 
 ```

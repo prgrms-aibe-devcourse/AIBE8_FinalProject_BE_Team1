@@ -24,7 +24,7 @@ docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 - 모든 API에는 기본으로 자물쇠(JWT 토큰 필요)가 붙는다. 오른쪽 위 **Authorize**에 Access Token을 넣으면 로그인한 상태로 호출된다.
 - 로그인이 필요한 API 시험하기: `POST /api/public/auth/signup`으로 가입 → `POST /api/public/auth/login` 응답의 `accessToken` 복사 → **Authorize**에 붙여 넣기 (15분 동안 유효)
 - 컨트롤러에서 로그인한 사용자는 `@AuthenticationPrincipal LoginMember loginMember`로 받는다. `loginMember.memberId()`가 회원 ID다.
-- Swagger 어노테이션(`@Operation`, `@SecurityRequirements`)은 컨트롤러에 붙이지 않고 `~ControllerDocs` 인터페이스에 붙인다. 컨트롤러는 그 인터페이스를 `implements`하고 요청 처리 코드만 둔다. 매핑(`@GetMapping`)과 검증(`@Valid`), 파라미터 어노테이션(`@RequestBody`, `@AuthenticationPrincipal`)은 컨트롤러에 남긴다.
+- Swagger 어노테이션(`@Operation`, `@SecurityRequirements`)은 컨트롤러에 붙이지 않고 `~ControllerDocs` 인터페이스에 붙인다. 이름은 컨트롤러 이름 뒤에 `Docs`를 붙인다 (`NewsController` → `NewsControllerDocs`, `~Api`처럼 다른 이름은 쓰지 않는다). 컨트롤러는 그 인터페이스를 `implements`하고 요청 처리 코드만 둔다. 매핑(`@GetMapping`)과 검증(`@Valid`), 파라미터 어노테이션(`@RequestBody`, `@AuthenticationPrincipal`)은 컨트롤러에 남긴다.
 - 로그인 없이 쓰는 API(`/api/public/**`)는 Docs 인터페이스 메서드에 `@SecurityRequirements`를 붙여 자물쇠를 뺀다. 실제 허용 여부는 `SecurityConfig`가 정한다.
 
 ```java
