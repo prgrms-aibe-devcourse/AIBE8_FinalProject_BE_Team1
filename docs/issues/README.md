@@ -6,7 +6,8 @@
 ## 언제, 어디에
 
 - **PR을 올리기 전에** 작성해서 코드와 같은 PR에 넣는다. 리뷰어도 이 문서를 먼저 읽는다.
-- **모든 PR에 필요하다.** 파일이 없으면 CI(`backend check`)가 실패해 병합할 수 없다. 작은 PR은 해당 없는 칸을 지우고 짧게 쓴다.
+- **feat · fix · refactor · test PR에 필요하다.** 파일이 없으면 CI(`backend check`)가 실패해 병합할 수 없다. 작은 PR은 해당 없는 칸을 지우고 짧게 쓴다.
+- **docs · chore PR은 쓰지 않는다.** 문서 수정·설정 변경은 남길 흐름이 없어서 CI도 검사하지 않는다. (#98)
 - 파일 이름: 브랜치 이름에서 type만 뺀다. `feat/23-jwt-login` → `docs/issues/23-jwt-login.md`
 - 양식: [TEMPLATE.md](TEMPLATE.md)
 - Claude Code를 쓰면 `/issue-note`로 초안을 만들 수 있다. 초안은 반드시 직접 읽고 고친다.
