@@ -7,44 +7,35 @@ import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class NewsDataArticleTest {
 
     @Test
     void UTC_00시는_한국_시간_09시로_바뀐다() {
-        NewsDataArticle article = articleOf("2026-12-09 00:00:00", "UTC");
-
-        assertThat(article.toSeoulPublishedAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 9, 0));
+        assertThat(articleOf("2026-12-09T00:00:00Z").toSeoulPublishedAt())
+                .isEqualTo(LocalDateTime.of(2026, 12, 9, 9, 0));
     }
 
     @Test
     void UTC_15시는_다음날_00시로_바뀐다() {
-        NewsDataArticle article = articleOf("2026-12-09 15:00:00", "UTC");
-
-        assertThat(article.toSeoulPublishedAt()).isEqualTo(LocalDateTime.of(2026, 12, 10, 0, 0));
+        assertThat(articleOf("2026-12-09T15:00:00Z").toSeoulPublishedAt())
+                .isEqualTo(LocalDateTime.of(2026, 12, 10, 0, 0));
     }
 
-    @Test
-    void 시간대가_UTC가_아니면_예외() {
-        NewsDataArticle article = articleOf("2026-12-09 09:00:00", "Asia/Seoul");
-
-        assertThatThrownBy(article::toSeoulPublishedAt)
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"2026-12-09T09:00:00+09:00", "2026-12-09 00:00:00", "2026-12-09T00:00:00"})
+    void UTC_오프셋이_아니거나_형식이_다르면_예외(String publishedAt) {
+        assertThatThrownBy(articleOf(publishedAt)::toSeoulPublishedAt)
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.NEWSDATA_PUBLISHED_AT_INVALID_EXCEPTION);
     }
 
-    @Test
-    void 발행_시각_형식이_다르면_예외() {
-        NewsDataArticle article = articleOf("2026-12-09T00:00:00Z", "UTC");
-
-        assertThatThrownBy(article::toSeoulPublishedAt)
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.NEWSDATA_PUBLISHED_AT_INVALID_EXCEPTION);
-    }
-
-    private NewsDataArticle articleOf(String pubDate, String pubDateTZ) {
-        return new NewsDataArticle("id", "제목", null, null, pubDate, pubDateTZ, null, null, null, null, false);
+    private NewsDataArticle articleOf(String publishedAt) {
+        return new NewsDataArticle("id", "제목", null, null, publishedAt, null, null, false, null);
     }
 }

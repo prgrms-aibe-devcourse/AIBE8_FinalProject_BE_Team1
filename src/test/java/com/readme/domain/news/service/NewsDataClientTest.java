@@ -31,24 +31,24 @@ class NewsDataClientTest {
     private static final String SUCCESS_BODY = """
             {
               "status": "success",
-              "totalResults": 1,
+              "total_results": 1,
               "results": [
                 {
-                  "article_id": "abc123",
+                  "id": "0123456789abcdef0123456789abcdef",
                   "title": "삼성전자 실적 발표",
-                  "link": "https://example.com/1",
-                  "description": "요약",
-                  "pubDate": "2026-12-09 00:00:00",
-                  "pubDateTZ": "UTC",
-                  "source_name": "예시일보",
-                  "source_url": "https://example.com",
+                  "url": "https://example.com/1",
+                  "meta_description": "요약",
+                  "published_at": "2026-12-09T00:00:00Z",
                   "language": "korean",
                   "category": ["business"],
+                  "keyword": ["반도체"],
                   "duplicate": false,
-                  "sentiment": "neutral"
+                  "media": {"image_url": null, "video_url": null},
+                  "source": {"name": "예시일보", "url": "https://example.com", "icon_url": null, "priority": 100},
+                  "ai": {"summary": null, "sentiment": null, "tag": null}
                 }
               ],
-              "nextPage": "next-token"
+              "next_page": "next-token"
             }
             """;
 
@@ -60,25 +60,30 @@ class NewsDataClientTest {
 
     @Test
     void 요청에_키_헤더와_조건_파라미터를_붙이고_응답을_변환한다() {
-        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL + "/1/latest?")))
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL + "/2/news?")))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("X-ACCESS-KEY", "test-key"))
                 .andExpect(queryParam("category", "business"))
                 .andExpect(queryParam("language", "ko"))
                 .andExpect(queryParam(
-                        "qInTitle",
+                        "q_in_title",
                         "%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90%20OR%20SK%ED%95%98%EC%9D%B4%EB%8B%89%EC%8A%A4"))
-                .andExpect(queryParam("removeduplicate", "1"))
+                .andExpect(queryParam("remove_duplicate", "1"))
+                .andExpect(request -> assertThat(request.getURI().getQuery())
+                        .doesNotContain("qInTitle", "removeduplicate", "timezone"))
                 .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
 
-        NewsDataResponse response = newsDataClient.fetchLatest(QUERY);
+        NewsDataResponse response = newsDataClient.fetchNews(QUERY);
 
         server.verify();
         assertThat(response.status()).isEqualTo("success");
+        assertThat(response.totalResults()).isEqualTo(1);
         assertThat(response.nextPage()).isEqualTo("next-token");
         NewsDataArticle article = response.results().getFirst();
-        assertThat(article.articleId()).isEqualTo("abc123");
-        assertThat(article.sourceName()).isEqualTo("예시일보");
+        assertThat(article.id()).isEqualTo("0123456789abcdef0123456789abcdef");
+        assertThat(article.url()).isEqualTo("https://example.com/1");
+        assertThat(article.metaDescription()).isEqualTo("요약");
+        assertThat(article.source()).isEqualTo(new NewsDataArticle.Source("예시일보", "https://example.com"));
         assertThat(article.category()).containsExactly("business");
         assertThat(article.toSeoulPublishedAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 9, 0));
     }
@@ -98,7 +103,7 @@ class NewsDataClientTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"status\":\"error\",\"results\":{\"message\":\"m\",\"code\":\"c\"}}"));
 
-        assertThatThrownBy(() -> newsDataClient.fetchLatest(QUERY))
+        assertThatThrownBy(() -> newsDataClient.fetchNews(QUERY))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(expected);

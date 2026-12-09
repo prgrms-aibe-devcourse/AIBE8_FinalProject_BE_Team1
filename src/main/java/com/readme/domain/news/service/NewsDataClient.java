@@ -17,7 +17,7 @@ import org.springframework.web.client.RestClientException;
 public class NewsDataClient {
 
     static final String BASE_URL = "https://newsdata.io/api";
-    private static final String LATEST_PATH = "/1/latest";
+    private static final String NEWS_PATH = "/2/news";
     private static final String API_KEY_HEADER = "X-ACCESS-KEY";
     private static final String REMOVE_DUPLICATE = "1";
 
@@ -30,16 +30,16 @@ public class NewsDataClient {
                 .build();
     }
 
-    public NewsDataResponse fetchLatest(NewsDataQuery query) {
+    public NewsDataResponse fetchNews(NewsDataQuery query) {
         try {
             return restClient
                     .get()
                     .uri(uriBuilder -> uriBuilder
-                            .path(LATEST_PATH)
+                            .path(NEWS_PATH)
                             .queryParam("category", query.category())
                             .queryParam("language", query.language())
-                            .queryParam("qInTitle", query.titleKeywords())
-                            .queryParam("removeduplicate", REMOVE_DUPLICATE)
+                            .queryParam("q_in_title", query.titleKeywords())
+                            .queryParam("remove_duplicate", REMOVE_DUPLICATE)
                             .build())
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (request, response) -> {

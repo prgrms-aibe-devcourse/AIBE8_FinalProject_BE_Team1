@@ -2,7 +2,6 @@ package com.readme.domain.news.dto;
 
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
-
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
