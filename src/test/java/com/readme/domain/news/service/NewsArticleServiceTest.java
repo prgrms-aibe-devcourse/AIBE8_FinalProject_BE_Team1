@@ -1,10 +1,17 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.readme.domain.news.dto.NewsArticleCreateResult;
 import com.readme.domain.news.dto.NewsArticleCreateResult.Status;
 import com.readme.domain.news.dto.RssNewsItem;
+import com.readme.domain.news.entity.ArticleCategory;
+import com.readme.domain.news.entity.Block;
+import com.readme.domain.news.entity.Category;
+import com.readme.domain.news.entity.NewsArticle;
+import com.readme.domain.news.repository.ArticleCategoryRepository;
+import com.readme.domain.news.repository.NewsArticleRepository;
+import com.readme.domain.news.repository.NewsTagRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;

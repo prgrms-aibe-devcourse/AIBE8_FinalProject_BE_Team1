@@ -1,6 +1,6 @@
 package com.readme.domain.news.dto;
 
-import com.readme.domain.news.Category;
+import com.readme.domain.news.entity.Category;
 import java.util.Set;
 
 public record NewsArticleCreateResult(Status status, Set<Category> categories) {
