@@ -10,6 +10,11 @@ spring:
     import: optional:file:.env[.properties]
   jpa:
     open-in-view: false
+  http:
+    clients:
+      # 외부 API(RestClient)가 응답하지 않을 때 수집 실행이 끝없이 묶이지 않게 한다
+      connect-timeout: 5s
+      read-timeout: 10s
 
 readme:
   jwt:
