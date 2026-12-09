@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final MemberRepository memberRepository;
+    private final FriendCodeGenerator friendCodeGenerator;
+    private final NicknameGenerator nicknameGenerator;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
     private final RefreshTokenStore refreshTokenStore;
@@ -49,6 +51,15 @@ public class AuthService {
             throw new BusinessException(ErrorCode.RESTORABLE_MEMBER_NOT_FOUND_EXCEPTION);
         }
         member.restore();
+        return issueTokens(member);
+    }
+
+    // 구글 ID로 회원을 찾고, 처음 온 구글 계정이면 자동으로 가입시킨다
+    @Transactional
+    public LoginResult googleLogin(String googleId, String email) {
+        Member member = memberRepository
+                .findByGoogleId(googleId)
+                .orElseGet(() -> createGoogleMember(googleId, email.toLowerCase()));
         return issueTokens(member);
     }
 
@@ -87,6 +98,16 @@ public class AuthService {
         validatePassword(member, request.getPassword(), now);
         member.resetLoginFailure();
         return member;
+    }
+
+    // 이메일로 가입한 주소면 막는다. 이메일 인증이 없어 자동으로 연결하면, 남의 주소로 먼저 가입해 둔 사람이 계정을 같이 쓸 수 있다
+    private Member createGoogleMember(String googleId, String email) {
+        if (memberRepository.existsByEmail(email)) {
+            throw new BusinessException(ErrorCode.GOOGLE_EMAIL_ALREADY_REGISTERED_EXCEPTION);
+        }
+        Member member = Member.createByGoogle(
+                googleId, email, nicknameGenerator.createGoogleNickname(), friendCodeGenerator.createFriendCode());
+        return memberRepository.save(member);
     }
 
     private LoginResult issueTokens(Member member) {
