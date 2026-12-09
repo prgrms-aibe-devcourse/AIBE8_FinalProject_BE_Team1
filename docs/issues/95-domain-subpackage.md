@@ -11,7 +11,7 @@
 | 하위 패키지 | 옮긴 파일 |
 | --- | --- |
 | `controller` | `AuthController(Docs)` · `MemberController(Docs)` · `HnItemController(Docs)` |
-| `service` | `AuthService` · `MemberService` · `KeywordService` · `KeywordMatcher` · `HnItemService` |
+| `service` | `AuthService` · `MemberService` · `KeywordService` · `KeywordMatcher` · `HnItemService` · `NewsArticleService` · `NewsFeed` |
 | `repository` | member 1개 · keyword 2개 · news 4개 · techfeed 1개 |
 | `entity` | 엔티티와 enum (member · keyword · news · techfeed · collect) |
 | `dto/request` | member `~Request` 7개 |
@@ -22,6 +22,7 @@
 | `validation` | `PasswordRule` · `BannedNicknameChecker` |
 
 - `collect/api`, `collect/rss`는 그대로 두었다.
+- #93이 먼저 병합되어 dev를 받아 합쳤다. #93에서 생긴 `NewsArticleService`와 `NewsFeed`(뉴스로 만들지·카테고리를 정하는 enum, 서비스만 씀)는 `news/service`로 옮겼다.
 - `techfeed/HnItemApi`를 규칙에 맞게 `HnItemControllerDocs`로 이름을 바꿨다.
 - `Keyword.normalize()`를 `public`으로 바꿨다. `KeywordService`가 쓰는데 이제 다른 패키지라서 같은 패키지 접근으로는 안 보인다.
 - 테스트도 시험하는 클래스 위치로 옮겼다. MockMvc로 API를 부르는 테스트는 `controller`에 두었다.
@@ -46,12 +47,11 @@
 
 ## 확인 결과
 
-- `./gradlew build`가 통과했다. 전체 테스트 171개 중 실패는 0개다.
+- `./gradlew build`가 통과했다. 전체 테스트 179개 중 실패는 0개다. (#93 병합 뒤)
 - 로컬 DB로 돌리면 dev 원본에서도 Spring 컨텍스트 테스트가 모두 실패한다.
   - 로컬 keyword 테이블에 예전 `word` 칸이 NOT NULL로 남아 있어서다. (#83 정리에 적힌 것과 같은 원인)
   - 그래서 빈 MySQL 8.4 컨테이너를 3307 포트에 띄워 `SPRING_DATASOURCE_URL`만 바꿔 돌렸다.
 
 ## 한계·다음 이슈
 
-- 열린 PR #93(RSS 뉴스 저장)은 이 PR 병합 뒤 import와 새 파일 위치를 맞춰야 한다.
 - #68은 수집 실행 파일을 `collect/run`에 두기로 했었다. 새 규칙과 어떻게 맞출지 담당자(현정)와 정한다.
