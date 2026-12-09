@@ -1,6 +1,6 @@
 package com.readme.domain.news;
 
-import com.readme.domain.keyword.KeywordMatchResult;
+import com.readme.domain.keyword.dto.KeywordMatchResult;
 import java.util.Set;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

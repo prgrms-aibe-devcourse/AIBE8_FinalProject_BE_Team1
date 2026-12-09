@@ -2,7 +2,7 @@ package com.readme.domain.news;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.readme.domain.keyword.KeywordMatchResult;
+import com.readme.domain.keyword.dto.KeywordMatchResult;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 

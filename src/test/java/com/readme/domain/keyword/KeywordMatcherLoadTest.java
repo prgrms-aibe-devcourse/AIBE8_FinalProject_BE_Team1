@@ -3,6 +3,7 @@ package com.readme.domain.keyword;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.readme.domain.keyword.dto.KeywordMatchResult;
 import com.readme.domain.news.Category;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
