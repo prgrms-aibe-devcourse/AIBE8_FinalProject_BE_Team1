@@ -1,6 +1,6 @@
 package com.readme.domain.collect.api;
 
-import com.readme.domain.collect.CollectResult;
+import com.readme.domain.collect.dto.CollectResult;
 
 /**
  * API 출처 수집기. 담당자가 자기 패키지에서 구현하고 @Component로 등록한다.

@@ -3,7 +3,7 @@ package com.readme.domain.collect.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.readme.domain.collect.CollectResult;
+import com.readme.domain.collect.dto.CollectResult;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.util.List;
