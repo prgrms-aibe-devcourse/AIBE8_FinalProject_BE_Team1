@@ -8,6 +8,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 
+import com.readme.domain.collect.api.ApiCollectContext;
+import com.readme.domain.collect.api.ApiCollector;
+import com.readme.domain.collect.api.QuotaGuard;
+import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.collect.entity.Article;
 import com.readme.domain.collect.entity.CollectLog;
 import com.readme.domain.collect.entity.Source;
@@ -21,6 +25,7 @@ import com.readme.domain.collect.rss.FeedItem;
 import com.readme.domain.collect.rss.RssReader;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -31,6 +36,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -51,6 +59,12 @@ class CollectServiceTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    @Autowired
+    private FakeApiCollector fakeApiCollector;
+
     @MockitoBean
     private RssReader rssReader;
 
@@ -65,6 +79,8 @@ class CollectServiceTest {
             jdbcTemplate.update("delete from article where source_id = ?", sourceId);
             jdbcTemplate.update("delete from collect_log where source_id = ?", sourceId);
             jdbcTemplate.update("delete from source where id = ?", sourceId);
+            redisTemplate.delete("quota:" + sourceId + ":" + LocalDate.now(SEOUL));
+            redisTemplate.delete("quota:" + sourceId + ":rate");
         }
     }
 
@@ -83,6 +99,7 @@ class CollectServiceTest {
         assertThat(collectLog.getSkippedCount()).isEqualTo(1);
         assertThat(collectLog.getStartedAt()).isBetween(before, LocalDateTime.now(SEOUL));
         assertThat(collectLog.getFinishedAt()).isBetween(collectLog.getStartedAt(), LocalDateTime.now(SEOUL));
+        assertThat(collectLog.getCallCount()).isNull();
         assertThat(articleCount(source)).isEqualTo(2);
     }
 
@@ -144,6 +161,56 @@ class CollectServiceTest {
     }
 
     @Test
+    void API_출처를_수집하면_수집기_결과와_호출_수를_남긴다() {
+        Source source = saveSource(SourceFormat.API, 100, FakeApiCollector.KEY);
+        fakeApiCollector.willReturn(3, new CollectResult(5, 2, 1));
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLog.getStatus()).isEqualTo(CollectStatus.SUCCESS);
+        assertThat(collectLog.getSavedCount()).isEqualTo(5);
+        assertThat(collectLog.getDuplicateCount()).isEqualTo(2);
+        assertThat(collectLog.getSkippedCount()).isEqualTo(1);
+        assertThat(collectLog.getCallCount()).isEqualTo(3);
+        assertThat(savedCallCount(collectLog)).isEqualTo(3);
+    }
+
+    @Test
+    void API_수집기가_중간에_실패해도_그때까지의_호출_수를_남긴다() {
+        Source source = saveSource(SourceFormat.API, 100, FakeApiCollector.KEY);
+        fakeApiCollector.willThrow(2, new IllegalStateException("API 응답을 읽지 못함"));
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLog.getStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(collectLog.getErrorMessage()).isEqualTo("IllegalStateException");
+        assertThat(collectLog.getCallCount()).isEqualTo(2);
+        assertThat(savedCallCount(collectLog)).isEqualTo(2);
+    }
+
+    @Test
+    void 등록되지_않은_수집기_키면_FAILED와_호출_수_0을_남긴다() {
+        Source source = saveSource(SourceFormat.API, 100, "UNKNOWN_API");
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLog.getStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(collectLog.getErrorMessage()).isEqualTo("출처에 맞는 API 수집기를 찾을 수 없습니다.");
+        assertThat(collectLog.getCallCount()).isZero();
+    }
+
+    @Test
+    void API_수집기에_출처_정보와_수집_기록_id를_넘긴다() {
+        Source source = saveSource(SourceFormat.API, 100, FakeApiCollector.KEY);
+        fakeApiCollector.willReturn(0, new CollectResult(0, 0, 0));
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(fakeApiCollector.receivedContext)
+                .isEqualTo(new ApiCollectContext(source.getId(), collectLog.getId(), source.getUrl(), 100));
+    }
+
+    @Test
     void 없는_출처는_기록_없이_거절한다() {
         assertThatThrownBy(() -> collectService.collect(Long.MAX_VALUE, TriggerType.MANUAL))
                 .isInstanceOf(BusinessException.class)
@@ -165,6 +232,10 @@ class CollectServiceTest {
     }
 
     private Source saveSource(SourceFormat format) {
+        return saveSource(format, null, null);
+    }
+
+    private Source saveSource(SourceFormat format, Integer dailyLimit, String collectorKey) {
         String url = "https://blog.example.com/" + UUID.randomUUID() + "/rss";
         Source source = sourceRepository.save(new Source(
                 "테스트 출처",
@@ -172,8 +243,8 @@ class CollectServiceTest {
                 format,
                 SourceDomain.TECH_BLOG,
                 "0 0 * * * *",
-                null,
-                null,
+                dailyLimit,
+                collectorKey,
                 Source.DEFAULT_SUMMARY_MAX_LENGTH));
         sourceIds.add(source.getId());
         return source;
@@ -191,5 +262,60 @@ class CollectServiceTest {
     private int collectLogCount(Source source) {
         return jdbcTemplate.queryForObject(
                 "select count(*) from collect_log where source_id = ?", Integer.class, source.getId());
+    }
+
+    private Integer savedCallCount(CollectLog collectLog) {
+        return jdbcTemplate.queryForObject(
+                "select call_count from collect_log where id = ?", Integer.class, collectLog.getId());
+    }
+
+    @TestConfiguration
+    static class FakeApiCollectorConfig {
+
+        @Bean
+        FakeApiCollector fakeApiCollector(QuotaGuard quotaGuard) {
+            return new FakeApiCollector(quotaGuard);
+        }
+    }
+
+    // 정한 횟수만큼 실제 QuotaGuard로 호출 수를 올린 뒤 결과를 돌려주거나 예외를 던진다
+    static class FakeApiCollector implements ApiCollector {
+
+        static final String KEY = "TEST_API";
+
+        private final QuotaGuard quotaGuard;
+        private int callCount;
+        private CollectResult result;
+        private RuntimeException failure;
+        private ApiCollectContext receivedContext;
+
+        FakeApiCollector(QuotaGuard quotaGuard) {
+            this.quotaGuard = quotaGuard;
+        }
+
+        void willReturn(int callCount, CollectResult result) {
+            this.callCount = callCount;
+            this.result = result;
+            this.failure = null;
+        }
+
+        void willThrow(int callCount, RuntimeException failure) {
+            this.callCount = callCount;
+            this.result = null;
+            this.failure = failure;
+        }
+
+        @Override
+        public String collectorKey() {
+            return KEY;
+        }
+
+        @Override
+        public CollectResult collect(ApiCollectContext context) {
+            receivedContext = context;
+            for (int i = 0; i < callCount; i++) quotaGuard.tryAcquire(context);
+            if (failure != null) throw failure;
+            return result;
+        }
     }
 }
