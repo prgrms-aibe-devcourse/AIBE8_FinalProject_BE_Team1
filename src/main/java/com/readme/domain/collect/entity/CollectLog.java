@@ -1,5 +1,6 @@
 package com.readme.domain.collect.entity;
 
+import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.collect.enums.CollectStatus;
 import com.readme.domain.collect.enums.TriggerType;
 import com.readme.global.entity.BaseEntity;
@@ -56,8 +57,7 @@ public class CollectLog extends BaseEntity {
     @Column(nullable = false)
     private int skippedCount;
 
-    // 성공이면 NULL
-    @Column(length = 500)
+    // 성공이면 NULL. ErrorCode 문장이나 예외 이름만 담는다
     private String errorMessage;
 
     public CollectLog(Long sourceId, TriggerType triggerType, LocalDateTime startedAt) {
@@ -65,5 +65,20 @@ public class CollectLog extends BaseEntity {
         this.triggerType = triggerType;
         this.startedAt = startedAt;
         this.status = CollectStatus.RUNNING;
+    }
+
+    public void succeed(CollectResult result, LocalDateTime finishedAt) {
+        this.status = CollectStatus.SUCCESS;
+        this.savedCount = result.savedCount();
+        this.duplicateCount = result.duplicateCount();
+        this.skippedCount = result.skippedCount();
+        this.finishedAt = finishedAt;
+    }
+
+    // reason은 실패 종류만 담는다. 자세한 원인은 서버 로그에 남긴다
+    public void fail(String reason, LocalDateTime finishedAt) {
+        this.status = CollectStatus.FAILED;
+        this.errorMessage = reason;
+        this.finishedAt = finishedAt;
     }
 }
