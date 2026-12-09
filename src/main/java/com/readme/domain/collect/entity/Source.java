@@ -1,5 +1,7 @@
 package com.readme.domain.collect.entity;
 
+import com.readme.domain.collect.enums.SourceDomain;
+import com.readme.domain.collect.enums.SourceFormat;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;

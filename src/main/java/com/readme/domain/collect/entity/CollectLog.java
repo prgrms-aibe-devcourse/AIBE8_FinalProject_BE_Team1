@@ -1,5 +1,7 @@
 package com.readme.domain.collect.entity;
 
+import com.readme.domain.collect.enums.CollectStatus;
+import com.readme.domain.collect.enums.TriggerType;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
