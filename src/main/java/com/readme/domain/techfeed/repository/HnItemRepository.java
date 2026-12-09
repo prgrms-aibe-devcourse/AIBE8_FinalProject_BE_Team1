@@ -21,4 +21,8 @@ public interface HnItemRepository extends JpaRepository<HnItem, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update HnItem h set h.topRank = null, h.updatedAt = :now where h.topRank is not null")
     int updateAllTopRanksToNull(LocalDateTime now);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from HnItem h where h.topRank is null and h.id not in :keepIds")
+    int deleteAllByTopRankIsNullAndIdNotIn(Collection<Long> keepIds);
 }

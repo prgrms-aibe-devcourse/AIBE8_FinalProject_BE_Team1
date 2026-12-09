@@ -88,5 +88,5 @@ this.link = link == null || link.isBlank() ? discussionLink : link;
 
 - HN API 호출과 수집기: #63의 ApiCollector를 구현해 붙인다. 인기글 10개 자르기도 여기서 한다.
 - 인기글·최신글 조회 API와 `top_rank`·`posted_at` 인덱스: 조회 API 이슈에서 만든다.
-- 3일 지난 글 정리(COLLECT-14): 별도 이슈.
+- 화면에서 빠진 글 정리(COLLECT-14): 인기 순위에도 최신 30개에도 없는 글을 하루 한 번 지운다(POL-FEED-16). #109에서 했다.
 - 컬럼 길이(title 255, link 1000, discussion_link 100)는 ERD와 대조하지 못했다.

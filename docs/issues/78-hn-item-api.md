@@ -93,4 +93,4 @@ return hnItemRepository.findAllByTopRankIsNotNullOrderByTopRankAsc().stream()
 - 운영 DB는 `ddl-auto: validate`라 인덱스가 자동으로 생기지 않는다. 운영에 반영할 때 `CREATE INDEX` SQL이 필요하다.
 - 실제 서버에서는 글 3개로만 확인했다. 30개 제한은 테스트로 확인했다.
 - Swagger UI 화면은 열어 보지 않았다.
-- 다음 이슈: HN 수집기(#63의 ApiCollector 구현), 3일 지난 글 정리(COLLECT-14).
+- 다음 이슈: HN 수집기(#63의 ApiCollector 구현), 화면에서 빠진 글 정리(COLLECT-14, POL-FEED-16). 정리는 #109에서 했다.
