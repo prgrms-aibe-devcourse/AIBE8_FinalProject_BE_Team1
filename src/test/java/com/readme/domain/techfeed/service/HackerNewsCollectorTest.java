@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.dto.CollectResult;
+import com.readme.domain.news.service.NewsDataClient;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.entity.HnItem;
 import com.readme.domain.techfeed.repository.HnItemRepository;
@@ -29,6 +30,7 @@ import org.springframework.boot.restclient.test.autoconfigure.AutoConfigureMockR
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,9 @@ class HackerNewsCollectorTest {
     private static final String BASE_URL = "https://hn.test/v0";
     private static final long POSTED_AT_UNIX = 1765152000L; // 2025-12-08 00:00 UTC
     private static final LocalDateTime POSTED_AT_SEOUL = LocalDateTime.of(2025, 12, 8, 9, 0);
+
+    @MockitoBean
+    private NewsDataClient newsDataClient;
 
     @Autowired
     private HackerNewsCollector hackerNewsCollector;
