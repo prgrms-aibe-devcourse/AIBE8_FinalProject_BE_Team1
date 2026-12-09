@@ -49,8 +49,12 @@ jobs:
 
       # PR에 이슈 정리(docs/issues/<브랜치에서 type을 뺀 이름>.md)가 있어야 한다. 빌드 전에 먼저 확인한다
       # dev → main 배포 PR은 이슈 하나에 해당하지 않아서 검사하지 않는다
+      # docs · chore 브랜치는 남길 흐름이 없어서 검사하지 않는다 (#98)
       - name: 이슈 정리 확인
-        if: github.event_name == 'pull_request' && github.base_ref == 'dev'
+        if: >-
+          github.event_name == 'pull_request' && github.base_ref == 'dev'
+          && !startsWith(github.head_ref, 'docs/')
+          && !startsWith(github.head_ref, 'chore/')
         run: |
           note="docs/issues/${GITHUB_HEAD_REF#*/}.md"
           if [ ! -f "$note" ]; then

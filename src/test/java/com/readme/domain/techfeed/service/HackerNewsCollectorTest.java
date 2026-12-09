@@ -1,0 +1,206 @@
+package com.readme.domain.techfeed.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import com.readme.domain.collect.api.ApiCollectContext;
+import com.readme.domain.collect.dto.CollectResult;
+import com.readme.domain.techfeed.dto.CollectedHnItem;
+import com.readme.domain.techfeed.entity.HnItem;
+import com.readme.domain.techfeed.repository.HnItemRepository;
+import com.readme.global.exception.BusinessException;
+import com.readme.global.exception.ErrorCode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.restclient.test.autoconfigure.AutoConfigureMockRestServiceServer;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.transaction.annotation.Transactional;
+
+// HN API는 가짜 서버(MockRestServiceServer)로, 호출 한도는 로컬 Redis의 진짜 QuotaGuard로 확인한다.
+// 가짜 서버는 적어 둔 순서대로만 응답하고, 적지 않은 호출이 오면 실패한다
+@SpringBootTest
+@AutoConfigureMockRestServiceServer
+@Transactional
+class HackerNewsCollectorTest {
+
+    private static final String BASE_URL = "https://hn.test/v0";
+    private static final long POSTED_AT_UNIX = 1765152000L; // 2025-12-08 00:00 UTC
+    private static final LocalDateTime POSTED_AT_SEOUL = LocalDateTime.of(2025, 12, 8, 9, 0);
+
+    @Autowired
+    private HackerNewsCollector hackerNewsCollector;
+
+    @Autowired
+    private HnItemService hnItemService;
+
+    @Autowired
+    private HnItemRepository hnItemRepository;
+
+    @Autowired
+    private MockRestServiceServer server;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    // 다른 데이터와 겹치지 않게 큰 임의 값을 출처 id로 쓴다
+    private final long sourceId = ThreadLocalRandom.current().nextLong(1_000_000_000L, Long.MAX_VALUE);
+
+    @BeforeEach
+    void clearTopRanks() {
+        hnItemRepository.updateAllTopRanksToNull(LocalDateTime.now());
+    }
+
+    @AfterEach
+    void deleteQuotaKeys() {
+        redisTemplate.delete("quota:" + sourceId + ":" + LocalDate.now(ZoneId.of("Asia/Seoul")));
+        redisTemplate.delete("quota:" + sourceId + ":rate");
+    }
+
+    @Test
+    void 인기글과_최신글을_저장하고_두_목록에_모두_있는_글은_한_번만_부른다() {
+        expectStoryIds("topstories", 600001L, 600002L);
+        expectItem(story(600001L));
+        expectItem(story(600002L));
+        expectStoryIds("newstories", 600003L, 600001L);
+        expectItem(story(600003L));
+
+        CollectResult result = hackerNewsCollector.collect(context(null));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(3, 1, 0));
+        assertThat(getItem(600001L).getTopRank()).isEqualTo(1);
+        assertThat(getItem(600002L).getTopRank()).isEqualTo(2);
+        assertThat(getItem(600003L).getTopRank()).isNull();
+        assertThat(getItem(600001L).getTitle()).isEqualTo("글 600001");
+        assertThat(getItem(600001L).getLink()).isEqualTo("https://example.com/600001");
+        assertThat(getItem(600001L).getPostedAt()).isEqualTo(POSTED_AT_SEOUL);
+    }
+
+    @Test
+    void 인기글은_10개_최신글은_30개까지만_부른다() {
+        Long[] topIds = LongStream.range(600101L, 600113L).boxed().toArray(Long[]::new);
+        Long[] newIds = LongStream.range(600201L, 600233L).boxed().toArray(Long[]::new);
+        expectStoryIds("topstories", topIds);
+        LongStream.range(600101L, 600111L).forEach(hnId -> expectItem(story(hnId)));
+        expectStoryIds("newstories", newIds);
+        LongStream.range(600201L, 600231L).forEach(hnId -> expectItem(story(hnId)));
+
+        CollectResult result = hackerNewsCollector.collect(context(null));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(40, 0, 0));
+        assertThat(getItem(600110L).getTopRank()).isEqualTo(10);
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(600111L, 600112L, 600231L, 600232L)))
+                .isEmpty();
+    }
+
+    @Test
+    void 저장하지_않을_글은_건너뛴다() {
+        expectStoryIds("topstories", 600301L, 600302L, 600303L, 600304L, 600305L, 600306L);
+        expectItem(story(600301L));
+        expectItem("{\"id\":600302,\"type\":\"job\",\"title\":\"채용\",\"time\":" + POSTED_AT_UNIX + "}");
+        expectItem("{\"id\":600303,\"type\":\"story\",\"deleted\":true,\"time\":" + POSTED_AT_UNIX + "}");
+        expectItem(
+                "{\"id\":600304,\"type\":\"story\",\"title\":\"죽은 글\",\"dead\":true,\"time\":" + POSTED_AT_UNIX + "}");
+        server.expect(requestTo(BASE_URL + "/item/600305.json"))
+                .andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
+        expectItem("{\"id\":600306,\"type\":\"story\",\"title\":\"Ask HN: 질문\",\"time\":" + POSTED_AT_UNIX + "}");
+        expectStoryIds("newstories");
+
+        CollectResult result = hackerNewsCollector.collect(context(null));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(2, 0, 4));
+        assertThat(getItem(600306L).getLink()).isEqualTo("https://news.ycombinator.com/item?id=600306");
+        assertThat(getItem(600306L).getTopRank()).isEqualTo(2);
+    }
+
+    @Test
+    void 인기글_도중_한도에_걸리면_지난_순위를_그대로_두고_멈춘다() {
+        hnItemService.createItems(List.of(collected(600401L)), List.of());
+        expectStoryIds("topstories", 600402L, 600403L);
+        expectItem(story(600402L));
+
+        // 하루 한도 2: 인기글 목록 1번 + 글 1번까지만 허락된다
+        CollectResult result = hackerNewsCollector.collect(context(2));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(0, 0, 1));
+        assertThat(getItem(600401L).getTopRank()).isEqualTo(1);
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(600402L, 600403L))).isEmpty();
+    }
+
+    @Test
+    void 최신글_도중_한도에_걸리면_받은_만큼_저장한다() {
+        expectStoryIds("topstories", 600501L);
+        expectItem(story(600501L));
+        expectStoryIds("newstories", 600502L, 600503L);
+        expectItem(story(600502L));
+
+        // 하루 한도 4: 인기글 목록·글 1번, 최신글 목록·글 1번까지만 허락된다
+        CollectResult result = hackerNewsCollector.collect(context(4));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(2, 0, 0));
+        assertThat(getItem(600501L).getTopRank()).isEqualTo(1);
+        assertThat(getItem(600502L).getTopRank()).isNull();
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(600503L))).isEmpty();
+    }
+
+    @Test
+    void HN_API_호출이_실패하면_우리_예외로_바꿔_던진다() {
+        server.expect(requestTo(BASE_URL + "/topstories.json")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> hackerNewsCollector.collect(context(null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.HN_API_CALL_FAILED_EXCEPTION);
+    }
+
+    private ApiCollectContext context(Integer dailyLimit) {
+        return new ApiCollectContext(sourceId, 1L, BASE_URL, dailyLimit);
+    }
+
+    private void expectStoryIds(String listName, Long... hnIds) {
+        String body = Arrays.stream(hnIds).map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
+        server.expect(requestTo(BASE_URL + "/" + listName + ".json"))
+                .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+    }
+
+    private void expectItem(String itemJson) {
+        String hnId = itemJson.replaceAll(".*\"id\":(\\d+).*", "$1");
+        server.expect(requestTo(BASE_URL + "/item/" + hnId + ".json"))
+                .andRespond(withSuccess(itemJson, MediaType.APPLICATION_JSON));
+    }
+
+    // HN이 실제로 주는 칸(by, score, kids)도 함께 넣어 모르는 칸이 있어도 읽히는지 본다
+    private String story(long hnId) {
+        return "{\"id\":" + hnId + ",\"type\":\"story\",\"by\":\"someone\",\"score\":10,\"kids\":[1,2],"
+                + "\"title\":\"글 " + hnId + "\",\"url\":\"https://example.com/" + hnId + "\",\"time\":"
+                + POSTED_AT_UNIX + "}";
+    }
+
+    private CollectedHnItem collected(long hnId) {
+        return new CollectedHnItem(hnId, "글 " + hnId, "https://example.com/" + hnId, POSTED_AT_SEOUL);
+    }
+
+    private HnItem getItem(long hnId) {
+        return hnItemRepository.findAllByHnIdIn(List.of(hnId)).getFirst();
+    }
+}
