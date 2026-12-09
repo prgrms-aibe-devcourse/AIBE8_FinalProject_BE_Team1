@@ -55,6 +55,7 @@ public enum ErrorCode {
     NEWSDATA_INVALID_REQUEST_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io가 요청 파라미터를 받아들이지 않았습니다."),
     NEWSDATA_RATE_LIMITED_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 호출 한도를 넘었습니다."),
     NEWSDATA_UNAVAILABLE_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io가 응답하지 않거나 서버 오류를 돌려줬습니다."),
+    NEWSDATA_TITLE_KEYWORDS_TOO_LONG_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 제목 키워드가 100자를 넘습니다."),
     NEWSDATA_PUBLISHED_AT_INVALID_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 기사의 발행 시각이 UTC 형식이 아닙니다."),
 
     // 테크 피드·채용공고 (지웅)
