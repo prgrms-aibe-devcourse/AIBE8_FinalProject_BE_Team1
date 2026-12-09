@@ -82,12 +82,12 @@ if (!acquireQuota()) {
 
 - 외부 API를 부를 때는 `RestClient.Builder`를 생성자로 받아 `build()`한다. 스프링이 만든 빌더라 `application.yml`의 대기 시간(연결 5초, 읽기 10초)이 모든 클라이언트에 똑같이 걸린다.
 - HN 출처(source) 줄은 코드로 등록하지 않고, 필요할 때 DB에 SQL로 직접 넣는다 (collect 담당 현정과 정함).
-  - 한 번 수집에 최대 42번 부르므로(목록 2 + 글 40) 하루 한도는 하루 수집 횟수 × 42 이상으로 잡는다. 아래는 1시간마다(24번 × 42 = 1,008) 기준이다.
+  - 한 번 수집에 최대 42번 부르므로(목록 2 + 글 40) 하루 한도는 하루 수집 횟수 × 42 이상으로 잡는다. 아래는 정책(POL-FEED-03) 수집 주기 30분(48번 × 42 = 2,016) 기준이다. (#102에서 고침)
 
 ```sql
 INSERT INTO source (name, url, format, domain, collect_cron, daily_limit, collector_key, enabled, created_at, updated_at)
 VALUES ('Hacker News', 'https://hacker-news.firebaseio.com/v0', 'API', 'TECH_FEED',
-        '0 0 * * * *', 1100, 'HACKER_NEWS', true, NOW(6), NOW(6));
+        '0 */30 * * * *', 2100, 'HACKER_NEWS', true, NOW(6), NOW(6));
 ```
 
 ## 헷갈리기 쉬운 것

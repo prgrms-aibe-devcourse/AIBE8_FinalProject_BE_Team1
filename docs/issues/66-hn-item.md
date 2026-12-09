@@ -76,7 +76,7 @@ this.link = link == null || link.isBlank() ? discussionLink : link;
 
 ## 다른 사람이 쓰는 법
 
-- `createItems(topItems, newItems)`: 인기글 목록은 **순서가 곧 순위**다 (첫 글이 1위). 10개로 자르는 일은 수집기가 한다.
+- `createItems(topItems, newItems)`: 인기글은 `RankedHnItem`(순위, 글)으로 넘기고, 받은 순위를 그대로 저장한다. (#102에서 바뀜. 처음에는 목록 순서가 곧 순위였다) 10개로 자르는 일은 수집기가 한다.
 - 반환값 `HnItemSaveResult`의 두 수를 collect_log에 그대로 넣는다.
 
 ## 헷갈리기 쉬운 것
