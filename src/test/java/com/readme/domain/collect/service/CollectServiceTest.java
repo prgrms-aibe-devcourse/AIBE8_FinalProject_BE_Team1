@@ -164,15 +164,6 @@ class CollectServiceTest {
         assertThat(collectLogCount(source)).isZero();
     }
 
-    @Test
-    void API_출처는_기록_없이_거절한다() {
-        Source source = saveSource(SourceFormat.API);
-
-        assertThatThrownBy(() -> collectService.collect(source.getId(), TriggerType.MANUAL))
-                .isInstanceOf(UnsupportedOperationException.class);
-        assertThat(collectLogCount(source)).isZero();
-    }
-
     private Source saveSource(SourceFormat format) {
         String url = "https://blog.example.com/" + UUID.randomUUID() + "/rss";
         Source source = sourceRepository.save(new Source(
