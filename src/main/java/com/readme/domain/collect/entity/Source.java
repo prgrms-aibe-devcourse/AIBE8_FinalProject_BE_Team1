@@ -1,5 +1,7 @@
 package com.readme.domain.collect.entity;
 
+import com.readme.domain.collect.enums.SourceDomain;
+import com.readme.domain.collect.enums.SourceFormat;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -13,6 +15,8 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Source extends BaseEntity {
+
+    public static final int DEFAULT_SUMMARY_MAX_LENGTH = 150;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,6 +47,9 @@ public class Source extends BaseEntity {
     @Column(length = 30)
     private String collectorKey;
 
+    // RSS·Atom 출처만 사용. NULL이면 요약을 줄이지 않는다 (요약 칸 길이 1000자에서만 자름)
+    private Integer summaryMaxLength;
+
     @Column(nullable = false)
     private boolean enabled;
 
@@ -53,7 +60,8 @@ public class Source extends BaseEntity {
             SourceDomain domain,
             String collectCron,
             Integer dailyLimit,
-            String collectorKey) {
+            String collectorKey,
+            Integer summaryMaxLength) {
         this.name = name;
         this.url = url;
         this.format = format;
@@ -61,6 +69,7 @@ public class Source extends BaseEntity {
         this.collectCron = collectCron;
         this.dailyLimit = dailyLimit;
         this.collectorKey = collectorKey;
+        this.summaryMaxLength = summaryMaxLength;
         this.enabled = true;
     }
 }
