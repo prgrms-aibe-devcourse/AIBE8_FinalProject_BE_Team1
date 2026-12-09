@@ -8,6 +8,8 @@ import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnApiItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
+import com.readme.domain.techfeed.dto.RankedHnItem;
+import com.readme.global.exception.BusinessException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -48,13 +50,15 @@ public class HackerNewsCollector implements ApiCollector {
     @Override
     public CollectResult collect(ApiCollectContext context) {
         CollectRun run = new CollectRun(context);
-        List<CollectedHnItem> topItems = run.fetchItems(hackerNewsClient::getTopStoryIds, TOP_ITEM_COUNT);
+        List<RankedHnItem> topItems = run.fetchItems(hackerNewsClient::getTopStoryIds, TOP_ITEM_COUNT);
         // 인기글을 다 받지 못했으면 빈 목록으로 넘겨 지난 순위를 그대로 둔다 (HnItemService.createItems)
         if (run.isQuotaExhausted()) {
             run.discard(topItems);
             topItems = List.of();
         }
-        List<CollectedHnItem> newItems = run.fetchItems(hackerNewsClient::getNewStoryIds, NEW_ITEM_COUNT);
+        List<CollectedHnItem> newItems = run.fetchItems(hackerNewsClient::getNewStoryIds, NEW_ITEM_COUNT).stream()
+                .map(RankedHnItem::item)
+                .toList();
 
         HnItemSaveResult saveResult = hnItemService.createItems(topItems, newItems);
         return new CollectResult(saveResult.savedCount(), saveResult.duplicateCount(), run.getSkippedCount());
@@ -75,6 +79,7 @@ public class HackerNewsCollector implements ApiCollector {
 
     /**
      * 수집 한 번의 상태. 두 목록에 모두 있는 글은 한 번만 부르고, 한도에 걸리면 그 뒤로는 부르지 않는다.
+     * 글 하나의 상세 요청이 실패하면 그 글만 건너뛴다. 번호 목록 요청이 실패하면 수집 실패로 올린다 (테크 피드 정책 「예외와 경계값」).
      */
     private class CollectRun {
 
@@ -87,20 +92,22 @@ public class HackerNewsCollector implements ApiCollector {
             this.context = context;
         }
 
-        List<CollectedHnItem> fetchItems(Function<String, List<Long>> storyIdsRequest, int itemCount) {
+        // 저장하지 않는 글은 빠지기만 하고, 남은 글은 목록에서의 원래 자리를 rank로 갖는다
+        List<RankedHnItem> fetchItems(Function<String, List<Long>> storyIdsRequest, int itemCount) {
             if (quotaExhausted || !acquireQuota()) {
                 return List.of();
             }
             List<Long> hnIds = storyIdsRequest.apply(context.url()).stream()
                     .limit(itemCount)
                     .toList();
-            List<CollectedHnItem> items = new ArrayList<>();
-            for (Long hnId : hnIds) {
-                Optional<CollectedHnItem> item = fetchItem(hnId);
+            List<RankedHnItem> items = new ArrayList<>();
+            for (int index = 0; index < hnIds.size(); index++) {
+                Optional<CollectedHnItem> item = fetchItem(hnIds.get(index));
                 if (quotaExhausted) {
                     break;
                 }
-                item.ifPresentOrElse(items::add, () -> skippedCount++);
+                int rank = index + 1;
+                item.ifPresentOrElse(found -> items.add(new RankedHnItem(rank, found)), () -> skippedCount++);
             }
             return items;
         }
@@ -112,12 +119,20 @@ public class HackerNewsCollector implements ApiCollector {
             if (!acquireQuota()) {
                 return Optional.empty();
             }
-            Optional<CollectedHnItem> item = hackerNewsClient
-                    .findItem(context.url(), hnId)
+            Optional<CollectedHnItem> item = requestItem(hnId)
                     .filter(HackerNewsCollector::isCollectable)
                     .map(HackerNewsCollector::toCollectedItem);
             fetchedItemsByHnId.put(hnId, item);
             return item;
+        }
+
+        // 실패 원인은 HackerNewsClient가 로그로 남긴다
+        private Optional<HnApiItem> requestItem(Long hnId) {
+            try {
+                return hackerNewsClient.findItem(context.url(), hnId);
+            } catch (BusinessException e) {
+                return Optional.empty();
+            }
         }
 
         private boolean acquireQuota() {
@@ -133,7 +148,7 @@ public class HackerNewsCollector implements ApiCollector {
             return decision.allowed();
         }
 
-        void discard(List<CollectedHnItem> items) {
+        void discard(List<RankedHnItem> items) {
             skippedCount += items.size();
         }
 

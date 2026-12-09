@@ -2,6 +2,7 @@ package com.readme.domain.techfeed.service;
 
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
+import com.readme.domain.techfeed.dto.RankedHnItem;
 import com.readme.domain.techfeed.dto.response.HnItemResponse;
 import com.readme.domain.techfeed.entity.HnItem;
 import com.readme.domain.techfeed.mapper.HnItemMapper;
@@ -41,10 +42,10 @@ public class HnItemService {
     }
 
     /**
-     * 인기글 목록의 순서가 곧 순위다 (첫 글이 1위). 이미 저장된 hnId는 새로 저장하지 않고 순위만 바꾼다.
+     * 인기글은 받은 rank를 그대로 순위로 저장한다. 이미 저장된 hnId는 새로 저장하지 않고 순위만 바꾼다.
      */
     @Transactional
-    public HnItemSaveResult createItems(List<CollectedHnItem> topItems, List<CollectedHnItem> newItems) {
+    public HnItemSaveResult createItems(List<RankedHnItem> topItems, List<CollectedHnItem> newItems) {
         // 인기글 요청만 실패해 빈 목록이 오면 지난 순위를 남겨 인기글 블록이 비지 않게 한다
         if (!topItems.isEmpty()) {
             hnItemRepository.updateAllTopRanksToNull(LocalDateTime.now());
@@ -59,17 +60,15 @@ public class HnItemService {
         return new HnItemSaveResult(savedItems.size(), receivedCount - savedItems.size());
     }
 
-    private Map<Long, Integer> rankByHnId(List<CollectedHnItem> topItems) {
+    private Map<Long, Integer> rankByHnId(List<RankedHnItem> topItems) {
         Map<Long, Integer> topRanksByHnId = new HashMap<>();
-        for (int i = 0; i < topItems.size(); i++) {
-            topRanksByHnId.putIfAbsent(topItems.get(i).hnId(), i + 1);
-        }
+        topItems.forEach(ranked -> topRanksByHnId.putIfAbsent(ranked.item().hnId(), ranked.rank()));
         return topRanksByHnId;
     }
 
-    private Map<Long, CollectedHnItem> mergeByHnId(List<CollectedHnItem> topItems, List<CollectedHnItem> newItems) {
+    private Map<Long, CollectedHnItem> mergeByHnId(List<RankedHnItem> topItems, List<CollectedHnItem> newItems) {
         Map<Long, CollectedHnItem> itemsByHnId = new LinkedHashMap<>();
-        topItems.forEach(item -> itemsByHnId.putIfAbsent(item.hnId(), item));
+        topItems.forEach(ranked -> itemsByHnId.putIfAbsent(ranked.item().hnId(), ranked.item()));
         newItems.forEach(item -> itemsByHnId.putIfAbsent(item.hnId(), item));
         return itemsByHnId;
     }

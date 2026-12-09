@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
+import com.readme.domain.techfeed.dto.RankedHnItem;
 import com.readme.domain.techfeed.entity.HnItem;
 import com.readme.domain.techfeed.repository.HnItemRepository;
 import com.readme.global.exception.BusinessException;
@@ -128,12 +129,49 @@ class HackerNewsCollectorTest {
         server.verify();
         assertThat(result).isEqualTo(new CollectResult(2, 0, 4));
         assertThat(getItem(600306L).getLink()).isEqualTo("https://news.ycombinator.com/item?id=600306");
-        assertThat(getItem(600306L).getTopRank()).isEqualTo(2);
+        // 건너뛴 2~5번째 자리는 비고, 6번째 글은 당겨지지 않고 6위다
+        assertThat(getItem(600301L).getTopRank()).isEqualTo(1);
+        assertThat(getItem(600306L).getTopRank()).isEqualTo(6);
+    }
+
+    @Test
+    void 인기글_3위가_저장하지_않는_글이어도_4위_글은_4위다() {
+        expectStoryIds("topstories", 600601L, 600602L, 600603L, 600604L);
+        expectItem(story(600601L));
+        expectItem(story(600602L));
+        expectItem("{\"id\":600603,\"type\":\"story\",\"deleted\":true,\"time\":" + POSTED_AT_UNIX + "}");
+        expectItem(story(600604L));
+        expectStoryIds("newstories");
+
+        CollectResult result = hackerNewsCollector.collect(context(null));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(3, 0, 1));
+        assertThat(getItem(600602L).getTopRank()).isEqualTo(2);
+        assertThat(getItem(600604L).getTopRank()).isEqualTo(4);
+    }
+
+    @Test
+    void 글_하나의_상세_요청이_실패해도_그_글만_건너뛰고_나머지는_저장한다() {
+        expectStoryIds("topstories", 600701L, 600702L, 600703L);
+        expectItem(story(600701L));
+        server.expect(requestTo(BASE_URL + "/item/600702.json")).andRespond(withServerError());
+        expectItem(story(600703L));
+        expectStoryIds("newstories", 600704L);
+        expectItem(story(600704L));
+
+        CollectResult result = hackerNewsCollector.collect(context(null));
+
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(3, 0, 1));
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(600702L))).isEmpty();
+        assertThat(getItem(600703L).getTopRank()).isEqualTo(3);
+        assertThat(getItem(600704L).getTopRank()).isNull();
     }
 
     @Test
     void 인기글_도중_한도에_걸리면_지난_순위를_그대로_두고_멈춘다() {
-        hnItemService.createItems(List.of(collected(600401L)), List.of());
+        hnItemService.createItems(List.of(new RankedHnItem(1, collected(600401L))), List.of());
         expectStoryIds("topstories", 600402L, 600403L);
         expectItem(story(600402L));
 
@@ -164,7 +202,7 @@ class HackerNewsCollectorTest {
     }
 
     @Test
-    void HN_API_호출이_실패하면_우리_예외로_바꿔_던진다() {
+    void 번호_목록_요청이_실패하면_우리_예외로_바꿔_던진다() {
         server.expect(requestTo(BASE_URL + "/topstories.json")).andRespond(withServerError());
 
         assertThatThrownBy(() -> hackerNewsCollector.collect(context(null)))

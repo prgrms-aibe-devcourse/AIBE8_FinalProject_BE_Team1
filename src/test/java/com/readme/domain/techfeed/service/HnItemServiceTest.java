@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
+import com.readme.domain.techfeed.dto.RankedHnItem;
 import com.readme.domain.techfeed.entity.HnItem;
 import com.readme.domain.techfeed.repository.HnItemRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,8 +35,7 @@ class HnItemServiceTest {
 
     @Test
     void 새_글을_저장하면_저장_건수와_순위가_돌아온다() {
-        HnItemSaveResult result =
-                hnItemService.createItems(List.of(collected(800001L), collected(800002L)), List.of(collected(800003L)));
+        HnItemSaveResult result = hnItemService.createItems(top(800001L, 800002L), List.of(collected(800003L)));
         flushAndClear();
 
         assertThat(result).isEqualTo(new HnItemSaveResult(3, 0));
@@ -66,7 +67,7 @@ class HnItemServiceTest {
         hnItemService.createItems(List.of(), List.of(collected(800021L)));
         flushAndClear();
 
-        HnItemSaveResult result = hnItemService.createItems(List.of(collected(800021L)), List.of());
+        HnItemSaveResult result = hnItemService.createItems(top(800021L), List.of());
         flushAndClear();
 
         assertThat(result).isEqualTo(new HnItemSaveResult(0, 1));
@@ -75,10 +76,10 @@ class HnItemServiceTest {
 
     @Test
     void 인기글_순위에서_빠진_글은_순위가_비워진다() {
-        hnItemService.createItems(List.of(collected(800031L), collected(800032L)), List.of());
+        hnItemService.createItems(top(800031L, 800032L), List.of());
         flushAndClear();
 
-        hnItemService.createItems(List.of(collected(800032L), collected(800033L)), List.of());
+        hnItemService.createItems(top(800032L, 800033L), List.of());
         flushAndClear();
 
         assertThat(getItem(800031L).getTopRank()).isNull();
@@ -88,7 +89,7 @@ class HnItemServiceTest {
 
     @Test
     void 인기글과_최신글에_모두_있는_글은_한_건만_저장되고_순위를_가진다() {
-        HnItemSaveResult result = hnItemService.createItems(List.of(collected(800041L)), List.of(collected(800041L)));
+        HnItemSaveResult result = hnItemService.createItems(top(800041L), List.of(collected(800041L)));
         flushAndClear();
 
         assertThat(result).isEqualTo(new HnItemSaveResult(1, 1));
@@ -98,13 +99,23 @@ class HnItemServiceTest {
 
     @Test
     void 인기글_목록이_비어_있으면_기존_순위를_그대로_둔다() {
-        hnItemService.createItems(List.of(collected(800051L)), List.of());
+        hnItemService.createItems(top(800051L), List.of());
         flushAndClear();
 
         hnItemService.createItems(List.of(), List.of(collected(800052L)));
         flushAndClear();
 
         assertThat(getItem(800051L).getTopRank()).isEqualTo(1);
+    }
+
+    @Test
+    void 인기글_자리가_비어도_받은_순위를_그대로_저장한다() {
+        hnItemService.createItems(
+                List.of(new RankedHnItem(1, collected(800081L)), new RankedHnItem(3, collected(800083L))), List.of());
+        flushAndClear();
+
+        assertThat(getItem(800081L).getTopRank()).isEqualTo(1);
+        assertThat(getItem(800083L).getTopRank()).isEqualTo(3);
     }
 
     @Test
@@ -129,6 +140,13 @@ class HnItemServiceTest {
         assertThatThrownBy(() ->
                         hnItemRepository.saveAndFlush(new HnItem(800071L, "글", "https://example.com", POSTED_AT, null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    // 넘긴 순서대로 1위부터 순위를 붙인다
+    private List<RankedHnItem> top(Long... hnIds) {
+        return IntStream.range(0, hnIds.length)
+                .mapToObj(index -> new RankedHnItem(index + 1, collected(hnIds[index])))
+                .toList();
     }
 
     private CollectedHnItem collected(Long hnId) {
