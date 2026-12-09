@@ -92,5 +92,5 @@ com.readme
 - 코드 작성 원칙: [docs/CLEAN_CODE.md](docs/CLEAN_CODE.md)
 - Git·코드 컨벤션, 패키지별 담당: [docs/CONVENTION.md](docs/CONVENTION.md)
 - 실행·Swagger·CI: [docs/BACKEND.md](docs/BACKEND.md)
-- 이슈 정리: [docs/issues/](docs/issues/README.md) — PR마다 작성, 없으면 CI 실패
+- 이슈 정리: [docs/issues/](docs/issues/README.md) — PR마다 작성(docs · chore 제외), 없으면 CI 실패
 - AI 작업 원칙: [CLAUDE.md](CLAUDE.md)
