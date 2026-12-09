@@ -6,6 +6,7 @@ import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,7 @@ import org.springframework.web.client.RestClientException;
 
 @Slf4j
 @Component
+@EnableConfigurationProperties(NewsDataProperties.class)
 public class NewsDataClient {
 
     static final String BASE_URL = "https://newsdata.io/api";
