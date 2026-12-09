@@ -4,6 +4,7 @@ import com.readme.global.exception.ErrorCode;
 import com.readme.global.exception.ErrorResponse;
 import com.readme.global.security.JwtAuthenticationFilter;
 import com.readme.global.security.JwtProvider;
+import com.readme.global.security.OAuth2SuccessHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,14 +29,17 @@ public class SecurityConfig {
     private final List<String> allowedOrigins;
     private final JsonMapper jsonMapper;
     private final JwtProvider jwtProvider;
+    private final OAuth2SuccessHandler oAuth2SuccessHandler;
 
     public SecurityConfig(
             @Value("${readme.cors.allowed-origins}") List<String> allowedOrigins,
             JsonMapper jsonMapper,
-            JwtProvider jwtProvider) {
+            JwtProvider jwtProvider,
+            OAuth2SuccessHandler oAuth2SuccessHandler) {
         this.allowedOrigins = allowedOrigins;
         this.jsonMapper = jsonMapper;
         this.jwtProvider = jwtProvider;
+        this.oAuth2SuccessHandler = oAuth2SuccessHandler;
     }
 
     @Bean
@@ -45,11 +49,16 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                // /error는 서버가 에러 응답을 만들 때 내부에서 거치는 경로라 막으면 에러가 401로 바뀐다
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/api/public/**", "/error")
-                        .permitAll()
-                        // Swagger 문서 화면. prod에서는 application-prod.yml에서 문서 자체를 끈다
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**")
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
+                                "/api/public/**",
+                                // /error는 서버가 에러 응답을 만들 때 내부에서 거치는 경로라 막으면 에러가 401로 바뀐다
+                                "/error",
+                                // 구글 로그인 시작 주소와 구글이 돌려보내는 주소. oauth2Login이 처리한다
+                                "/oauth2/authorization/**",
+                                "/login/oauth2/code/**",
+                                // Swagger 문서 화면. prod에서는 application-prod.yml에서 문서 자체를 끈다
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
@@ -57,6 +66,8 @@ public class SecurityConfig {
                         .authenticated()
                         .anyRequest()
                         .denyAll())
+                // 구글 로그인. 구글에서 돌아와 로그인에 성공하면 OAuth2SuccessHandler가 이어서 처리한다
+                .oauth2Login(oauth2 -> oauth2.successHandler(oAuth2SuccessHandler))
                 // 로그인하지 않은 요청은 401, 권한이 없는 요청은 403. 응답 모양은 GlobalExceptionHandler와 같다
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, e) ->
