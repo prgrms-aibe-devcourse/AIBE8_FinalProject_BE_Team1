@@ -208,23 +208,39 @@ com.readme
 ```
 
 - **엔티티 하나당 패키지 하나**. 다른 엔티티에 딸린 엔티티 (`MemberSetting`, `JobPostingRegion` 등)는 주인 엔티티 패키지에 같이 둔다.
-- Controller, Service, Repository, Mapper, 엔티티, enum은 같은 패키지 / DTO만 `dto` 하위 패키지
-- Swagger 어노테이션은 컨트롤러와 같은 패키지의 `~ControllerDocs` 인터페이스에 둔다. 컨트롤러는 그 인터페이스를 구현한다. 이름은 컨트롤러 이름 뒤에 `Docs`를 붙인다. (`MemberControllerDocs` (O) `MemberApi`, `MemberDocs` (X))
-- 도메인 패키지에 파일이 많아지면 기능별 하위 패키지로 나눌 수 있다. (예: `collect/api`, `collect/rss`) 엔티티·enum처럼 종류별로는 나누지 않는다.
+- 도메인 패키지 안은 **종류별 하위 패키지**로 나눈다. 한 폴더에 파일을 모아 두지 않고, 종류를 보고 바로 찾아갈 수 있게 한다.
+
+| 하위 패키지 | 들어가는 것 |
+| --- | --- |
+| `controller` | `~Controller`, `~ControllerDocs` |
+| `service` | `~Service`, 서비스가 쓰는 도메인 로직 클래스 (예: `KeywordMatcher`) |
+| `repository` | `~Repository` |
+| `entity` | 엔티티, 엔티티 필드에 쓰는 enum |
+| `dto/request` | `~Request` |
+| `dto/response` | `~Response` |
+| `dto` 바로 아래 | 요청·응답이 아닌 값 (서비스가 컨트롤러·다른 서비스에 넘기는 결과 등. 예: `LoginResult`, `CollectResult`) |
+| `mapper` | `~Mapper` |
+| `scheduler` | `@Scheduled` 클래스, 앱 시작 때 실행되는 클래스 (예: `MemberCleanupScheduler`, `KeywordInitializer`) |
+| `validation` | 입력값 검증 어노테이션·검사기 (예: `PasswordRule`, `BannedNicknameChecker`) |
+
+- 파일이 없는 하위 패키지는 만들지 않는다.
+- Swagger 어노테이션은 `controller` 패키지의 `~ControllerDocs` 인터페이스에 둔다. 컨트롤러는 그 인터페이스를 구현한다. 이름은 컨트롤러 이름 뒤에 `Docs`를 붙인다. (`MemberControllerDocs` (O) `MemberApi`, `MemberDocs` (X))
+- 수집처럼 기능이 여러 갈래인 도메인은 기능별 하위 패키지를 둘 수 있다. (예: `collect/api`, `collect/rss`)
+- 테스트는 시험하는 클래스와 같은 패키지에 둔다. MockMvc로 API를 부르는 테스트는 `controller`에 둔다.
 
 ```
 domain/member/
-├ Member.java
-├ MemberRole.java
-├ MemberSetting.java
-├ MemberController.java
-├ MemberControllerDocs.java
-├ MemberService.java
-├ MemberRepository.java
-├ MemberMapper.java
+├ controller/   AuthController, AuthControllerDocs, MemberController, MemberControllerDocs
+├ service/      AuthService, MemberService
+├ repository/   MemberRepository
+├ entity/       Member, MemberRole
+├ mapper/       MemberMapper
+├ scheduler/    MemberCleanupScheduler
+├ validation/   PasswordRule, BannedNicknameChecker
 └ dto/
-   ├ SignupRequest.java
-   └ MemberResponse.java
+   ├ request/   SignupRequest, LoginRequest ...
+   ├ response/  MemberResponse, LoginResponse ...
+   └ LoginResult
 ```
 
 ## Backend 규칙
