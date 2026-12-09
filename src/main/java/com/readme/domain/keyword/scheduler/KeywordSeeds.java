@@ -2,11 +2,11 @@ package com.readme.domain.keyword.scheduler;
 
 import static com.readme.domain.keyword.dto.KeywordSeed.collect;
 import static com.readme.domain.keyword.dto.KeywordSeed.match;
-import static com.readme.domain.news.entity.Category.AI;
-import static com.readme.domain.news.entity.Category.BIGTECH;
-import static com.readme.domain.news.entity.Category.DEV;
-import static com.readme.domain.news.entity.Category.SECURITY;
-import static com.readme.domain.news.entity.Category.STARTUP;
+import static com.readme.domain.news.enums.Category.AI;
+import static com.readme.domain.news.enums.Category.BIGTECH;
+import static com.readme.domain.news.enums.Category.DEV;
+import static com.readme.domain.news.enums.Category.SECURITY;
+import static com.readme.domain.news.enums.Category.STARTUP;
 
 import com.readme.domain.keyword.dto.KeywordSeed;
 import java.util.List;

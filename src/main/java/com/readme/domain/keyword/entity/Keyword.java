@@ -1,8 +1,9 @@
 package com.readme.domain.keyword.entity;
 
-import static com.readme.domain.news.entity.Category.ETC;
+import static com.readme.domain.news.enums.Category.ETC;
 
-import com.readme.domain.news.entity.Category;
+import com.readme.domain.keyword.enums.KeywordType;
+import com.readme.domain.news.enums.Category;
 import com.readme.global.entity.BaseEntity;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;

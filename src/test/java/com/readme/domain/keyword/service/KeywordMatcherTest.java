@@ -1,15 +1,15 @@
 package com.readme.domain.keyword.service;
 
-import static com.readme.domain.news.entity.Category.AI;
-import static com.readme.domain.news.entity.Category.BIGTECH;
-import static com.readme.domain.news.entity.Category.STARTUP;
+import static com.readme.domain.news.enums.Category.AI;
+import static com.readme.domain.news.enums.Category.BIGTECH;
+import static com.readme.domain.news.enums.Category.STARTUP;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.readme.domain.keyword.dto.KeywordMatchResult;
 import com.readme.domain.keyword.entity.Keyword;
-import com.readme.domain.keyword.entity.KeywordType;
-import com.readme.domain.news.entity.Category;
+import com.readme.domain.keyword.enums.KeywordType;
+import com.readme.domain.news.enums.Category;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.util.List;

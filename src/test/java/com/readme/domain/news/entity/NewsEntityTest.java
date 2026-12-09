@@ -3,6 +3,8 @@ package com.readme.domain.news.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.readme.domain.news.enums.Block;
+import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.repository.ArticleCategoryRepository;
 import com.readme.domain.news.repository.NewsArticleRepository;
 import com.readme.domain.news.repository.NewsEventRepository;

@@ -3,9 +3,10 @@ package com.readme.domain.keyword.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.readme.domain.keyword.enums.KeywordType;
 import com.readme.domain.keyword.repository.KeywordRepository;
 import com.readme.domain.keyword.repository.SubscriptionRepository;
-import com.readme.domain.news.entity.Category;
+import com.readme.domain.news.enums.Category;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -1,7 +1,7 @@
 package com.readme.domain.keyword.dto;
 
-import com.readme.domain.keyword.entity.KeywordType;
-import com.readme.domain.news.entity.Category;
+import com.readme.domain.keyword.enums.KeywordType;
+import com.readme.domain.news.enums.Category;
 import java.util.List;
 
 public record KeywordSeed(String word, KeywordType type, Category category, List<String> aliases) {
