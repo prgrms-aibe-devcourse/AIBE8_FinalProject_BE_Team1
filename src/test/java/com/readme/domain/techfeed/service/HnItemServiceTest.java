@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class HnItemServiceTest {
 
+    // HnItemService의 최신 목록 개수와 같다
+    private static final int LATEST_ITEM_COUNT = 30;
     private static final LocalDateTime POSTED_AT = LocalDateTime.of(2026, 12, 7, 9, 0);
 
     @Autowired
@@ -140,6 +142,63 @@ class HnItemServiceTest {
         assertThatThrownBy(() ->
                         hnItemRepository.saveAndFlush(new HnItem(800071L, "글", "https://example.com", POSTED_AT, null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void 정리할_때_순위가_있는_글은_오래됐어도_남는다() {
+        hnItemRepository.deleteAllInBatch();
+        saveItems(800101L, LATEST_ITEM_COUNT + 1);
+        saveItem(800100L, POSTED_AT.minusYears(1), 1);
+        flushAndClear();
+
+        hnItemService.deleteHiddenItems();
+        flushAndClear();
+
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(800100L))).hasSize(1);
+    }
+
+    @Test
+    void 정리할_때_최신_30개_안의_글은_순위가_없어도_남는다() {
+        hnItemRepository.deleteAllInBatch();
+        saveItems(800201L, LATEST_ITEM_COUNT);
+        flushAndClear();
+
+        int deletedCount = hnItemService.deleteHiddenItems();
+        flushAndClear();
+
+        assertThat(deletedCount).isZero();
+        assertThat(hnItemRepository.count()).isEqualTo(LATEST_ITEM_COUNT);
+    }
+
+    @Test
+    void 정리할_때_순위도_없고_최신_30개에도_없는_글은_지워진다() {
+        hnItemRepository.deleteAllInBatch();
+        saveItems(800301L, LATEST_ITEM_COUNT + 1);
+        flushAndClear();
+
+        int deletedCount = hnItemService.deleteHiddenItems();
+        flushAndClear();
+
+        // saveItems는 hnId가 작을수록 오래된 글로 저장한다
+        assertThat(deletedCount).isEqualTo(1);
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(800301L))).isEmpty();
+        assertThat(hnItemRepository.count()).isEqualTo(LATEST_ITEM_COUNT);
+    }
+
+    @Test
+    void 정리할_글이_하나도_없으면_0을_돌려준다() {
+        hnItemRepository.deleteAllInBatch();
+
+        assertThat(hnItemService.deleteHiddenItems()).isZero();
+    }
+
+    // 첫 hnId부터 1분씩 늦게 올라온 순위 없는 글을 저장한다
+    private void saveItems(long firstHnId, int count) {
+        IntStream.range(0, count).forEach(index -> saveItem(firstHnId + index, POSTED_AT.plusMinutes(index), null));
+    }
+
+    private void saveItem(Long hnId, LocalDateTime postedAt, Integer topRank) {
+        hnItemRepository.save(new HnItem(hnId, "글 " + hnId, "https://example.com/" + hnId, postedAt, topRank));
     }
 
     // 넘긴 순서대로 1위부터 순위를 붙인다

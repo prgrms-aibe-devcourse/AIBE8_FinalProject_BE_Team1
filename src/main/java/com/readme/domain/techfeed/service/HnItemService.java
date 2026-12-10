@@ -60,6 +60,21 @@ public class HnItemService {
         return new HnItemSaveResult(savedItems.size(), receivedCount - savedItems.size());
     }
 
+    /**
+     * 화면에서 빠진 글을 지운다. 인기 순위가 없고 최신 목록(30개)에도 없는 글이다. (테크 피드 정책 POL-FEED-16)
+     */
+    @Transactional
+    public int deleteHiddenItems() {
+        List<Long> latestIds = hnItemRepository.findAllByOrderByPostedAtDesc(Limit.of(LATEST_ITEM_COUNT)).stream()
+                .map(HnItem::getId)
+                .toList();
+        // 최신 목록이 비었다는 것은 저장된 글이 없다는 뜻이다. 빈 not in ()을 보내지 않는다
+        if (latestIds.isEmpty()) {
+            return 0;
+        }
+        return hnItemRepository.deleteAllByTopRankIsNullAndIdNotIn(latestIds);
+    }
+
     private Map<Long, Integer> rankByHnId(List<RankedHnItem> topItems) {
         Map<Long, Integer> topRanksByHnId = new HashMap<>();
         topItems.forEach(ranked -> topRanksByHnId.putIfAbsent(ranked.item().hnId(), ranked.rank()));
