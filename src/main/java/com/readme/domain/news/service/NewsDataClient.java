@@ -4,6 +4,11 @@ import com.readme.domain.news.dto.NewsDataQuery;
 import com.readme.domain.news.dto.NewsDataResponse;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -22,6 +27,8 @@ public class NewsDataClient {
     private static final String NEWS_PATH = "/2/news";
     private static final String API_KEY_HEADER = "X-ACCESS-KEY";
     private static final String REMOVE_DUPLICATE = "1";
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter FROM_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final RestClient restClient;
 
@@ -32,7 +39,7 @@ public class NewsDataClient {
                 .build();
     }
 
-    public NewsDataResponse fetchNews(NewsDataQuery query) {
+    public NewsDataResponse fetchNews(NewsDataQuery query, String page) {
         try {
             return restClient
                     .get()
@@ -42,6 +49,8 @@ public class NewsDataClient {
                             .queryParam("language", query.language())
                             .queryParam("q_in_title", query.titleKeywords())
                             .queryParam("remove_duplicate", REMOVE_DUPLICATE)
+                            .queryParam("from_date", toUtcFromDate(query.fromDate()))
+                            .queryParamIfPresent("page", Optional.ofNullable(page))
                             .build())
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (request, response) -> {
@@ -52,6 +61,10 @@ public class NewsDataClient {
             log.warn("NewsData.io 호출 실패: category={}", query.category(), e);
             throw new BusinessException(ErrorCode.NEWSDATA_UNAVAILABLE_EXCEPTION);
         }
+    }
+
+    private String toUtcFromDate(LocalDateTime seoulFromDate) {
+        return seoulFromDate.atZone(SEOUL).withZoneSameInstant(ZoneOffset.UTC).format(FROM_DATE_FORMAT);
     }
 
     private ErrorCode toErrorCode(HttpStatusCode status) {

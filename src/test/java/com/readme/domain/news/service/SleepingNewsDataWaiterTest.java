@@ -1,4 +1,4 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,25 @@ class SleepingNewsDataWaiterTest {
         Thread.currentThread().interrupt();
 
         assertThatThrownBy(() -> waiter.waitUntil(NOW.plusMinutes(15)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NEWSDATA_WAIT_INTERRUPTED_EXCEPTION);
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    @Timeout(1)
+    void 기다릴_시간이_0_이하면_바로_돌아온다() {
+        waiter.waitFor(Duration.ZERO);
+        waiter.waitFor(Duration.ofMinutes(-1));
+    }
+
+    @Test
+    @Timeout(1)
+    void 시간만큼_기다리다_인터럽트되면_인터럽트_상태를_복구하고_예외로_바꾼다() {
+        Thread.currentThread().interrupt();
+
+        assertThatThrownBy(() -> waiter.waitFor(Duration.ofMinutes(15)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.NEWSDATA_WAIT_INTERRUPTED_EXCEPTION);

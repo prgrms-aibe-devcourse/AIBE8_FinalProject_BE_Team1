@@ -22,11 +22,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @RestClientTest(value = NewsDataClient.class, properties = "NEWSDATA_API_KEY=test-key")
 class NewsDataClientTest {
 
-    private static final NewsDataQuery QUERY = new NewsDataQuery("business", "ko", "삼성전자 OR SK하이닉스");
+    private static final NewsDataQuery QUERY =
+            new NewsDataQuery("business", "ko", "삼성전자 OR SK하이닉스", LocalDateTime.of(2026, 12, 10, 17, 0));
 
     private static final String SUCCESS_BODY = """
             {
@@ -73,7 +75,7 @@ class NewsDataClientTest {
                         .doesNotContain("qInTitle", "removeduplicate", "timezone"))
                 .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
 
-        NewsDataResponse response = newsDataClient.fetchNews(QUERY);
+        NewsDataResponse response = newsDataClient.fetchNews(QUERY, null);
 
         server.verify();
         assertThat(response.status()).isEqualTo("success");
@@ -86,6 +88,59 @@ class NewsDataClientTest {
         assertThat(article.source()).isEqualTo(new NewsDataArticle.Source("예시일보", "https://example.com"));
         assertThat(article.category()).containsExactly("business");
         assertThat(article.toSeoulPublishedAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 9, 0));
+    }
+
+    @Test
+    void 서울_시각_from_date를_UTC로_바꿔_보낸다() {
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL + "/2/news?")))
+                .andExpect(queryParam("from_date", "2026-12-10%2008:00:00"))
+                .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
+
+        newsDataClient.fetchNews(QUERY, null);
+
+        server.verify();
+    }
+
+    @Test
+    void 첫_페이지는_page_파라미터를_붙이지_않는다() {
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL + "/2/news?")))
+                .andExpect(request -> assertThat(UriComponentsBuilder.fromUri(request.getURI())
+                                .build()
+                                .getQueryParams())
+                        .doesNotContainKey("page"))
+                .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
+
+        newsDataClient.fetchNews(QUERY, null);
+
+        server.verify();
+    }
+
+    @Test
+    void 다음_페이지는_이전_응답의_next_page를_page로_붙인다() {
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL + "/2/news?")))
+                .andExpect(queryParam("page", "next-token"))
+                .andExpect(queryParam("category", "business"))
+                .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
+
+        newsDataClient.fetchNews(QUERY, "next-token");
+
+        server.verify();
+    }
+
+    @Test
+    void 응답의_next_page를_담고_마지막_페이지면_null이다() {
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL)))
+                .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL)))
+                .andRespond(withSuccess(
+                        "{\"status\":\"success\",\"total_results\":0,\"results\":[]}", MediaType.APPLICATION_JSON));
+
+        NewsDataResponse firstPage = newsDataClient.fetchNews(QUERY, null);
+        NewsDataResponse lastPage = newsDataClient.fetchNews(QUERY, firstPage.nextPage());
+
+        server.verify();
+        assertThat(firstPage.nextPage()).isEqualTo("next-token");
+        assertThat(lastPage.nextPage()).isNull();
     }
 
     @ParameterizedTest
@@ -103,7 +158,7 @@ class NewsDataClientTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"status\":\"error\",\"results\":{\"message\":\"m\",\"code\":\"c\"}}"));
 
-        assertThatThrownBy(() -> newsDataClient.fetchNews(QUERY))
+        assertThatThrownBy(() -> newsDataClient.fetchNews(QUERY, null))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(expected);

@@ -1,7 +1,8 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.readme.domain.news.enums.NewsDataStopReason;
 import org.junit.jupiter.api.Test;
 
 class NewsDataCreditBudgetTest {
@@ -50,6 +51,16 @@ class NewsDataCreditBudgetTest {
         }
 
         assertThat(budget.checkBeforeRequest()).contains(NewsDataStopReason.RUN_CREDIT_EXHAUSTED);
+    }
+
+    @Test
+    void 카테고리에서_쓴_크레딧을_세고_다음_카테고리로_넘어가면_0이다() {
+        useTimes(3);
+        assertThat(budget.categoryUsed()).isEqualTo(3);
+
+        budget.startNextCategory();
+
+        assertThat(budget.categoryUsed()).isZero();
     }
 
     private void useTimes(int times) {

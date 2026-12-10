@@ -1,5 +1,6 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
+import com.readme.domain.news.enums.NewsDataStopReason;
 import java.util.Optional;
 
 public class NewsDataCreditBudget {
@@ -29,5 +30,9 @@ public class NewsDataCreditBudget {
 
     public void startNextCategory() {
         categoryUsed = 0;
+    }
+
+    public int categoryUsed() {
+        return categoryUsed;
     }
 }

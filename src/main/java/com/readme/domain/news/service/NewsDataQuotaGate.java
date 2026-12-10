@@ -1,8 +1,9 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.QuotaDecision;
 import com.readme.domain.collect.api.QuotaGuard;
+import com.readme.domain.news.enums.NewsDataStopReason;
 import java.time.Duration;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
