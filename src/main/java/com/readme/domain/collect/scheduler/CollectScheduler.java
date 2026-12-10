@@ -2,6 +2,7 @@ package com.readme.domain.collect.scheduler;
 
 import com.readme.domain.collect.entity.Source;
 import com.readme.domain.collect.enums.TriggerType;
+import com.readme.domain.collect.repository.CollectLogRepository;
 import com.readme.domain.collect.repository.SourceRepository;
 import com.readme.domain.collect.service.CollectService;
 import jakarta.annotation.PreDestroy;
@@ -13,6 +14,8 @@ import java.util.concurrent.Executors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Component;
@@ -27,6 +30,7 @@ public class CollectScheduler {
     private static final int THREAD_COUNT = 4;
 
     private final SourceRepository sourceRepository;
+    private final CollectLogRepository collectLogRepository;
     private final CollectService collectService;
     private final ExecutorService executor = Executors.newFixedThreadPool(
             THREAD_COUNT, Thread.ofPlatform().name("collect-", 0).factory());
@@ -44,6 +48,27 @@ public class CollectScheduler {
     private boolean isDue(Source source, LocalDateTime minute) {
         LocalDateTime next = CronExpression.parse(source.getCollectCron()).next(minute.minusNanos(1));
         return next != null && next.isBefore(minute.plusMinutes(1));
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void collectMissedSources() {
+        collectMissedSources(LocalDateTime.now(SEOUL));
+    }
+
+    void collectMissedSources(LocalDateTime now) {
+        for (Source source : sourceRepository.findAllByEnabledTrue())
+            if (isMissed(source, now)) executor.execute(() -> collect(source.getId()));
+    }
+
+    private boolean isMissed(Source source, LocalDateTime now) {
+        return collectLogRepository
+                .findFirstBySourceIdOrderByStartedAtDesc(source.getId())
+                .map(last -> {
+                    LocalDateTime next =
+                            CronExpression.parse(source.getCollectCron()).next(last.getStartedAt());
+                    return next != null && next.isBefore(now);
+                })
+                .orElse(false);
     }
 
     private void collect(Long sourceId) {
