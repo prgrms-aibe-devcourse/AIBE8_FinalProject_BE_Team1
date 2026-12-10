@@ -1,7 +1,8 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.readme.domain.news.enums.NewsDataStopReason;
 import org.junit.jupiter.api.Test;
 
 class NewsDataCreditBudgetTest {

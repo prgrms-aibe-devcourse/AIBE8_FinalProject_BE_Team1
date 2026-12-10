@@ -1,4 +1,4 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;

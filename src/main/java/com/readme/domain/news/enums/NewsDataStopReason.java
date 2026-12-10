@@ -1,4 +1,4 @@
-package com.readme.domain.news;
+package com.readme.domain.news.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

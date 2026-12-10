@@ -1,4 +1,4 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -1,4 +1,4 @@
-package com.readme.domain.news;
+package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,6 +10,7 @@ import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.QuotaDecision;
 import com.readme.domain.collect.api.QuotaGuard;
 import com.readme.domain.collect.api.QuotaStatus;
+import com.readme.domain.news.enums.NewsDataStopReason;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
