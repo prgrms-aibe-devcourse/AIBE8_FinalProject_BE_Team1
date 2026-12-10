@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/public/hn-items")
+@RequestMapping("/api/public/tech-feeds/hacker-news")
 public class HnItemController implements HnItemControllerDocs {
 
     private final HnItemService hnItemService;
