@@ -56,6 +56,7 @@ public enum ErrorCode {
     NEWSDATA_FORBIDDEN_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 플랜에서 쓸 수 없는 요청입니다."),
     NEWSDATA_INVALID_REQUEST_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io가 요청 파라미터를 받아들이지 않았습니다."),
     NEWSDATA_RATE_LIMITED_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 호출 한도를 넘었습니다."),
+    NEWSDATA_WAIT_INTERRUPTED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 호출 한도가 풀리기를 기다리다 중단됐습니다."),
     NEWSDATA_UNAVAILABLE_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io가 응답하지 않거나 서버 오류를 돌려줬습니다."),
     NEWSDATA_TITLE_KEYWORDS_TOO_LONG_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 제목 키워드가 100자를 넘습니다."),
     NEWSDATA_CATEGORY_NOT_CONFIGURED_EXCEPTION(
