@@ -42,7 +42,7 @@ class HnItemControllerTest {
         save(700001L, FUTURE, 1);
         save(700003L, FUTURE, null);
 
-        mockMvc.perform(get("/api/public/hn-items/top"))
+        mockMvc.perform(get("/api/public/tech-feeds/hacker-news/top"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].hnId").value(700001))
@@ -57,7 +57,7 @@ class HnItemControllerTest {
             save(700100L + i, FUTURE.plusMinutes(i), null);
         }
 
-        mockMvc.perform(get("/api/public/hn-items/latest"))
+        mockMvc.perform(get("/api/public/tech-feeds/hacker-news/latest"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(30))
                 .andExpect(jsonPath("$[0].hnId").value(700130))
@@ -69,9 +69,9 @@ class HnItemControllerTest {
     void 인기글이면서_최신글인_글은_두_응답에_모두_나온다() throws Exception {
         save(700201L, FUTURE.plusYears(1), 1);
 
-        mockMvc.perform(get("/api/public/hn-items/top"))
+        mockMvc.perform(get("/api/public/tech-feeds/hacker-news/top"))
                 .andExpect(jsonPath("$[0].hnId").value(700201));
-        mockMvc.perform(get("/api/public/hn-items/latest"))
+        mockMvc.perform(get("/api/public/tech-feeds/hacker-news/latest"))
                 .andExpect(jsonPath("$[0].hnId").value(700201));
     }
 
@@ -79,7 +79,7 @@ class HnItemControllerTest {
     void 응답에는_화면에_필요한_필드만_있다() throws Exception {
         save(700301L, FUTURE, 1);
 
-        mockMvc.perform(get("/api/public/hn-items/top"))
+        mockMvc.perform(get("/api/public/tech-feeds/hacker-news/top"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("글 700301"))
                 .andExpect(jsonPath("$[0].link").value("https://example.com/700301"))
