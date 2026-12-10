@@ -80,6 +80,11 @@ public class Member extends BaseEntity {
         return deletedAt != null;
     }
 
+    // 가입 방식. 구글로 가입한 회원만 googleId가 있어서 DB 칸을 따로 두지 않고 계산한다
+    public SignInMethod getSignInMethod() {
+        return googleId != null ? SignInMethod.GOOGLE : SignInMethod.EMAIL;
+    }
+
     // 탈퇴: 2주 안에는 deletedAt을 지우면 복구된다
     public void withdraw(LocalDateTime now) {
         deletedAt = now;
