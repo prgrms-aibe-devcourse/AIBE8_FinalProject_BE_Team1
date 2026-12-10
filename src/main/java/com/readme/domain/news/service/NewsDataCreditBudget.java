@@ -31,4 +31,8 @@ public class NewsDataCreditBudget {
     public void startNextCategory() {
         categoryUsed = 0;
     }
+
+    public int categoryUsed() {
+        return categoryUsed;
+    }
 }

@@ -4,12 +4,14 @@ import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.ApiCollector;
 import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.keyword.service.KeywordService;
+import com.readme.domain.news.dto.NewsDataCategoryResult;
 import com.readme.domain.news.dto.NewsDataQuery;
 import com.readme.domain.news.dto.NewsDataResponse;
 import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.enums.NewsDataStopReason;
 import com.readme.global.exception.BusinessException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +36,13 @@ public class NewsDataCollector implements ApiCollector {
 
     @Override
     public CollectResult collect(ApiCollectContext context) {
+        collectCategories(context);
+        return new CollectResult(0, 0, 0);
+    }
+
+    List<NewsDataCategoryResult> collectCategories(ApiCollectContext context) {
         NewsDataCreditBudget budget = new NewsDataCreditBudget();
+        List<NewsDataCategoryResult> results = new ArrayList<>();
 
         for (Category category : Category.values()) {
             Optional<String> newsDataCategory = newsDataProperties.newsDataCategoryOf(category);
@@ -42,34 +50,41 @@ public class NewsDataCollector implements ApiCollector {
                 continue;
             }
 
-            NewsDataStopReason reason = collectCategory(context, category, newsDataCategory.get(), budget);
-            log.info("NewsData.io 카테고리 수집 끝: category={}, reason={}", category, reason);
+            NewsDataCategoryResult result = collectCategory(context, category, newsDataCategory.get(), budget);
+            results.add(result);
+            log.info(
+                    "NewsData.io 카테고리 수집 끝: category={}, usedCredits={}, fetchedArticles={}, stopReason={}",
+                    result.category(),
+                    result.usedCredits(),
+                    result.fetchedArticles(),
+                    result.stopReason());
 
-            if (reason.isStopsRun()) {
+            if (result.stopReason().isStopsRun()) {
                 break;
             }
 
             budget.startNextCategory();
         }
 
-        return new CollectResult(0, 0, 0);
+        return results;
     }
 
-    private NewsDataStopReason collectCategory(
+    private NewsDataCategoryResult collectCategory(
             ApiCollectContext context, Category category, String newsDataCategory, NewsDataCreditBudget budget) {
         List<String> words = keywordService.findCollectWords(category);
         NewsDataQuery query = NewsDataQuery.of(newsDataCategory, newsDataProperties.language(), words);
         String page = null;
+        int fetched = 0;
 
         while (true) {
             Optional<NewsDataStopReason> budgetStop = budget.checkBeforeRequest();
             if (budgetStop.isPresent()) {
-                return budgetStop.get();
+                return result(category, budget, fetched, budgetStop.get());
             }
 
             Optional<NewsDataStopReason> quotaStop = quotaGate.acquire(context);
             if (quotaStop.isPresent()) {
-                return quotaStop.get();
+                return result(category, budget, fetched, quotaStop.get());
             }
 
             budget.use();
@@ -81,17 +96,24 @@ public class NewsDataCollector implements ApiCollector {
                 Optional<NewsDataStopReason> errorStop = NewsDataStopReason.fromError(e.getErrorCode());
 
                 if (errorStop.isPresent()) {
-                    return errorStop.get();
+                    return result(category, budget, fetched, errorStop.get());
                 }
 
                 waiter.waitFor(Duration.ofMinutes(15));
                 continue;
             }
 
+            fetched += response.results().size();
+
             if (response.nextPage() == null) {
-                return NewsDataStopReason.NO_NEXT_PAGE;
+                return result(category, budget, fetched, NewsDataStopReason.NO_NEXT_PAGE);
             }
             page = response.nextPage();
         }
+    }
+
+    private NewsDataCategoryResult result(
+            Category category, NewsDataCreditBudget budget, int fetched, NewsDataStopReason reason) {
+        return new NewsDataCategoryResult(category, budget.categoryUsed(), fetched, reason);
     }
 }
