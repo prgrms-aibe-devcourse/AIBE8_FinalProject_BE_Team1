@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.readme.domain.member.entity.Member;
+import com.readme.domain.member.entity.SignInMethod;
+import com.readme.domain.member.mapper.MemberMapper;
 import com.readme.domain.member.repository.MemberRepository;
 import com.readme.global.security.OAuth2SuccessHandler;
 import jakarta.servlet.http.Cookie;
@@ -51,6 +53,9 @@ class GoogleLoginTest {
     private MemberRepository memberRepository;
 
     @Autowired
+    private MemberMapper memberMapper;
+
+    @Autowired
     private StringRedisTemplate redisTemplate;
 
     private final List<String> refreshTokens = new ArrayList<>();
@@ -72,6 +77,14 @@ class GoogleLoginTest {
         Member member = memberRepository.findByGoogleId(GOOGLE_ID).orElseThrow();
         assertThat(member.getEmail()).isEqualTo(EMAIL);
         assertThat(member.getPassword()).isNull();
+    }
+
+    @Test
+    void 구글_회원은_내_정보의_가입_방식이_GOOGLE이다() throws Exception {
+        googleLogin(GOOGLE_ID, EMAIL);
+
+        // 내 정보 응답(GET /api/members/me 등)은 모두 이 변환을 거친다
+        assertThat(memberMapper.toResponse(member()).signInMethod()).isEqualTo(SignInMethod.GOOGLE);
     }
 
     @Test
