@@ -60,6 +60,17 @@ public class AuthService {
         Member member = memberRepository
                 .findByGoogleId(googleId)
                 .orElseGet(() -> createGoogleMember(googleId, email.toLowerCase()));
+
+        // 탈퇴한 계정이라면
+        if (member.isDeleted()) {
+            // 2주가 지났다면 복구 불가능
+            if (!member.isRestorable(LocalDateTime.now())) {
+                throw new BusinessException(ErrorCode.GOOGLE_LOGIN_FAILED_EXCEPTION);
+            }
+            // 2주가 안 지났다면 로그인했을 때 바로 복구 가능
+            member.restore();
+        }
+
         return issueTokens(member);
     }
 
