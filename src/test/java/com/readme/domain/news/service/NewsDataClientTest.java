@@ -27,7 +27,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RestClientTest(value = NewsDataClient.class, properties = "NEWSDATA_API_KEY=test-key")
 class NewsDataClientTest {
 
-    private static final NewsDataQuery QUERY = new NewsDataQuery("business", "ko", "삼성전자 OR SK하이닉스");
+    private static final NewsDataQuery QUERY =
+            new NewsDataQuery("business", "ko", "삼성전자 OR SK하이닉스", LocalDateTime.of(2026, 12, 10, 17, 0));
 
     private static final String SUCCESS_BODY = """
             {
@@ -87,6 +88,17 @@ class NewsDataClientTest {
         assertThat(article.source()).isEqualTo(new NewsDataArticle.Source("예시일보", "https://example.com"));
         assertThat(article.category()).containsExactly("business");
         assertThat(article.toSeoulPublishedAt()).isEqualTo(LocalDateTime.of(2026, 12, 9, 9, 0));
+    }
+
+    @Test
+    void 서울_시각_from_date를_UTC로_바꿔_보낸다() {
+        server.expect(requestTo(Matchers.startsWith(NewsDataClient.BASE_URL + "/2/news?")))
+                .andExpect(queryParam("from_date", "2026-12-10%2008:00:00"))
+                .andRespond(withSuccess(SUCCESS_BODY, MediaType.APPLICATION_JSON));
+
+        newsDataClient.fetchNews(QUERY, null);
+
+        server.verify();
     }
 
     @Test

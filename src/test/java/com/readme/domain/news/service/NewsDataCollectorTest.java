@@ -21,7 +21,10 @@ import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.enums.NewsDataStopReason;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +34,8 @@ import org.junit.jupiter.api.Test;
 
 class NewsDataCollectorTest {
 
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 10, 6, 0);
     private static final ApiCollectContext CONTEXT = new ApiCollectContext(1L, 10L, "https://newsdata.io/api", 200);
     private static final NewsDataProperties PROPERTIES = new NewsDataProperties(
             "ko",
@@ -47,8 +52,10 @@ class NewsDataCollectorTest {
     private final NewsDataClient newsDataClient = mock(NewsDataClient.class);
     private final NewsDataQuotaGate quotaGate = mock(NewsDataQuotaGate.class);
     private final NewsDataWaiter waiter = mock(NewsDataWaiter.class);
+    private final NewsDataFetchWindow fetchWindow =
+            new NewsDataFetchWindow(Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     private final NewsDataCollector collector =
-            new NewsDataCollector(PROPERTIES, keywordService, newsDataClient, quotaGate, waiter);
+            new NewsDataCollector(PROPERTIES, keywordService, newsDataClient, quotaGate, waiter, fetchWindow);
 
     @BeforeEach
     void setUp() {
@@ -156,6 +163,14 @@ class NewsDataCollectorTest {
                 .containsExactly(Category.AI, Category.DEV, Category.SECURITY, Category.BIGTECH, Category.STARTUP);
         verify(keywordService, never()).findCollectWords(Category.ETC);
         verify(newsDataClient, times(5)).fetchNews(any(), isNull());
+    }
+
+    @Test
+    void 모든_카테고리_조건에_회차_시작_때_계산한_from_date를_넣는다() {
+        collector.collectCategories(CONTEXT);
+
+        verify(newsDataClient, times(5))
+                .fetchNews(argThat(query -> query.fromDate().equals(NOW.minusHours(24))), isNull());
     }
 
     private NewsDataQuery queryFor(String newsDataCategory) {
