@@ -58,6 +58,14 @@ public class CollectLog extends BaseEntity {
         this.status = CollectStatus.RUNNING;
     }
 
+    public static CollectLog locked(Long sourceId, TriggerType triggerType, String reason, LocalDateTime at) {
+        CollectLog collectLog = new CollectLog(sourceId, triggerType, at);
+        collectLog.status = CollectStatus.LOCKED;
+        collectLog.errorMessage = reason;
+        collectLog.finishedAt = at;
+        return collectLog;
+    }
+
     public void recordCallCount(int callCount) {
         this.callCount = callCount;
     }

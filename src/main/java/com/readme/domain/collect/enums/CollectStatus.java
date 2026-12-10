@@ -4,5 +4,6 @@ package com.readme.domain.collect.enums;
 public enum CollectStatus {
     RUNNING,
     SUCCESS,
-    FAILED
+    FAILED,
+    LOCKED
 }
