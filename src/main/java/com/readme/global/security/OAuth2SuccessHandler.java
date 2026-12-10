@@ -14,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Slf4j
 @Component
@@ -48,7 +49,11 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                     refreshTokenCookie.create(result.refreshToken()).toString());
             response.sendRedirect(redirectUri);
         } catch (BusinessException e) {
-            log.warn("구글 로그인 막힘: {}", e.getErrorCode());
+            String errorUri = UriComponentsBuilder.fromUriString(redirectUri)
+                    .queryParam("error", e.getErrorCode().name())
+                    .toUriString();
+            response.sendRedirect(errorUri);
+            log.warn("구글 로그인 막힘: {}", e.getErrorCode().name());
         }
     }
 }

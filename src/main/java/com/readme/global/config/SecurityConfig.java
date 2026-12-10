@@ -4,6 +4,7 @@ import com.readme.global.exception.ErrorCode;
 import com.readme.global.exception.ErrorResponse;
 import com.readme.global.security.JwtAuthenticationFilter;
 import com.readme.global.security.JwtProvider;
+import com.readme.global.security.OAuth2FailureHandler;
 import com.readme.global.security.OAuth2SuccessHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -30,16 +31,19 @@ public class SecurityConfig {
     private final JsonMapper jsonMapper;
     private final JwtProvider jwtProvider;
     private final OAuth2SuccessHandler oAuth2SuccessHandler;
+    private final OAuth2FailureHandler oAuth2FailureHandler;
 
     public SecurityConfig(
             @Value("${readme.cors.allowed-origins}") List<String> allowedOrigins,
             JsonMapper jsonMapper,
             JwtProvider jwtProvider,
-            OAuth2SuccessHandler oAuth2SuccessHandler) {
+            OAuth2SuccessHandler oAuth2SuccessHandler,
+            OAuth2FailureHandler oAuth2FailureHandler) {
         this.allowedOrigins = allowedOrigins;
         this.jsonMapper = jsonMapper;
         this.jwtProvider = jwtProvider;
         this.oAuth2SuccessHandler = oAuth2SuccessHandler;
+        this.oAuth2FailureHandler = oAuth2FailureHandler;
     }
 
     @Bean
@@ -66,8 +70,9 @@ public class SecurityConfig {
                         .authenticated()
                         .anyRequest()
                         .denyAll())
-                // 구글 로그인. 구글에서 돌아와 로그인에 성공하면 OAuth2SuccessHandler가 이어서 처리한다
-                .oauth2Login(oauth2 -> oauth2.successHandler(oAuth2SuccessHandler))
+                // 구글 로그인. 구글에서 돌아오면 성공은 OAuth2SuccessHandler, 실패는 OAuth2FailureHandler가 처리한다
+                .oauth2Login(
+                        oauth2 -> oauth2.successHandler(oAuth2SuccessHandler).failureHandler(oAuth2FailureHandler))
                 // 로그인하지 않은 요청은 401, 권한이 없는 요청은 403. 응답 모양은 GlobalExceptionHandler와 같다
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, e) ->
