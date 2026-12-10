@@ -40,7 +40,6 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         OAuth2User googleUser = (OAuth2User) authentication.getPrincipal();
         String googleId = googleUser.getAttribute("sub");
         String email = googleUser.getAttribute("email");
-        Boolean emailVerified = googleUser.getAttribute("email_verified");
 
         try {
             LoginResult result = authService.googleLogin(googleId, email);
