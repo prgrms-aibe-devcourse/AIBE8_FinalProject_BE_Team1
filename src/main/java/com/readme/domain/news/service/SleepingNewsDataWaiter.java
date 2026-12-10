@@ -26,16 +26,23 @@ public class SleepingNewsDataWaiter implements NewsDataWaiter {
 
     @Override
     public void waitUntil(LocalDateTime resetAt) {
-        Duration remaining = Duration.between(LocalDateTime.now(clock), resetAt);
-        if (remaining.isNegative() || remaining.isZero()) {
+        sleep(Duration.between(LocalDateTime.now(clock), resetAt), Map.of("resetAt", String.valueOf(resetAt)));
+    }
+
+    @Override
+    public void waitFor(Duration duration) {
+        sleep(duration, Map.of("duration", String.valueOf(duration)));
+    }
+
+    private void sleep(Duration duration, Map<String, String> errors) {
+        if (duration.isNegative() || duration.isZero()) {
             return;
         }
         try {
-            Thread.sleep(remaining);
+            Thread.sleep(duration);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new BusinessException(
-                    ErrorCode.NEWSDATA_WAIT_INTERRUPTED_EXCEPTION, Map.of("resetAt", String.valueOf(resetAt)));
+            throw new BusinessException(ErrorCode.NEWSDATA_WAIT_INTERRUPTED_EXCEPTION, errors);
         }
     }
 }

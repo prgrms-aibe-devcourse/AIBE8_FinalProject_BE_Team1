@@ -5,6 +5,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.QuotaDecision;
@@ -13,8 +16,6 @@ import com.readme.domain.collect.api.QuotaStatus;
 import com.readme.domain.news.enums.NewsDataStopReason;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class NewsDataQuotaGateTest {
@@ -24,15 +25,15 @@ class NewsDataQuotaGateTest {
     private static final LocalDateTime TOMORROW = LocalDateTime.of(2026, 12, 11, 0, 0);
 
     private final QuotaGuard quotaGuard = mock(QuotaGuard.class);
-    private final List<LocalDateTime> waitedUntil = new ArrayList<>();
-    private final NewsDataQuotaGate gate = new NewsDataQuotaGate(quotaGuard, waitedUntil::add);
+    private final NewsDataWaiter waiter = mock(NewsDataWaiter.class);
+    private final NewsDataQuotaGate gate = new NewsDataQuotaGate(quotaGuard, waiter);
 
     @Test
     void 허락이면_멈출_이유가_없다() {
         givenDecisions(allowed());
 
         assertThat(gate.acquire(CONTEXT)).isEmpty();
-        assertThat(waitedUntil).isEmpty();
+        verifyNoInteractions(waiter);
     }
 
     @Test
@@ -40,7 +41,7 @@ class NewsDataQuotaGateTest {
         givenDecisions(dailyExceeded());
 
         assertThat(gate.acquire(CONTEXT)).contains(NewsDataStopReason.DAILY_CREDIT_EXHAUSTED);
-        assertThat(waitedUntil).isEmpty();
+        verifyNoInteractions(waiter);
     }
 
     @Test
@@ -48,7 +49,8 @@ class NewsDataQuotaGateTest {
         givenDecisions(rateExceeded(), allowed());
 
         assertThat(gate.acquire(CONTEXT)).isEmpty();
-        assertThat(waitedUntil).containsExactly(RESET_AT);
+        verify(waiter).waitUntil(RESET_AT);
+        verifyNoMoreInteractions(waiter);
     }
 
     @Test
@@ -56,7 +58,8 @@ class NewsDataQuotaGateTest {
         givenDecisions(rateExceeded(), dailyExceeded());
 
         assertThat(gate.acquire(CONTEXT)).contains(NewsDataStopReason.DAILY_CREDIT_EXHAUSTED);
-        assertThat(waitedUntil).containsExactly(RESET_AT);
+        verify(waiter).waitUntil(RESET_AT);
+        verifyNoMoreInteractions(waiter);
     }
 
     private void givenDecisions(QuotaDecision first, QuotaDecision... rest) {
