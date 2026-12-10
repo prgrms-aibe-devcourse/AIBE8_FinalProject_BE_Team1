@@ -1,5 +1,6 @@
 package com.readme.domain.news.entity;
 
+import com.readme.domain.news.enums.Block;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;

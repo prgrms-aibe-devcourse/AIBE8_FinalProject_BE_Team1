@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.readme.domain.keyword.dto.KeywordSeed;
 import com.readme.domain.keyword.entity.Keyword;
-import com.readme.domain.keyword.entity.KeywordType;
+import com.readme.domain.keyword.enums.KeywordType;
 import com.readme.domain.keyword.repository.KeywordRepository;
 import com.readme.domain.keyword.service.KeywordService;
-import com.readme.domain.news.entity.Category;
+import com.readme.domain.news.enums.Category;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.Test;

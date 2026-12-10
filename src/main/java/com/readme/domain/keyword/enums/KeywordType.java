@@ -1,4 +1,4 @@
-package com.readme.domain.keyword.entity;
+package com.readme.domain.keyword.enums;
 
 public enum KeywordType {
     COLLECT,

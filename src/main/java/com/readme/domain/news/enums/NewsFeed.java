@@ -1,7 +1,6 @@
-package com.readme.domain.news.service;
+package com.readme.domain.news.enums;
 
 import com.readme.domain.keyword.dto.KeywordMatchResult;
-import com.readme.domain.news.entity.Category;
 import java.util.Set;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

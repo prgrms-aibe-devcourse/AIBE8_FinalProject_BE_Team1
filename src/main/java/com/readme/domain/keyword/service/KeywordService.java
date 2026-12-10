@@ -3,7 +3,9 @@ package com.readme.domain.keyword.service;
 import com.readme.domain.keyword.dto.KeywordMatchResult;
 import com.readme.domain.keyword.dto.KeywordSeed;
 import com.readme.domain.keyword.entity.Keyword;
+import com.readme.domain.keyword.enums.KeywordType;
 import com.readme.domain.keyword.repository.KeywordRepository;
+import com.readme.domain.news.enums.Category;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -42,5 +44,9 @@ public class KeywordService {
 
     public KeywordMatchResult match(String title, String summary) {
         return keywordMatcher.match(title, summary);
+    }
+
+    public List<String> findCollectWords(Category category) {
+        return keywordRepository.findDisplayWords(KeywordType.COLLECT, category);
     }
 }

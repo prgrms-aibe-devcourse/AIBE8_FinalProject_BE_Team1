@@ -5,8 +5,8 @@ import static java.util.stream.Collectors.toSet;
 
 import com.readme.domain.keyword.dto.KeywordMatchResult;
 import com.readme.domain.keyword.entity.Keyword;
-import com.readme.domain.keyword.entity.KeywordType;
-import com.readme.domain.news.entity.Category;
+import com.readme.domain.keyword.enums.KeywordType;
+import com.readme.domain.news.enums.Category;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.util.HashMap;

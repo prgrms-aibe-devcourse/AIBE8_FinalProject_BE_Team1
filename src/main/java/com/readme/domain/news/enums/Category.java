@@ -1,4 +1,4 @@
-package com.readme.domain.news.entity;
+package com.readme.domain.news.enums;
 
 public enum Category {
     AI,

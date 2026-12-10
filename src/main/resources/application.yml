@@ -17,6 +17,15 @@ spring:
       read-timeout: 10s
 
 readme:
+  newsdata:
+    language: ko
+    # 우리 카테고리별 NewsData.io category 값. ETC는 요청하지 않는다
+    categories:
+      AI: technology,science
+      DEV: technology
+      SECURITY: technology,crime
+      BIGTECH: business,technology
+      STARTUP: business
   jwt:
     # 회원·계정 정책: Access Token 15분, Refresh Token 14일
     access-token-expiration: 15m

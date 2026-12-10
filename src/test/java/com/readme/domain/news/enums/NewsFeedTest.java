@@ -1,9 +1,8 @@
-package com.readme.domain.news.service;
+package com.readme.domain.news.enums;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.readme.domain.keyword.dto.KeywordMatchResult;
-import com.readme.domain.news.entity.Category;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
