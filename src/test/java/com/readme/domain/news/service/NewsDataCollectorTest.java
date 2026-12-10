@@ -1,6 +1,8 @@
 package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +33,8 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class NewsDataCollectorTest {
 
@@ -152,6 +156,27 @@ class NewsDataCollectorTest {
 
         assertThat(results).containsExactly(result(Category.AI, 1, 0, NewsDataStopReason.ACCESS_DENIED));
         verifyNotRequested("dev", "security", "bigtech", "startup");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ErrorCode.class,
+            names = {"NEWSDATA_UNAUTHORIZED_EXCEPTION", "NEWSDATA_FORBIDDEN_EXCEPTION"})
+    void 인증_실패로_회차가_멈추면_collect가_예외를_던져_실패로_남게_한다(ErrorCode errorCode) {
+        given(newsDataClient.fetchNews(queryFor("ai"), any())).willThrow(new BusinessException(errorCode));
+
+        assertThatThrownBy(() -> collector.collect(CONTEXT))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION);
+    }
+
+    @Test
+    void 카테고리만_멈춘_회차는_collect가_예외를_던지지_않는다() {
+        given(newsDataClient.fetchNews(queryFor("ai"), any()))
+                .willThrow(new BusinessException(ErrorCode.NEWSDATA_UNAVAILABLE_EXCEPTION));
+
+        assertThatCode(() -> collector.collect(CONTEXT)).doesNotThrowAnyException();
     }
 
     @Test
