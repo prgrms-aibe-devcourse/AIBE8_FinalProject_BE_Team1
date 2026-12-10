@@ -41,6 +41,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.nickname").value("영서"))
                 .andExpect(jsonPath("$.friendCode").value(org.hamcrest.Matchers.matchesPattern("[A-Z0-9]{8}")))
                 .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.signInMethod").value("EMAIL"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         Member saved = memberRepository.findAll().stream()
