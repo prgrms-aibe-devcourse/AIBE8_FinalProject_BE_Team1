@@ -4,6 +4,8 @@ import com.readme.global.exception.ErrorCode;
 import com.readme.global.exception.ErrorResponse;
 import com.readme.global.security.JwtAuthenticationFilter;
 import com.readme.global.security.JwtProvider;
+import com.readme.global.security.OAuth2FailureHandler;
+import com.readme.global.security.OAuth2SuccessHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,8 +17,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -30,14 +30,20 @@ public class SecurityConfig {
     private final List<String> allowedOrigins;
     private final JsonMapper jsonMapper;
     private final JwtProvider jwtProvider;
+    private final OAuth2SuccessHandler oAuth2SuccessHandler;
+    private final OAuth2FailureHandler oAuth2FailureHandler;
 
     public SecurityConfig(
             @Value("${readme.cors.allowed-origins}") List<String> allowedOrigins,
             JsonMapper jsonMapper,
-            JwtProvider jwtProvider) {
+            JwtProvider jwtProvider,
+            OAuth2SuccessHandler oAuth2SuccessHandler,
+            OAuth2FailureHandler oAuth2FailureHandler) {
         this.allowedOrigins = allowedOrigins;
         this.jsonMapper = jsonMapper;
         this.jwtProvider = jwtProvider;
+        this.oAuth2SuccessHandler = oAuth2SuccessHandler;
+        this.oAuth2FailureHandler = oAuth2FailureHandler;
     }
 
     @Bean
@@ -47,11 +53,16 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                // /error는 서버가 에러 응답을 만들 때 내부에서 거치는 경로라 막으면 에러가 401로 바뀐다
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/api/public/**", "/error")
-                        .permitAll()
-                        // Swagger 문서 화면. prod에서는 application-prod.yml에서 문서 자체를 끈다
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**")
+                .authorizeHttpRequests(auth -> auth.requestMatchers(
+                                "/api/public/**",
+                                // /error는 서버가 에러 응답을 만들 때 내부에서 거치는 경로라 막으면 에러가 401로 바뀐다
+                                "/error",
+                                // 구글 로그인 시작 주소와 구글이 돌려보내는 주소. oauth2Login이 처리한다
+                                "/oauth2/authorization/**",
+                                "/login/oauth2/code/**",
+                                // Swagger 문서 화면. prod에서는 application-prod.yml에서 문서 자체를 끈다
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**")
                         .permitAll()
                         .requestMatchers("/api/admin/**")
                         .hasRole("ADMIN")
@@ -59,6 +70,9 @@ public class SecurityConfig {
                         .authenticated()
                         .anyRequest()
                         .denyAll())
+                // 구글 로그인. 구글에서 돌아오면 성공은 OAuth2SuccessHandler, 실패는 OAuth2FailureHandler가 처리한다
+                .oauth2Login(
+                        oauth2 -> oauth2.successHandler(oAuth2SuccessHandler).failureHandler(oAuth2FailureHandler))
                 // 로그인하지 않은 요청은 401, 권한이 없는 요청은 403. 응답 모양은 GlobalExceptionHandler와 같다
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, e) ->
@@ -68,11 +82,6 @@ public class SecurityConfig {
         // 경로 규칙을 검사하기 전에 Access Token으로 로그인한 사용자를 찾는다
         http.addFilterBefore(new JwtAuthenticationFilter(jwtProvider), UsernamePasswordAuthenticationFilter.class);
         return http.build();
-    }
-
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
     }
 
     // Security 필터에서 막힌 요청은 컨트롤러까지 가지 않아 GlobalExceptionHandler를 거치지 않으므로 여기서 직접 쓴다

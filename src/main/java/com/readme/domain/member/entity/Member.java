@@ -67,10 +67,11 @@ public class Member extends BaseEntity {
     // 탈퇴 시각. 2주 안에는 이 값을 지우면 복구된다
     private LocalDateTime deletedAt;
 
-    private Member(String email, String password, String nickname, String friendCode) {
+    private Member(String email, String password, String nickname, String googleId, String friendCode) {
         this.email = email;
         this.password = password;
         this.nickname = nickname;
+        this.googleId = googleId;
         this.friendCode = friendCode;
         this.role = MemberRole.USER;
     }
@@ -140,6 +141,11 @@ public class Member extends BaseEntity {
 
     // 이메일로 가입한 회원. 비밀번호는 암호화한 값을 받는다
     public static Member createByEmail(String email, String encodedPassword, String nickname, String friendCode) {
-        return new Member(email, encodedPassword, nickname, friendCode);
+        return new Member(email, encodedPassword, nickname, null, friendCode);
+    }
+
+    // 구글로 처음 로그인해 자동 가입한 회원. 비밀번호가 없다
+    public static Member createByGoogle(String googleId, String email, String nickname, String friendCode) {
+        return new Member(email, null, nickname, googleId, friendCode);
     }
 }

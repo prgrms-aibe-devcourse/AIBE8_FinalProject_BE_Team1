@@ -42,6 +42,8 @@ public enum ErrorCode {
     PASSWORD_MISMATCH_EXCEPTION(HttpStatus.UNAUTHORIZED, "비밀번호가 올바르지 않습니다."),
     LOGIN_LOCKED_EXCEPTION(HttpStatus.LOCKED, "로그인을 여러 번 실패해 잠시 잠겼습니다. 잠시 후 다시 시도해 주세요."),
     INVALID_REFRESH_TOKEN_EXCEPTION(HttpStatus.UNAUTHORIZED, "로그인이 만료되었습니다. 다시 로그인해 주세요."),
+    GOOGLE_EMAIL_ALREADY_REGISTERED_EXCEPTION(HttpStatus.CONFLICT, "이미 이메일로 가입된 주소입니다. 이메일로 로그인해 주세요."),
+    GOOGLE_LOGIN_FAILED_EXCEPTION(HttpStatus.UNAUTHORIZED, "구글 로그인에 실패했습니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),

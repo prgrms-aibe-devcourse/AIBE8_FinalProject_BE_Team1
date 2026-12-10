@@ -2,6 +2,16 @@
 spring:
   application:
     name: readme
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:test-client-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:test-client-secret}
+            scope:
+              - profile
+              - email
   profiles:
     # 프로필을 지정하지 않으면 local로 실행한다. 배포 서버는 SPRING_PROFILES_ACTIVE=prod로 실행한다
     default: local

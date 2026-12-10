@@ -10,7 +10,6 @@ import com.readme.domain.member.validation.BannedNicknameChecker;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import com.readme.global.security.RefreshTokenStore;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -25,11 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MemberService {
 
-    private static final String FRIEND_CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    private static final int FRIEND_CODE_LENGTH = 8;
-    private static final SecureRandom RANDOM = new SecureRandom();
-
     private final MemberRepository memberRepository;
+    private final FriendCodeGenerator friendCodeGenerator;
     private final MemberMapper memberMapper;
     private final PasswordEncoder passwordEncoder;
     private final BannedNicknameChecker bannedNicknameChecker;
@@ -68,7 +64,7 @@ public class MemberService {
                 request.getEmail(),
                 passwordEncoder.encode(request.getPassword()),
                 request.getNickname(),
-                createFriendCode());
+                friendCodeGenerator.createFriendCode());
         return memberMapper.toResponse(memberRepository.save(member));
     }
 
@@ -145,18 +141,5 @@ public class MemberService {
         if (memberRepository.existsByNickname(nickname)) {
             throw new BusinessException(ErrorCode.DUPLICATE_NICKNAME_EXCEPTION);
         }
-    }
-
-    // 친구 요청을 보낼 때 입력하는 코드. 이미 있는 코드가 나오면 다시 만든다
-    private String createFriendCode() {
-        String friendCode;
-        do {
-            StringBuilder builder = new StringBuilder(FRIEND_CODE_LENGTH);
-            for (int i = 0; i < FRIEND_CODE_LENGTH; i++) {
-                builder.append(FRIEND_CODE_CHARACTERS.charAt(RANDOM.nextInt(FRIEND_CODE_CHARACTERS.length())));
-            }
-            friendCode = builder.toString();
-        } while (memberRepository.existsByFriendCode(friendCode));
-        return friendCode;
     }
 }
