@@ -4,21 +4,12 @@ import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.collect.enums.CollectStatus;
 import com.readme.domain.collect.enums.TriggerType;
 import com.readme.global.entity.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * 출처 하나를 한 번 수집한 실행 기록. RSS·Atom 출처와 API 출처 모두 남긴다.
- */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -39,7 +30,7 @@ public class CollectLog extends BaseEntity {
     @Column(columnDefinition = "varchar(20)", nullable = false)
     private TriggerType triggerType;
 
-    // API 출처만. RSS·Atom 출처는 NULL
+    // API 출처만 사용. RSS·Atom 출처와 자정을 넘긴 API 실행은 NULL
     private Integer callCount;
 
     @Column(nullable = false)
@@ -65,6 +56,10 @@ public class CollectLog extends BaseEntity {
         this.triggerType = triggerType;
         this.startedAt = startedAt;
         this.status = CollectStatus.RUNNING;
+    }
+
+    public void recordCallCount(int callCount) {
+        this.callCount = callCount;
     }
 
     public void succeed(CollectResult result, LocalDateTime finishedAt) {
