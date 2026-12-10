@@ -1,5 +1,7 @@
 package com.readme.domain.news.enums;
 
+import com.readme.global.exception.ErrorCode;
+import java.util.Optional;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -14,4 +16,13 @@ public enum NewsDataStopReason {
     ACCESS_DENIED(true);
 
     private final boolean stopsRun;
+
+    public static Optional<NewsDataStopReason> fromError(ErrorCode errorCode) {
+
+        return switch (errorCode) {
+            case NEWSDATA_RATE_LIMITED_EXCEPTION -> Optional.empty();
+            case NEWSDATA_UNAUTHORIZED_EXCEPTION, NEWSDATA_FORBIDDEN_EXCEPTION -> Optional.of(ACCESS_DENIED);
+            default -> Optional.of(REQUEST_FAILED);
+        };
+    }
 }
