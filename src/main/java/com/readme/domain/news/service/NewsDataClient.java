@@ -4,6 +4,7 @@ import com.readme.domain.news.dto.NewsDataQuery;
 import com.readme.domain.news.dto.NewsDataResponse;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -32,7 +33,7 @@ public class NewsDataClient {
                 .build();
     }
 
-    public NewsDataResponse fetchNews(NewsDataQuery query) {
+    public NewsDataResponse fetchNews(NewsDataQuery query, String page) {
         try {
             return restClient
                     .get()
@@ -42,6 +43,7 @@ public class NewsDataClient {
                             .queryParam("language", query.language())
                             .queryParam("q_in_title", query.titleKeywords())
                             .queryParam("remove_duplicate", REMOVE_DUPLICATE)
+                            .queryParamIfPresent("page", Optional.ofNullable(page))
                             .build())
                     .retrieve()
                     .onStatus(HttpStatusCode::isError, (request, response) -> {
