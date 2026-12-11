@@ -32,6 +32,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -229,6 +232,46 @@ class CollectServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.SOURCE_DISABLED_EXCEPTION);
         assertThat(collectLogCount(source)).isZero();
+    }
+
+    @Test
+    void 같은_출처를_동시에_수집하면_뒤의_실행은_LOCKED를_남긴다() throws Exception {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        CountDownLatch reading = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        given(rssReader.read(anyString())).willAnswer(invocation -> {
+            reading.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return List.of(item("글A", "요약 A"));
+        });
+        CompletableFuture<CollectLog> first =
+                CompletableFuture.supplyAsync(() -> collectService.collect(source.getId(), TriggerType.SCHEDULED));
+        assertThat(reading.await(5, TimeUnit.SECONDS)).isTrue();
+
+        CollectLog second = collectService.collect(source.getId(), TriggerType.SCHEDULED);
+        release.countDown();
+
+        assertThat(second.getStatus()).isEqualTo(CollectStatus.LOCKED);
+        assertThat(second.getErrorMessage()).isEqualTo("이미 수집 중인 출처입니다.");
+        assertThat(second.getFinishedAt()).isEqualTo(second.getStartedAt());
+        assertThat(second.getSavedCount()).isZero();
+        assertThat(second.getCallCount()).isNull();
+        assertThat(first.get(5, TimeUnit.SECONDS).getStatus()).isEqualTo(CollectStatus.SUCCESS);
+        assertThat(collectLogCount(source)).isEqualTo(2);
+    }
+
+    @Test
+    void 수집이_실패해도_끝나면_같은_출처를_다시_수집할_수_있다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString()))
+                .willThrow(new BusinessException(ErrorCode.FEED_READ_FAILED_EXCEPTION))
+                .willReturn(List.of(item("글A", "요약 A")));
+
+        CollectLog failed = collectService.collect(source.getId(), TriggerType.SCHEDULED);
+        CollectLog retried = collectService.collect(source.getId(), TriggerType.SCHEDULED);
+
+        assertThat(failed.getStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(retried.getStatus()).isEqualTo(CollectStatus.SUCCESS);
     }
 
     private Source saveSource(SourceFormat format) {

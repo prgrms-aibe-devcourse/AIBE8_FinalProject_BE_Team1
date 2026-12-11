@@ -15,6 +15,8 @@ import com.readme.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,13 +33,26 @@ public class CollectService {
     private final RssCollector rssCollector;
     private final ApiCollectorRegistry apiCollectorRegistry;
     private final QuotaGuard quotaGuard;
+    private final Set<Long> runningSourceIds = ConcurrentHashMap.newKeySet();
 
     public CollectLog collect(Long sourceId, TriggerType triggerType) {
         Source source = sourceRepository
                 .findById(sourceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
         if (!source.isEnabled()) throw new BusinessException(ErrorCode.SOURCE_DISABLED_EXCEPTION);
+        if (!runningSourceIds.add(sourceId))
+            return collectLogRepository.save(CollectLog.locked(
+                    sourceId, triggerType, ErrorCode.COLLECT_LOCKED_EXCEPTION.getMessage(), LocalDateTime.now(SEOUL)));
 
+        try {
+            return run(source, triggerType);
+        } finally {
+            runningSourceIds.remove(sourceId);
+        }
+    }
+
+    private CollectLog run(Source source, TriggerType triggerType) {
+        Long sourceId = source.getId();
         CollectLog collectLog =
                 collectLogRepository.save(new CollectLog(sourceId, triggerType, LocalDateTime.now(SEOUL)));
         try {

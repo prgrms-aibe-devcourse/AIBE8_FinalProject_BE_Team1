@@ -47,6 +47,7 @@ public enum ErrorCode {
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
+    COLLECT_LOCKED_EXCEPTION(HttpStatus.CONFLICT, "이미 수집 중인 출처입니다."),
     FEED_READ_FAILED_EXCEPTION(HttpStatus.BAD_GATEWAY, "피드를 읽지 못했습니다."),
     SOURCE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "출처를 찾을 수 없습니다."),
     SOURCE_DISABLED_EXCEPTION(HttpStatus.BAD_REQUEST, "꺼진 출처는 수집할 수 없습니다."),
