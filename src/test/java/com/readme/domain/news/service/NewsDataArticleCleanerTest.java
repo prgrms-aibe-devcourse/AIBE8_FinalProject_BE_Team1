@@ -99,6 +99,51 @@ class NewsDataArticleCleanerTest {
         assertThat(filter.check(cleaned)).isEmpty();
     }
 
+    @Test
+    void 기사의_제목과_요약을_둘_다_정리한다() {
+        NewsDataArticle cleaned =
+                cleaner.clean(fullArticle("<b>AT&amp;T</b> 실적", "<p>AT&amp;T가 &quot;5G&quot; 실적을 냈다</p>"));
+
+        assertThat(cleaned.title()).isEqualTo("AT&T 실적");
+        assertThat(cleaned.metaDescription()).isEqualTo("AT&T가 \"5G\" 실적을 냈다");
+    }
+
+    @Test
+    void 제목과_요약_말고_다른_필드는_그대로다() {
+        NewsDataArticle raw = fullArticle("<b>제목</b>", "<p>요약</p>");
+
+        NewsDataArticle cleaned = cleaner.clean(raw);
+
+        assertThat(cleaned)
+                .usingRecursiveComparison()
+                .ignoringFields("title", "metaDescription")
+                .isEqualTo(raw);
+        assertThat(cleaned.url()).isEqualTo("https://example.com/view?id=1&utm_source=newsdata");
+        assertThat(cleaned.source()).isSameAs(raw.source());
+        assertThat(cleaned.category()).isSameAs(raw.category());
+    }
+
+    @Test
+    void 요약이_태그뿐이면_정리한_기사의_요약은_null이다() {
+        NewsDataArticle cleaned = cleaner.clean(fullArticle("제목", "<p></p>"));
+
+        assertThat(cleaned.metaDescription()).isNull();
+        assertThat(cleaned.title()).isEqualTo("제목");
+    }
+
+    private NewsDataArticle fullArticle(String title, String metaDescription) {
+        return new NewsDataArticle(
+                "0123456789abcdef",
+                title,
+                "https://example.com/view?id=1&utm_source=newsdata",
+                metaDescription,
+                "2026-12-11T00:00:00Z",
+                "korean",
+                List.of("business"),
+                false,
+                new NewsDataArticle.Source("예시일보", "https://example.com"));
+    }
+
     private NewsDataArticle article(String title, String metaDescription) {
         return new NewsDataArticle(
                 "id", title, "https://example.com/1", metaDescription, null, "korean", List.of(), false, null);
