@@ -146,6 +146,14 @@ class NewsDataArticleCleanerTest {
 
     private NewsDataArticle article(String title, String metaDescription) {
         return new NewsDataArticle(
-                "id", title, "https://example.com/1", metaDescription, null, "korean", List.of(), false, null);
+                "id",
+                title,
+                "https://example.com/1",
+                metaDescription,
+                "2026-12-09T00:00:00Z",
+                "korean",
+                List.of(),
+                false,
+                null);
     }
 }

@@ -14,6 +14,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.readme.domain.collect.api.ApiCollectContext;
+import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.news.dto.NewsDataArticle;
 import com.readme.domain.news.dto.NewsDataCategoryResult;
@@ -55,6 +56,8 @@ class NewsDataCollectorTest {
     private static final NewsDataArticle TAG_ONLY_SUMMARY = article("https://example.com/3", "<p></p>");
     private static final NewsDataArticle NO_LINK = article(null, "요약");
     private static final NewsDataArticle RSS_SOURCE = article("https://www.etoday.co.kr/news/1", "요약");
+    private static final NewsDataArticle KST_PUBLISHED_AT =
+            article("https://example.com/4", "요약", "2026-12-09T09:00:00+09:00");
 
     private final KeywordService keywordService = mock(KeywordService.class);
     private final NewsDataClient newsDataClient = mock(NewsDataClient.class);
@@ -272,6 +275,24 @@ class NewsDataCollectorTest {
                         onePage(Category.STARTUP));
     }
 
+    @Test
+    void collect는_여러_카테고리의_RSS_출처_도메인은_중복으로_나머지_이유는_건너뜀으로_합친다() {
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
+                .willReturn(pageOf(null, RSS_SOURCE, NULL_SUMMARY, ARTICLE));
+        given(newsDataClient.fetchNews(queryFor("dev"), isNull()))
+                .willReturn(pageOf(null, RSS_SOURCE, NO_LINK, KST_PUBLISHED_AT, TAG_ONLY_SUMMARY));
+        given(newsDataClient.fetchNews(queryFor("security"), isNull())).willReturn(pageOf(null, RSS_SOURCE));
+
+        CollectResult result = collector.collect(CONTEXT);
+
+        assertThat(result).isEqualTo(new CollectResult(0, 3, 4));
+    }
+
+    @Test
+    void collect는_버린_기사가_없으면_중복과_건너뜀이_0이다() {
+        assertThat(collector.collect(CONTEXT)).isEqualTo(new CollectResult(0, 0, 0));
+    }
+
     private void verifyNotRequested(String... newsDataCategories) {
         for (String newsDataCategory : newsDataCategories) {
             verify(newsDataClient, never()).fetchNews(queryFor(newsDataCategory), any());
@@ -309,6 +330,10 @@ class NewsDataCollectorTest {
     }
 
     private static NewsDataArticle article(String url, String metaDescription) {
-        return new NewsDataArticle("id", "제목", url, metaDescription, null, "korean", List.of(), false, null);
+        return article(url, metaDescription, "2026-12-09T00:00:00Z");
+    }
+
+    private static NewsDataArticle article(String url, String metaDescription, String publishedAt) {
+        return new NewsDataArticle("id", "제목", url, metaDescription, publishedAt, "korean", List.of(), false, null);
     }
 }

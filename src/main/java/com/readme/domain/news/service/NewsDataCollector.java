@@ -46,7 +46,8 @@ public class NewsDataCollector implements ApiCollector {
         if (!results.isEmpty() && results.getLast().stopReason().equals(NewsDataStopReason.ACCESS_DENIED)) {
             throw new BusinessException(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION);
         }
-        return new CollectResult(0, 0, 0);
+
+        return toCollectResult(results);
     }
 
     List<NewsDataCategoryResult> collectCategories(ApiCollectContext context) {
@@ -79,6 +80,22 @@ public class NewsDataCollector implements ApiCollector {
         }
 
         return results;
+    }
+
+    private CollectResult toCollectResult(List<NewsDataCategoryResult> results) {
+        int duplicate = 0;
+        int skipped = 0;
+
+        for (NewsDataCategoryResult result : results) {
+            for (Map.Entry<NewsDataSkipReason, Integer> entry : result.skipped().entrySet()) {
+                if (entry.getKey().isDuplicate()) {
+                    duplicate += entry.getValue();
+                } else {
+                    skipped += entry.getValue();
+                }
+            }
+        }
+        return new CollectResult(0, duplicate, skipped);
     }
 
     private NewsDataCategoryResult collectCategory(

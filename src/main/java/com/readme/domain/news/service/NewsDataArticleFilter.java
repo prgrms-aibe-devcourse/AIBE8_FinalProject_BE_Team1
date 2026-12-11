@@ -5,6 +5,7 @@ import static com.readme.domain.news.enums.NewsDataSkipReason.*;
 import com.readme.domain.news.dto.NewsDataArticle;
 import com.readme.domain.news.enums.NewsDataSkipReason;
 import com.readme.domain.news.enums.NewsFeed;
+import com.readme.global.exception.BusinessException;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Optional;
@@ -28,7 +29,20 @@ public class NewsDataArticleFilter {
             return Optional.of(RSS_SOURCE_DOMAIN);
         }
 
+        if (!hasValidPublishedAt(article)) {
+            return Optional.of(INVALID_PUBLISHED_AT);
+        }
+
         return Optional.empty();
+    }
+
+    private boolean hasValidPublishedAt(NewsDataArticle article) {
+        try {
+            article.toSeoulPublishedAt();
+            return true;
+        } catch (BusinessException e) {
+            return false;
+        }
     }
 
     private boolean isRssSourceDomain(String host) {
