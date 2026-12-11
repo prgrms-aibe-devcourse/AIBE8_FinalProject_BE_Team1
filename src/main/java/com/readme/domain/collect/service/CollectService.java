@@ -3,9 +3,11 @@ package com.readme.domain.collect.service;
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.ApiCollectorRegistry;
 import com.readme.domain.collect.api.QuotaGuard;
+import com.readme.domain.collect.dto.CollectCompletedEvent;
 import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.collect.entity.CollectLog;
 import com.readme.domain.collect.entity.Source;
+import com.readme.domain.collect.enums.SourceFormat;
 import com.readme.domain.collect.enums.TriggerType;
 import com.readme.domain.collect.repository.CollectLogRepository;
 import com.readme.domain.collect.repository.SourceRepository;
@@ -15,10 +17,13 @@ import com.readme.global.exception.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -33,6 +38,7 @@ public class CollectService {
     private final RssCollector rssCollector;
     private final ApiCollectorRegistry apiCollectorRegistry;
     private final QuotaGuard quotaGuard;
+    private final ApplicationEventPublisher eventPublisher;
     private final Set<Long> runningSourceIds = ConcurrentHashMap.newKeySet();
 
     public CollectLog collect(Long sourceId, TriggerType triggerType) {
@@ -55,9 +61,10 @@ public class CollectService {
         Long sourceId = source.getId();
         CollectLog collectLog =
                 collectLogRepository.save(new CollectLog(sourceId, triggerType, LocalDateTime.now(SEOUL)));
+        List<Long> newArticleIds = new ArrayList<>();
         try {
             CollectResult result = switch (source.getFormat()) {
-                case RSS_2_0, ATOM -> rssCollector.collect(source);
+                case RSS_2_0, ATOM -> rssCollector.collect(source, newArticleIds);
                 case API -> collectApi(source, collectLog);
             };
             collectLog.succeed(result, LocalDateTime.now(SEOUL));
@@ -68,7 +75,10 @@ public class CollectService {
             log.warn("수집 실패 sourceId={}", sourceId, e);
             collectLog.fail(e.getClass().getSimpleName(), LocalDateTime.now(SEOUL));
         }
-        return collectLogRepository.save(collectLog);
+        CollectLog finished = collectLogRepository.save(collectLog);
+        if (source.getFormat() != SourceFormat.API)
+            eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.copyOf(newArticleIds)));
+        return finished;
     }
 
     private CollectResult collectApi(Source source, CollectLog collectLog) {

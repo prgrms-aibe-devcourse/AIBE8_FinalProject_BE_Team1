@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.ApiCollector;
 import com.readme.domain.collect.api.QuotaGuard;
+import com.readme.domain.collect.dto.CollectCompletedEvent;
 import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.collect.entity.Article;
 import com.readme.domain.collect.entity.CollectLog;
@@ -30,9 +33,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -41,13 +46,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @SpringBootTest
+@RecordApplicationEvents
 class CollectServiceTest {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -67,6 +76,12 @@ class CollectServiceTest {
 
     @Autowired
     private FakeApiCollector fakeApiCollector;
+
+    @Autowired
+    private CollectLogStatusRecorder collectLogStatusRecorder;
+
+    @Autowired
+    private ApplicationEvents applicationEvents;
 
     @MockitoBean
     private RssReader rssReader;
@@ -274,6 +289,78 @@ class CollectServiceTest {
         assertThat(retried.getStatus()).isEqualTo(CollectStatus.SUCCESS);
     }
 
+    @Test
+    void RSS_수집이_성공하면_새로_저장한_글_id를_담아_이벤트를_한_번_보낸다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString()))
+                .willReturn(List.of(item("글A", "요약 A"), item("글B", "요약 B"), item("글C", "<p><br></p>")));
+
+        collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(completedEvents(source))
+                .containsExactly(new CollectCompletedEvent(source.getId(), articleIds(source)));
+        assertThat(articleIds(source)).hasSize(2);
+    }
+
+    @Test
+    void 새_글이_없으면_빈_목록으로_이벤트를_보낸다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString())).willReturn(List.of(item("글A", "요약 A")));
+        collectService.collect(source.getId(), TriggerType.SCHEDULED);
+
+        collectService.collect(source.getId(), TriggerType.SCHEDULED);
+
+        assertThat(completedEvents(source)).hasSize(2);
+        assertThat(completedEvents(source).get(1).newArticleIds()).isEmpty();
+    }
+
+    @Test
+    void 피드를_읽지_못해도_빈_목록으로_이벤트를_보낸다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString())).willThrow(new BusinessException(ErrorCode.FEED_READ_FAILED_EXCEPTION));
+
+        collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(completedEvents(source)).containsExactly(new CollectCompletedEvent(source.getId(), List.of()));
+    }
+
+    @Test
+    void 글을_저장하다_중간에_실패하면_그_전에_저장한_글_id로_이벤트를_보낸다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString()))
+                .willReturn(List.of(item("글A", "요약 A"), item("글B", "요약 B"), item("글C", "요약 C")));
+        doThrow(new IllegalStateException("DB 연결 끊김"))
+                .when(articleRepository)
+                .save(argThat((Article article) -> article.getGuid().equals("글B")));
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLog.getStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(articleIds(source)).hasSize(1);
+        assertThat(completedEvents(source))
+                .containsExactly(new CollectCompletedEvent(source.getId(), articleIds(source)));
+    }
+
+    @Test
+    void 이벤트를_받을_때_수집_기록은_이미_끝난_상태로_저장되어_있다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString())).willReturn(List.of(item("글A", "요약 A")));
+
+        collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLogStatusRecorder.statuses).containsEntry(source.getId(), "SUCCESS");
+    }
+
+    @Test
+    void API_출처는_이벤트를_보내지_않는다() {
+        Source source = saveSource(SourceFormat.API, 100, FakeApiCollector.KEY);
+        fakeApiCollector.willReturn(1, new CollectResult(1, 0, 0));
+
+        collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(completedEvents(source)).isEmpty();
+    }
+
     private Source saveSource(SourceFormat format) {
         return saveSource(format, null, null);
     }
@@ -297,6 +384,17 @@ class CollectServiceTest {
         return new FeedItem(guid, guid + " 제목", summary, "https://blog.example.com/" + guid, PUBLISHED_AT);
     }
 
+    private List<CollectCompletedEvent> completedEvents(Source source) {
+        return applicationEvents.stream(CollectCompletedEvent.class)
+                .filter(event -> event.sourceId().equals(source.getId()))
+                .toList();
+    }
+
+    private List<Long> articleIds(Source source) {
+        return jdbcTemplate.queryForList(
+                "select id from article where source_id = ? order by id", Long.class, source.getId());
+    }
+
     private int articleCount(Source source) {
         return jdbcTemplate.queryForObject(
                 "select count(*) from article where source_id = ?", Integer.class, source.getId());
@@ -310,6 +408,35 @@ class CollectServiceTest {
     private Integer savedCallCount(CollectLog collectLog) {
         return jdbcTemplate.queryForObject(
                 "select call_count from collect_log where id = ?", Integer.class, collectLog.getId());
+    }
+
+    @TestConfiguration
+    static class CollectLogStatusRecorderConfig {
+
+        @Bean
+        CollectLogStatusRecorder collectLogStatusRecorder(JdbcTemplate jdbcTemplate) {
+            return new CollectLogStatusRecorder(jdbcTemplate);
+        }
+    }
+
+    static class CollectLogStatusRecorder {
+
+        private final JdbcTemplate jdbcTemplate;
+        private final Map<Long, String> statuses = new ConcurrentHashMap<>();
+
+        CollectLogStatusRecorder(JdbcTemplate jdbcTemplate) {
+            this.jdbcTemplate = jdbcTemplate;
+        }
+
+        @EventListener
+        void record(CollectCompletedEvent event) {
+            statuses.put(
+                    event.sourceId(),
+                    jdbcTemplate.queryForObject(
+                            "select status from collect_log where source_id = ? order by id desc limit 1",
+                            String.class,
+                            event.sourceId()));
+        }
     }
 
     @TestConfiguration

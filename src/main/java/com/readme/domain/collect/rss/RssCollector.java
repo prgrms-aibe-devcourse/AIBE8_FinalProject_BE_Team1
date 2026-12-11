@@ -40,7 +40,7 @@ public class RssCollector {
         return new Article(sourceId, item.guid(), item.title(), summary, item.link(), publishedAt);
     }
 
-    public CollectResult collect(Source source) {
+    public CollectResult collect(Source source, List<Long> newArticleIds) {
         List<FeedItem> items = rssReader.read(source.getUrl());
         Set<String> savedGuids = findSavedGuids(source.getId(), items);
         int saved = 0;
@@ -57,7 +57,8 @@ public class RssCollector {
                 continue;
             }
             try {
-                articleRepository.save(toArticle(source.getId(), item, summary));
+                Article article = articleRepository.save(toArticle(source.getId(), item, summary));
+                newArticleIds.add(article.getId());
                 saved++;
             } catch (DataIntegrityViolationException e) {
                 // 중복 검사 뒤 다른 수집이 같은 글을 먼저 저장한 경우
