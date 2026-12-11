@@ -14,12 +14,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.readme.domain.collect.api.ApiCollectContext;
+import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.news.dto.NewsDataArticle;
 import com.readme.domain.news.dto.NewsDataCategoryResult;
 import com.readme.domain.news.dto.NewsDataQuery;
 import com.readme.domain.news.dto.NewsDataResponse;
 import com.readme.domain.news.enums.Category;
+import com.readme.domain.news.enums.NewsDataSkipReason;
 import com.readme.domain.news.enums.NewsDataStopReason;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
@@ -49,8 +51,13 @@ class NewsDataCollectorTest {
                     Category.SECURITY, "security",
                     Category.BIGTECH, "bigtech",
                     Category.STARTUP, "startup"));
-    private static final NewsDataArticle ARTICLE =
-            new NewsDataArticle("id", "제목", "https://example.com/1", null, null, "korean", List.of(), false, null);
+    private static final NewsDataArticle ARTICLE = article("https://example.com/1", "요약");
+    private static final NewsDataArticle NULL_SUMMARY = article("https://example.com/2", null);
+    private static final NewsDataArticle TAG_ONLY_SUMMARY = article("https://example.com/3", "<p></p>");
+    private static final NewsDataArticle NO_LINK = article(null, "요약");
+    private static final NewsDataArticle RSS_SOURCE = article("https://www.etoday.co.kr/news/1", "요약");
+    private static final NewsDataArticle KST_PUBLISHED_AT =
+            article("https://example.com/4", "요약", "2026-12-09T09:00:00+09:00");
 
     private final KeywordService keywordService = mock(KeywordService.class);
     private final NewsDataClient newsDataClient = mock(NewsDataClient.class);
@@ -58,8 +65,15 @@ class NewsDataCollectorTest {
     private final NewsDataWaiter waiter = mock(NewsDataWaiter.class);
     private final NewsDataFetchWindow fetchWindow =
             new NewsDataFetchWindow(Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
-    private final NewsDataCollector collector =
-            new NewsDataCollector(PROPERTIES, keywordService, newsDataClient, quotaGate, waiter, fetchWindow);
+    private final NewsDataCollector collector = new NewsDataCollector(
+            PROPERTIES,
+            keywordService,
+            newsDataClient,
+            quotaGate,
+            waiter,
+            fetchWindow,
+            new NewsDataArticleCleaner(),
+            new NewsDataArticleFilter());
 
     @BeforeEach
     void setUp() {
@@ -202,6 +216,83 @@ class NewsDataCollectorTest {
         return argThat(query -> query != null && query.category().equals(newsDataCategory));
     }
 
+    @Test
+    void 한_페이지에서_버린_기사를_이유별로_센다() {
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
+                .willReturn(pageOf(null, ARTICLE, NULL_SUMMARY, TAG_ONLY_SUMMARY, NO_LINK));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        1,
+                        4,
+                        NewsDataStopReason.NO_NEXT_PAGE,
+                        Map.of(NewsDataSkipReason.NO_SUMMARY, 2, NewsDataSkipReason.INVALID_LINK, 1)));
+    }
+
+    @Test
+    void 여러_페이지에서_버린_기사는_페이지마다_초기화되지_않고_합쳐진다() {
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", NULL_SUMMARY, RSS_SOURCE));
+        given(newsDataClient.fetchNews(queryFor("ai"), eq("p2")))
+                .willReturn(pageOf(null, TAG_ONLY_SUMMARY, ARTICLE, RSS_SOURCE));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        2,
+                        5,
+                        NewsDataStopReason.NO_NEXT_PAGE,
+                        Map.of(NewsDataSkipReason.NO_SUMMARY, 2, NewsDataSkipReason.RSS_SOURCE_DOMAIN, 2)));
+    }
+
+    @Test
+    void 카테고리가_바뀌면_버린_기사_수를_새로_센다() {
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf(null, NULL_SUMMARY, NULL_SUMMARY));
+        given(newsDataClient.fetchNews(queryFor("dev"), isNull())).willReturn(pageOf(null, NO_LINK, ARTICLE));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results)
+                .containsExactly(
+                        result(
+                                Category.AI,
+                                1,
+                                2,
+                                NewsDataStopReason.NO_NEXT_PAGE,
+                                Map.of(NewsDataSkipReason.NO_SUMMARY, 2)),
+                        result(
+                                Category.DEV,
+                                1,
+                                2,
+                                NewsDataStopReason.NO_NEXT_PAGE,
+                                Map.of(NewsDataSkipReason.INVALID_LINK, 1)),
+                        onePage(Category.SECURITY),
+                        onePage(Category.BIGTECH),
+                        onePage(Category.STARTUP));
+    }
+
+    @Test
+    void collect는_여러_카테고리의_RSS_출처_도메인은_중복으로_나머지_이유는_건너뜀으로_합친다() {
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
+                .willReturn(pageOf(null, RSS_SOURCE, NULL_SUMMARY, ARTICLE));
+        given(newsDataClient.fetchNews(queryFor("dev"), isNull()))
+                .willReturn(pageOf(null, RSS_SOURCE, NO_LINK, KST_PUBLISHED_AT, TAG_ONLY_SUMMARY));
+        given(newsDataClient.fetchNews(queryFor("security"), isNull())).willReturn(pageOf(null, RSS_SOURCE));
+
+        CollectResult result = collector.collect(CONTEXT);
+
+        assertThat(result).isEqualTo(new CollectResult(0, 3, 4));
+    }
+
+    @Test
+    void collect는_버린_기사가_없으면_중복과_건너뜀이_0이다() {
+        assertThat(collector.collect(CONTEXT)).isEqualTo(new CollectResult(0, 0, 0));
+    }
+
     private void verifyNotRequested(String... newsDataCategories) {
         for (String newsDataCategory : newsDataCategories) {
             verify(newsDataClient, never()).fetchNews(queryFor(newsDataCategory), any());
@@ -210,7 +301,16 @@ class NewsDataCollectorTest {
 
     private NewsDataCategoryResult result(
             Category category, int usedCredits, int fetchedArticles, NewsDataStopReason stopReason) {
-        return new NewsDataCategoryResult(category, usedCredits, fetchedArticles, stopReason);
+        return result(category, usedCredits, fetchedArticles, stopReason, Map.of());
+    }
+
+    private NewsDataCategoryResult result(
+            Category category,
+            int usedCredits,
+            int fetchedArticles,
+            NewsDataStopReason stopReason,
+            Map<NewsDataSkipReason, Integer> skipped) {
+        return new NewsDataCategoryResult(category, usedCredits, fetchedArticles, stopReason, skipped);
     }
 
     private NewsDataCategoryResult onePage(Category category) {
@@ -223,5 +323,17 @@ class NewsDataCollectorTest {
 
     private NewsDataResponse lastPage(int articles) {
         return page(null, articles);
+    }
+
+    private NewsDataResponse pageOf(String nextPage, NewsDataArticle... articles) {
+        return new NewsDataResponse("success", articles.length, List.of(articles), nextPage);
+    }
+
+    private static NewsDataArticle article(String url, String metaDescription) {
+        return article(url, metaDescription, "2026-12-09T00:00:00Z");
+    }
+
+    private static NewsDataArticle article(String url, String metaDescription, String publishedAt) {
+        return new NewsDataArticle("id", "제목", url, metaDescription, publishedAt, "korean", List.of(), false, null);
     }
 }
