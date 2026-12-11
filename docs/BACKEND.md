@@ -15,6 +15,34 @@ docker compose up -d   # MySQL·Redis 켜기 (처음엔 이미지를 내려받�
 docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 ```
 
+## DB 테이블 바꾸기 (Flyway)
+
+테이블은 엔티티가 아니라 `src/main/resources/db/migration/`의 SQL 파일이 만든다 (#131). Git이 코드 변경을 커밋으로 남기듯, 테이블 변경을 SQL 파일로 하나씩 남긴다.
+
+- 서버(테스트 포함)가 켜질 때 Flyway가 DB의 기록표(`flyway_schema_history`)를 보고 **아직 실행하지 않은 파일만** 버전 순서대로 실행한다. 따로 실행할 명령은 없다.
+- 그다음 JPA(`ddl-auto: validate`)가 엔티티와 테이블이 맞는지 확인만 한다. 엔티티에 새 칸·테이블을 만들고 SQL 파일을 안 만들면 서버·테스트가 `Schema validation: missing column ...`으로 뜨지 않는다. CI도 빈 DB에서 같은 검사를 해서 PR에서 걸린다.
+
+엔티티에 필드·테이블을 추가하거나 바꿀 때:
+
+```
+1. 엔티티를 고친다
+2. db/migration/에 새 파일을 만든다     V20261215_1430__add_member_bio.sql
+3. 바꿀 SQL만 적는다                   ALTER TABLE member ADD COLUMN bio varchar(100);
+4. ./gradlew build로 확인 → 엔티티와 SQL을 같은 PR에 올린다
+```
+
+- 파일 이름: `V<날짜>_<시각>__<할 일>.sql`. 날짜·시각은 파일을 만든 때(`yyyyMMdd_HHmm`), 할 일은 영어 소문자와 `_`. 밑줄은 버전 뒤에 **두 개**(`__`)다.
+- 순서 번호(V2, V3) 대신 날짜를 쓰는 이유: 두 사람이 동시에 파일을 만들어도 번호가 겹치지 않는다.
+- **dev에 병합된 파일은 고치지 않는다.** 이미 실행된 파일이 바뀌면 Flyway가 기록과 다르다며 서버를 띄우지 않는다. 고칠 게 있으면 새 파일을 추가한다.
+- 처음 테이블 전체는 `V20261211_1615__init.sql`에 있다.
+
+Flyway를 넣기 전(`ddl-auto: update`)에 만든 로컬 DB는 한 번 지우고 다시 만든다. 지우지 않으면 서버가 ``Found non-empty schema(s) `readme` but no schema history table.``(기록표 없이 테이블만 있는 DB)로 뜨지 않는다.
+
+```bash
+docker compose down -v   # -v: MySQL 데이터까지 지운다
+docker compose up -d     # 빈 DB로 다시 켜기 → 서버를 켜면 Flyway가 테이블을 만든다
+```
+
 ## API 문서 (Swagger)
 
 서버를 켜고 <http://localhost:8080/swagger-ui/index.html>을 연다. 컨트롤러를 만들면 문서가 자동으로 생기고, 화면에서 바로 요청을 보내 볼 수 있다.
@@ -74,4 +102,5 @@ docker compose up -d     # 테스트가 MySQL·Redis에 연결한다
 | `application-local.yml` | 내 컴퓨터·테스트·CI. `docker-compose.yml`의 MySQL·Redis에 연결 |
 | `application-prod.yml` | 배포 서버. 값은 서버 환경변수(`DB_URL` 등)로 넣는다 |
 | `.env` / `.env.example` | 외부 API 키 같은 비밀 값. `.env`는 Git에 올리지 않고, 키 이름만 `.env.example`에 적는다 |
+| `db/migration/*.sql` | 테이블을 만들고 바꾸는 SQL. 서버가 켜질 때 Flyway가 실행한다 |
 | `docker-compose.yml` | 로컬 MySQL(3306)·Redis(6379). 계정은 `readme` / `readme` (내 컴퓨터 전용) |
