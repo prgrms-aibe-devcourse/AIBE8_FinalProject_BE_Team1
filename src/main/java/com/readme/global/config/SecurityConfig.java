@@ -62,9 +62,14 @@ public class SecurityConfig {
                                 "/login/oauth2/code/**",
                                 // Swagger 문서 화면. prod에서는 application-prod.yml에서 문서 자체를 끈다
                                 "/swagger-ui/**",
-                                "/v3/api-docs/**")
+                                "/v3/api-docs/**",
+                                // 배포 후 서버가 살아 있는지 확인하는 주소
+                                "/actuator/health")
                         .permitAll()
-                        .requestMatchers("/api/admin/**")
+                        .requestMatchers(
+                                "/api/admin/**",
+                                // health 제외 Actuator 주소는 관리자만
+                                "/actuator/**")
                         .hasRole("ADMIN")
                         .requestMatchers("/api/**")
                         .authenticated()

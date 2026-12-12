@@ -40,3 +40,16 @@ readme:
     # 회원·계정 정책: Access Token 15분, Refresh Token 14일
     access-token-expiration: 15m
     refresh-token-expiration: 14d
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, loggers, logfile
+
+logging:
+  file:
+    name: logs/readme.log
+  logback:
+    rollingpolicy:
+      max-history: 14

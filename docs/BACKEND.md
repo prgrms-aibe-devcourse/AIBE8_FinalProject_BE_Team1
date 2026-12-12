@@ -74,6 +74,32 @@ public class NewsController implements NewsControllerDocs {
 }
 ```
 
+## 서버 상태·로그 보기 (Actuator)
+
+서버 안의 상태(살아 있는지, 요청 수·응답 시간, 로그)를 주소로 볼 수 있다 (#135). 배포 후 확인과 부하 테스트·운영 중 로그 확인에 쓴다.
+
+| 주소 | 보여 주는 것 | 볼 수 있는 사람 |
+| --- | --- | --- |
+| `/actuator/health` | 서버·DB·Redis가 살아 있는지 (`UP` / `DOWN`) | 누구나 |
+| `/actuator/metrics` | 측정 항목 목록. `/actuator/metrics/http.server.requests`처럼 이름을 붙이면 그 값 (요청 수·응답 시간 등) | 관리자 |
+| `/actuator/loggers` | 패키지별 로그 단계 (INFO·DEBUG). 서버를 끄지 않고 바꿀 수 있다 | 관리자 |
+| `/actuator/logfile` | 로그 파일 내용 | 관리자 |
+
+- 웹에 여는 주소는 `application.yml`의 `management.endpoints.web.exposure.include`에 적은 4개뿐이다. 여기 없는 주소(`env` 등)는 관리자도 404다. 비밀 값이 보이는 `env`·`heapdump`는 열지 않는다.
+- 누가 볼 수 있는지는 `SecurityConfig`가 정한다. `/actuator/health`만 `permitAll`, 나머지 `/actuator/**`는 `hasRole("ADMIN")`이다. 로그인 없이 요청하면 401, 일반 회원은 403.
+- 관리자로 보기: 관리자 회원으로 로그인해 받은 Access Token을 헤더에 넣는다. 아직 관리자 계정을 만드는 기능이 없어서, 로컬에서는 DB에서 회원의 `role`을 `ADMIN`으로 바꾸고 다시 로그인한다.
+
+```bash
+curl localhost:8080/actuator/health
+curl -H "Authorization: Bearer <관리자 accessToken>" localhost:8080/actuator/metrics/http.server.requests
+```
+
+**로그 파일**
+
+- 콘솔 로그가 `logs/readme.log`에도 쌓인다 (`logging.file.name`). `logs/`는 `.gitignore`에 있어 커밋되지 않는다.
+- 파일이 10MB를 넘거나 날짜가 바뀌면 새 파일로 나뉘고, **14일**이 지난 파일은 지워진다 (`logging.logback.rollingpolicy.max-history`). 부하 테스트(12/28~) 로그를 발표(1/11)까지 남기려고 2주로 정했다.
+- 배포 서버의 로그 파일 위치는 AWS 배포 때 정한다.
+
 ## 검사 (CI)
 
 dev·main에 PR을 올리면 GitHub Actions(`.github/workflows/backend-ci.yml`)가 `./gradlew build`를 실행한다.
