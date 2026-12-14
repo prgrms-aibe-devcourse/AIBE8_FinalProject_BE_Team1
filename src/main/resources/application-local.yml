@@ -6,7 +6,8 @@ spring:
     password: readme
   jpa:
     hibernate:
-      ddl-auto: update
+      # 테이블은 Flyway(db/migration)가 만들고, JPA는 엔티티와 맞는지 확인만 한다
+      ddl-auto: validate
     properties:
       hibernate:
         format_sql: true

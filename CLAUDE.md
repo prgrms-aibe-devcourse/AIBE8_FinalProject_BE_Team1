@@ -41,5 +41,6 @@
 - 패키지 루트: com.readme
     - domain/{도메인}: 엔티티 하나당 패키지 하나. 안은 종류별 하위 패키지 controller · service · repository · entity · mapper · scheduler · validation · dto(request · response, 그 외 결과값은 dto 바로 아래). 없는 종류는 만들지 않는다. 자세한 기준은 docs/CONVENTION.md 「패키지 구조」
     - global/: 공통 (예외, 보안, 설정) — 팀장만 수정. 단, ErrorCode는 도메인 담당자가 각자 자기 도메인 구역에 추가한다
+    - 테이블은 Flyway가 만든다. 엔티티를 바꾸면 src/main/resources/db/migration/V<yyyyMMdd_HHmm>__<할 일>.sql을 추가한다. dev에 병합된 SQL 파일은 고치지 않고, ddl-auto(validate)도 바꾸지 않는다
     - 다른 도메인 데이터는 그 도메인 Service 메서드로만 조회
     - Swagger 어노테이션(@Operation, @SecurityRequirements)은 컨트롤러가 아니라 controller 패키지의 ~ControllerDocs 인터페이스에 (이름은 컨트롤러 이름 + Docs, ~Api X). 컨트롤러는 implements만
