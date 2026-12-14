@@ -1,0 +1,39 @@
+package com.readme.domain.game.omok.service;
+
+import com.readme.domain.game.omok.dto.response.OmokGameResponse;
+import com.readme.domain.game.omok.mapper.OmokMapper;
+import com.readme.domain.game.omok.repository.OmokGameRepository;
+import com.readme.global.exception.BusinessException;
+import com.readme.global.exception.ErrorCode;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * 판을 찾아 규칙 객체(OmokGame)에게 넘긴다. 규칙 검사는 OmokGame·OmokBoard가 스스로 한다.
+ */
+@Service
+@RequiredArgsConstructor
+public class OmokService {
+
+    private final OmokGameRepository omokGameRepository;
+    private final OmokMapper omokMapper;
+
+    // 판 번호는 짐작하기 어려운 무작위 8글자. 순서대로 붙이면 남의 판 번호를 쉽게 알 수 있다.
+    // 참가자 검증은 실시간 대전에서 한다
+    public OmokGameResponse createGame() {
+        OmokGame game = new OmokGame(UUID.randomUUID().toString().substring(0, 8));
+        omokGameRepository.save(game);
+        return omokMapper.toResponse(game);
+    }
+
+    public OmokGameResponse getGame(String gameId) {
+        return omokMapper.toResponse(findGame(gameId));
+    }
+
+    private OmokGame findGame(String gameId) {
+        return omokGameRepository
+                .findById(gameId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OMOK_GAME_NOT_FOUND_EXCEPTION));
+    }
+}

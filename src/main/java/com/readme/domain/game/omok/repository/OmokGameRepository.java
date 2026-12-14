@@ -1,0 +1,28 @@
+package com.readme.domain.game.omok.repository;
+
+import com.readme.domain.game.omok.service.OmokGame;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Repository;
+
+/**
+ * 진행 중인 판을 메모리에 둔다. 서버를 끄면 사라진다.
+ *
+ * <p>오목 한 판은 길어야 몇십 분이고 한 수마다 판이 바뀌어서 DB에 두지 않는다. 전적은 끝난 판의 결과만 DB에 저장한다.
+ * 여러 요청이 동시에 들어와도 안전하게 ConcurrentHashMap을 쓴다.
+ */
+@Repository
+public class OmokGameRepository {
+
+    private final Map<String, OmokGame> games = new ConcurrentHashMap<>();
+
+    public OmokGame save(OmokGame game) {
+        games.put(game.getId(), game);
+        return game;
+    }
+
+    public Optional<OmokGame> findById(String id) {
+        return Optional.ofNullable(games.get(id));
+    }
+}
