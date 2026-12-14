@@ -1,0 +1,121 @@
+package com.readme.domain.collect.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.readme.domain.collect.dto.ArticleSaveRequest;
+import com.readme.global.exception.BusinessException;
+import com.readme.global.exception.ErrorCode;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@SpringBootTest
+class ArticleServiceTest {
+
+    private static final Long SOURCE_ID = -1L;
+    private static final LocalDateTime PUBLISHED_AT = LocalDateTime.of(2026, 12, 14, 10, 0);
+
+    @Autowired
+    private ArticleService articleService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @AfterEach
+    void deleteData() {
+        jdbcTemplate.update("delete from article where source_id = ?", SOURCE_ID);
+    }
+
+    @Test
+    void 새_글이면_요청한_값으로_저장하고_ID를_돌려준다() {
+        Optional<Long> id = articleService.save(request("guid-1", "제목"));
+
+        assertThat(id).isPresent();
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "select source_id, guid, title, summary, link, published_at from article where id = ?", id.get());
+        assertThat(row)
+                .containsEntry("source_id", SOURCE_ID)
+                .containsEntry("guid", "guid-1")
+                .containsEntry("title", "제목")
+                .containsEntry("summary", "요약")
+                .containsEntry("link", "https://example.com")
+                .containsEntry("published_at", PUBLISHED_AT);
+    }
+
+    @Test
+    void 같은_출처에_같은_guid가_있으면_빈_값을_돌려준다() {
+        articleService.saveNew(request("guid-1", "제목"));
+
+        Optional<Long> id = articleService.save(request("guid-1", "다른 제목"));
+
+        assertThat(id).isEmpty();
+        assertThat(articleCount()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidRequests")
+    void 저장_조건을_어기면_저장하지_않고_입력값_예외를_던진다(ArticleSaveRequest request) {
+        assertThatThrownBy(() -> articleService.saveNew(request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INPUT_EXCEPTION);
+        assertThat(articleCount()).isZero();
+    }
+
+    static Stream<ArticleSaveRequest> invalidRequests() {
+        return Stream.of(
+                new ArticleSaveRequest(null, "guid-1", "제목", "요약", "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, " ", "제목", "요약", "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", null, "요약", "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", "제목", "", "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", "제목", "요약", null, PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", "제목", "요약", "https://example.com", null),
+                new ArticleSaveRequest(SOURCE_ID, "a".repeat(501), "제목", "요약", "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", "a".repeat(501), "요약", "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(
+                        SOURCE_ID, "guid-1", "제목", "a".repeat(1001), "https://example.com", PUBLISHED_AT),
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", "제목", "요약", "a".repeat(1001), PUBLISHED_AT));
+    }
+
+    @Test
+    void 길이는_코드_포인트로_세서_최대_길이까지_저장한다() {
+        String title = "😀".repeat(500);
+
+        Long id = articleService.saveNew(request("guid-1", title));
+
+        assertThat(jdbcTemplate.queryForObject("select title from article where id = ?", String.class, id))
+                .isEqualTo(title);
+    }
+
+    @Test
+    void 바깥_트랜잭션이_롤백되면_글도_저장되지_않는다() {
+        transactionTemplate.executeWithoutResult(status -> {
+            articleService.saveNew(request("guid-1", "제목"));
+            status.setRollbackOnly();
+        });
+
+        assertThat(articleCount()).isZero();
+    }
+
+    private ArticleSaveRequest request(String guid, String title) {
+        return new ArticleSaveRequest(SOURCE_ID, guid, title, "요약", "https://example.com", PUBLISHED_AT);
+    }
+
+    private int articleCount() {
+        return jdbcTemplate.queryForObject(
+                "select count(*) from article where source_id = ?", Integer.class, SOURCE_ID);
+    }
+}
