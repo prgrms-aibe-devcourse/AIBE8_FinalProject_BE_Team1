@@ -15,6 +15,7 @@
 | API | `POST /api/subscriptions`: 구독. 새로 구독하면 201, 이미 구독했으면 200, 10개 초과면 409, 목록에 없는 단어면 404 |
 | API | `DELETE /api/subscriptions/{keywordId}`: 구독 해제. 구독하지 않은 키워드여도 204 |
 | 새 테이블 | `subscription_count(member_id PK, subscribed_count)`: 회원별 구독 수 |
+| 마이그레이션 | `db/migration/V20261214_1110__create_subscription_count.sql`: subscription_count 테이블을 만든다. member FK는 걸지 않는다 (다른 도메인 id라 `subscription.member_id`와 같이 값만 둔다) |
 | 새 클래스 | `SubscriptionService`: 구독, 해제, 내 구독 목록 |
 | 새 클래스 | `KeywordMapper`: Keyword를 응답 DTO로 바꾼다 (MapStruct) |
 | 바뀐 것 | `KeywordService.loadMatcher()`: 매처를 만들 때 키워드 파일 응답도 같이 만들어 메모리에 둔다 |

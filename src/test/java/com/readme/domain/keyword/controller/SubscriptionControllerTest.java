@@ -107,6 +107,18 @@ class SubscriptionControllerTest {
     }
 
     @Test
+    void 구독하지_않은_키워드를_해제해도_204() throws Exception {
+        Long keywordId = keywordRepository
+                .findByWord(Keyword.normalize("클로드"))
+                .orElseThrow()
+                .getId();
+
+        mockMvc.perform(delete("/api/subscriptions/{keywordId}", keywordId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 내_구독_목록은_한도와_구독한_키워드를_준다() throws Exception {
         subscriptionService.subscribe(MEMBER_ID, "클로드");
 
