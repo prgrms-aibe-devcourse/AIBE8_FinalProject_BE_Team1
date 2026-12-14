@@ -1,6 +1,7 @@
 package com.readme.domain.game.omok.controller;
 
 import com.readme.domain.game.omok.dto.request.MoveRequest;
+import com.readme.domain.game.omok.dto.request.ResignRequest;
 import com.readme.domain.game.omok.dto.response.OmokGameResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -30,4 +31,16 @@ public interface OmokControllerDocs {
     @SecurityRequirements
     ResponseEntity<OmokGameResponse> placeStone(
             @Parameter(description = "판 번호", example = "465cf32a") String gameId, MoveRequest request);
+
+    @Operation(
+            summary = "오목 한 수 무르기",
+            description =
+                    "마지막 한 수를 뺀다. 이긴 수를 무르면 다시 진행 중이 된다. " + "둔 수가 없거나 기권으로 끝난 판은 409 OMOK_NOTHING_TO_UNDO_EXCEPTION")
+    @SecurityRequirements
+    ResponseEntity<OmokGameResponse> undo(@Parameter(description = "판 번호", example = "465cf32a") String gameId);
+
+    @Operation(summary = "오목 기권", description = "기권한 쪽의 상대가 이기고 resigned가 true가 된다. 끝난 판은 409 OMOK_GAME_OVER_EXCEPTION")
+    @SecurityRequirements
+    ResponseEntity<OmokGameResponse> resign(
+            @Parameter(description = "판 번호", example = "465cf32a") String gameId, ResignRequest request);
 }
