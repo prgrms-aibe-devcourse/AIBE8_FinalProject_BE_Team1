@@ -14,6 +14,6 @@ public record ArticleSaveRequest(
 
         @NotBlank @CodePointSize(max = 1000) String summary,
 
-        @NotBlank @CodePointSize(max = 1000) String link,
+        @NotBlank @CodePointSize(max = 500) String link,
 
         @NotNull LocalDateTime publishedAt) {}

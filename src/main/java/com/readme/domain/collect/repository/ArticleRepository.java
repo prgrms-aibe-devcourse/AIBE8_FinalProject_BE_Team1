@@ -12,4 +12,6 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     Set<String> findSavedGuids(Long sourceId, List<String> guids);
 
     boolean existsBySourceIdAndGuid(Long sourceId, String guid);
+
+    boolean existsByLink(String link);
 }

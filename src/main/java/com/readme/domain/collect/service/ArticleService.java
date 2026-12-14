@@ -49,6 +49,10 @@ public class ArticleService {
         return articleMapper.toContentList(articleRepository.findAllById(articleIds));
     }
 
+    public boolean existsByLink(String link) {
+        return articleRepository.existsByLink(link);
+    }
+
     public Set<String> findSavedGuids(Long sourceId, List<String> guids) {
         if (guids.isEmpty()) return Set.of();
 
