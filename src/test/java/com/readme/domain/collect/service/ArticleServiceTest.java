@@ -95,7 +95,7 @@ class ArticleServiceTest {
                 new ArticleSaveRequest(SOURCE_ID, "guid-1", "a".repeat(501), "요약", "https://example.com", PUBLISHED_AT),
                 new ArticleSaveRequest(
                         SOURCE_ID, "guid-1", "제목", "a".repeat(1001), "https://example.com", PUBLISHED_AT),
-                new ArticleSaveRequest(SOURCE_ID, "guid-1", "제목", "요약", "a".repeat(1001), PUBLISHED_AT));
+                new ArticleSaveRequest(SOURCE_ID, "guid-1", "제목", "요약", "a".repeat(501), PUBLISHED_AT));
     }
 
     @Test
