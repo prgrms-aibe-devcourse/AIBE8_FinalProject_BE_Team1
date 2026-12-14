@@ -1,5 +1,6 @@
 package com.readme.domain.job.entity;
 
+import com.readme.domain.job.enums.JobRegion;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

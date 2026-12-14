@@ -1,8 +1,8 @@
 package com.readme.domain.job.dto;
 
-import com.readme.domain.job.entity.ExperienceLevel;
-import com.readme.domain.job.entity.JobCategory;
-import com.readme.domain.job.entity.JobRegion;
+import com.readme.domain.job.enums.ExperienceLevel;
+import com.readme.domain.job.enums.JobCategory;
+import com.readme.domain.job.enums.JobRegion;
 import java.time.LocalDateTime;
 import java.util.Set;
 
