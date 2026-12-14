@@ -15,6 +15,34 @@ docker compose up -d   # MySQL·Redis 켜기 (처음엔 이미지를 내려받�
 docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 ```
 
+## DB 테이블 바꾸기 (Flyway)
+
+테이블은 엔티티가 아니라 `src/main/resources/db/migration/`의 SQL 파일이 만든다 (#131). Git이 코드 변경을 커밋으로 남기듯, 테이블 변경을 SQL 파일로 하나씩 남긴다.
+
+- 서버(테스트 포함)가 켜질 때 Flyway가 DB의 기록표(`flyway_schema_history`)를 보고 **아직 실행하지 않은 파일만** 버전 순서대로 실행한다. 따로 실행할 명령은 없다.
+- 그다음 JPA(`ddl-auto: validate`)가 엔티티와 테이블이 맞는지 확인만 한다. 엔티티에 새 칸·테이블을 만들고 SQL 파일을 안 만들면 서버·테스트가 `Schema validation: missing column ...`으로 뜨지 않는다. CI도 빈 DB에서 같은 검사를 해서 PR에서 걸린다.
+
+엔티티에 필드·테이블을 추가하거나 바꿀 때:
+
+```
+1. 엔티티를 고친다
+2. db/migration/에 새 파일을 만든다     V20261215_1430__add_member_bio.sql
+3. 바꿀 SQL만 적는다                   ALTER TABLE member ADD COLUMN bio varchar(100);
+4. ./gradlew build로 확인 → 엔티티와 SQL을 같은 PR에 올린다
+```
+
+- 파일 이름: `V<날짜>_<시각>__<할 일>.sql`. 날짜·시각은 파일을 만든 때(`yyyyMMdd_HHmm`), 할 일은 영어 소문자와 `_`. 밑줄은 버전 뒤에 **두 개**(`__`)다.
+- 순서 번호(V2, V3) 대신 날짜를 쓰는 이유: 두 사람이 동시에 파일을 만들어도 번호가 겹치지 않는다.
+- **dev에 병합된 파일은 고치지 않는다.** 이미 실행된 파일이 바뀌면 Flyway가 기록과 다르다며 서버를 띄우지 않는다. 고칠 게 있으면 새 파일을 추가한다.
+- 처음 테이블 전체는 `V20261211_1615__init.sql`에 있다.
+
+Flyway를 넣기 전(`ddl-auto: update`)에 만든 로컬 DB는 한 번 지우고 다시 만든다. 지우지 않으면 서버가 ``Found non-empty schema(s) `readme` but no schema history table.``(기록표 없이 테이블만 있는 DB)로 뜨지 않는다.
+
+```bash
+docker compose down -v   # -v: MySQL 데이터까지 지운다
+docker compose up -d     # 빈 DB로 다시 켜기 → 서버를 켜면 Flyway가 테이블을 만든다
+```
+
 ## API 문서 (Swagger)
 
 서버를 켜고 <http://localhost:8080/swagger-ui/index.html>을 연다. 컨트롤러를 만들면 문서가 자동으로 생기고, 화면에서 바로 요청을 보내 볼 수 있다.
@@ -46,6 +74,32 @@ public class NewsController implements NewsControllerDocs {
 }
 ```
 
+## 서버 상태·로그 보기 (Actuator)
+
+서버 안의 상태(살아 있는지, 요청 수·응답 시간, 로그)를 주소로 볼 수 있다 (#135). 배포 후 확인과 부하 테스트·운영 중 로그 확인에 쓴다.
+
+| 주소 | 보여 주는 것 | 볼 수 있는 사람 |
+| --- | --- | --- |
+| `/actuator/health` | 서버·DB·Redis가 살아 있는지 (`UP` / `DOWN`) | 누구나 |
+| `/actuator/metrics` | 측정 항목 목록. `/actuator/metrics/http.server.requests`처럼 이름을 붙이면 그 값 (요청 수·응답 시간 등) | 관리자 |
+| `/actuator/loggers` | 패키지별 로그 단계 (INFO·DEBUG). 서버를 끄지 않고 바꿀 수 있다 | 관리자 |
+| `/actuator/logfile` | 로그 파일 내용 | 관리자 |
+
+- 웹에 여는 주소는 `application.yml`의 `management.endpoints.web.exposure.include`에 적은 4개뿐이다. 여기 없는 주소(`env` 등)는 관리자도 404다. 비밀 값이 보이는 `env`·`heapdump`는 열지 않는다.
+- 누가 볼 수 있는지는 `SecurityConfig`가 정한다. `/actuator/health`만 `permitAll`, 나머지 `/actuator/**`는 `hasRole("ADMIN")`이다. 로그인 없이 요청하면 401, 일반 회원은 403.
+- 관리자로 보기: 관리자 회원으로 로그인해 받은 Access Token을 헤더에 넣는다. 아직 관리자 계정을 만드는 기능이 없어서, 로컬에서는 DB에서 회원의 `role`을 `ADMIN`으로 바꾸고 다시 로그인한다.
+
+```bash
+curl localhost:8080/actuator/health
+curl -H "Authorization: Bearer <관리자 accessToken>" localhost:8080/actuator/metrics/http.server.requests
+```
+
+**로그 파일**
+
+- 콘솔 로그가 `logs/readme.log`에도 쌓인다 (`logging.file.name`). `logs/`는 `.gitignore`에 있어 커밋되지 않는다.
+- 파일이 10MB를 넘거나 날짜가 바뀌면 새 파일로 나뉘고, **14일**이 지난 파일은 지워진다 (`logging.logback.rollingpolicy.max-history`). 부하 테스트(12/28~) 로그를 발표(1/11)까지 남기려고 2주로 정했다.
+- 배포 서버의 로그 파일 위치는 AWS 배포 때 정한다.
+
 ## 검사 (CI)
 
 dev·main에 PR을 올리면 GitHub Actions(`.github/workflows/backend-ci.yml`)가 `./gradlew build`를 실행한다.
@@ -74,4 +128,5 @@ docker compose up -d     # 테스트가 MySQL·Redis에 연결한다
 | `application-local.yml` | 내 컴퓨터·테스트·CI. `docker-compose.yml`의 MySQL·Redis에 연결 |
 | `application-prod.yml` | 배포 서버. 값은 서버 환경변수(`DB_URL` 등)로 넣는다 |
 | `.env` / `.env.example` | 외부 API 키 같은 비밀 값. `.env`는 Git에 올리지 않고, 키 이름만 `.env.example`에 적는다 |
+| `db/migration/*.sql` | 테이블을 만들고 바꾸는 SQL. 서버가 켜질 때 Flyway가 실행한다 |
 | `docker-compose.yml` | 로컬 MySQL(3306)·Redis(6379). 계정은 `readme` / `readme` (내 컴퓨터 전용) |

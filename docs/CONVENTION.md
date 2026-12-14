@@ -70,7 +70,7 @@ refactor/20-order-service
 ```
 
 **저장소 설정**
-- [x] main·dev 삭제 방지, 직접 push 금지, 승인 1명·`backend check` 통과 필수 (Branch protection)
+- [x] main·dev 삭제 방지, 직접 push 금지, `backend check` 통과 필수, main만 승인 1명 (Branch protection)
 - [x] 병합된 기능 브랜치 자동 삭제
 - [x] 기본 브랜치를 dev로 변경
 
@@ -150,11 +150,13 @@ Closes #이슈번호
 
 | 경우 | 병합 |
 | --- | --- |
-| 모든 PR | **팀원 1명 승인 후 병합** (승인 없이는 Merge 버튼이 막힘) |
-| 다른 사람 도메인 코드를 고친 PR | 그 도메인 담당자가 승인 |
-| 공통 코드·다른 도메인이 쓰는 API를 바꾼 PR | 영향받는 담당자가 승인 |
+| dev로 가는 PR | **`backend check` 통과 후 올린 사람이 병합** (승인 필요 없음) |
+| main으로 가는 PR | **팀원 1명 승인 후 병합** (승인 없이는 Merge 버튼이 막힘) |
+| 다른 사람 도메인 코드를 고친 PR | 그 도메인 담당자에게 확인받고 병합 |
+| 공통 코드·다른 도메인이 쓰는 API를 바꾼 PR | 영향받는 담당자에게 확인받고 병합 |
 
-- PR에는 **이슈 정리 문서(`docs/issues/<이슈번호>-<기능명>.md`)를 같이 넣는다.** 리뷰어는 이 문서를 먼저 읽는다. 없으면 CI가 실패한다. 단, `docs` · `chore` 브랜치는 넣지 않는다.
+- **작업 공유**: 병합한 작업은 모아 두었다가 **하루 두 번 발표 시간**에 한 번에 공유한다. 발표 때는 PR과 이슈 정리 문서를 보며 설명한다.
+- PR에는 **이슈 정리 문서(`docs/issues/<이슈번호>-<기능명>.md`)를 같이 넣는다.** 발표·리뷰 때 이 문서를 먼저 본다. 없으면 CI가 실패한다. 단, `docs` · `chore` 브랜치는 넣지 않는다.
 - 병합 방식: **Squash and merge** (PR 하나 = dev 커밋 하나)
 - `Closes #번호` → 병합 시 이슈 자동 종료 (기본 브랜치가 dev여야 동작)
 - 충돌은 PR 올린 사람이 해결하되, **같이 고친 팀원과 확인하며** 해결
@@ -251,6 +253,7 @@ domain/member/
 | 요청 DTO | 일반 클래스, 입력값 검증(`@Valid`)은 요청 DTO에 |
 | 응답 DTO | `record`. **엔티티를 응답으로 직접 반환하지 않는다** |
 | enum 저장 | `Member.role`처럼 `@Enumerated(EnumType.STRING)`에 `@Column(columnDefinition = "varchar(길이)")`를 같이 붙인다. 안 붙이면 ERD는 VARCHAR인데 DB에는 MySQL ENUM 타입으로 만들어진다. 길이는 ERD에 적힌 대로 (자세한 이유는 `docs/issues/21-enum-varchar.md`) |
+| 테이블 변경 | 엔티티를 바꾸면 `db/migration/V<yyyyMMdd_HHmm>__<할 일>.sql`을 만들어 같은 PR에 넣는다. 테이블은 Flyway가 만들고 JPA는 확인(`validate`)만 한다 ([BACKEND.md](BACKEND.md) 「DB 테이블 바꾸기」) |
 | 생성·수정 시각 | 엔티티는 `BaseEntity`를 상속한다 (`createdAt`·`updatedAt` 자동). 직접 만들지 않는다 |
 | 예외 | `BusinessException` + `ErrorCode`. 기존 코드를 먼저 찾아 재사용, 새 코드는 자기 도메인 구역에 추가 |
 | 공통 예외 처리 | `GlobalExceptionHandler`는 **팀장만 수정** (필요하면 PR에 이유) |
@@ -309,6 +312,8 @@ domain/member/
 | 새 예외 클래스·ErrorCode 마구 만들기 | 같은 에러가 여러 이름으로 | 기존 `ErrorCode` 먼저 검색해 재사용 |
 | `System.out.println` 디버깅 흔적 🔧 | 로그 관리가 안 된다 | `@Slf4j` 로그, 커밋 전 제거 |
 | `Thread.sleep()`으로 타이밍 문제 덮기 🔧 | 원인은 그대로, 성능만 나빠진다 | 원인(동시성·트랜잭션 순서)을 찾아 고치기 |
+| dev에 병합된 Flyway SQL 파일 수정 | 이미 실행한 DB와 기록이 달라져 서버가 뜨지 않는다 | 새 SQL 파일을 추가해서 바꾸기 |
+| `ddl-auto`를 `update`·`create`로 바꾸기 | 테이블 변경 기록이 사라지고 팀원마다 DB가 달라진다 | SQL 파일을 추가하고 `validate` 유지 |
 | enum을 `ORDINAL`로 저장 🔧 | 순서 바뀌면 기존 데이터 의미가 바뀜 | `@Enumerated(EnumType.STRING)` + `@Column(columnDefinition = "varchar(길이)")` |
 | 하드코딩한 숫자·문자열 | 뜻을 모르고, 바꿀 때 여러 곳 수정 | 이름 있는 상수 (`MAX_FILE_COUNT`) |
 | 주석 처리한 옛 코드, `TODO 나중에` 🔧 | 쌓여서 아무도 안 지운다 | 지우기 (Git에 남아 있다). 할 일은 이슈로 |
