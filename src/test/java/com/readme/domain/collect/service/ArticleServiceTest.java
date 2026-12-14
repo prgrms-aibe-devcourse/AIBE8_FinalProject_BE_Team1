@@ -28,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class ArticleServiceTest {
 
     private static final Long SOURCE_ID = -1L;
+    private static final Long OTHER_SOURCE_ID = -2L;
     private static final LocalDateTime PUBLISHED_AT = LocalDateTime.of(2026, 12, 14, 10, 0);
 
     @Autowired
@@ -44,7 +45,7 @@ class ArticleServiceTest {
 
     @AfterEach
     void deleteData() {
-        jdbcTemplate.update("delete from article where source_id = ?", SOURCE_ID);
+        jdbcTemplate.update("delete from article where source_id in (?, ?)", SOURCE_ID, OTHER_SOURCE_ID);
     }
 
     @Test
@@ -171,6 +172,36 @@ class ArticleServiceTest {
     @Test
     void 모든_ID가_없으면_빈_목록을_돌려준다() {
         assertThat(articleService.findArticleContents(List.of(-1L, -2L))).isEmpty();
+    }
+
+    @Test
+    void 같은_링크의_글이_있으면_true를_돌려준다() {
+        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
+
+        assertThat(articleService.existsByLink("https://example.com")).isTrue();
+    }
+
+    @Test
+    void 다른_출처에_같은_링크가_있어도_true를_돌려준다() {
+        articleService.saveWithoutDuplicateCheck(
+                new ArticleSaveRequest(OTHER_SOURCE_ID, "guid-1", "제목", "요약", "https://example.com", PUBLISHED_AT));
+
+        assertThat(articleService.existsByLink("https://example.com")).isTrue();
+    }
+
+    @Test
+    void 표기만_다른_링크는_false를_돌려준다() {
+        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
+
+        assertThat(articleService.existsByLink("https://example.com/")).isFalse();
+        assertThat(articleService.existsByLink("http://example.com")).isFalse();
+    }
+
+    @Test
+    void 링크가_null이면_false를_돌려준다() {
+        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
+
+        assertThat(articleService.existsByLink(null)).isFalse();
     }
 
     private ArticleSaveRequest request(String guid, String title) {
