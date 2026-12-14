@@ -1,5 +1,6 @@
 package com.readme.domain.collect.service;
 
+import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.collect.dto.ArticleSaveRequest;
 import com.readme.domain.collect.mapper.ArticleMapper;
 import com.readme.domain.collect.repository.ArticleRepository;
@@ -42,8 +43,15 @@ public class ArticleService {
         return articleRepository.save(articleMapper.toEntity(request)).getId();
     }
 
+    public List<ArticleContent> findArticleContents(List<Long> articleIds) {
+        if (articleIds.isEmpty()) return List.of();
+
+        return articleMapper.toContentList(articleRepository.findAllById(articleIds));
+    }
+
     public Set<String> findSavedGuids(Long sourceId, List<String> guids) {
         if (guids.isEmpty()) return Set.of();
+
         return articleRepository.findSavedGuids(sourceId, guids);
     }
 
