@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.readme.domain.member.entity.Member;
-import com.readme.domain.member.entity.SignInMethod;
+import com.readme.domain.member.enums.SignInMethod;
 import com.readme.domain.member.mapper.MemberMapper;
 import com.readme.domain.member.repository.MemberRepository;
 import com.readme.global.security.OAuth2SuccessHandler;

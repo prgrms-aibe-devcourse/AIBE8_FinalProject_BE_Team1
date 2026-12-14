@@ -47,6 +47,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -54,6 +55,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @RecordApplicationEvents
@@ -73,6 +77,9 @@ class CollectServiceTest {
 
     @Autowired
     private StringRedisTemplate redisTemplate;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private FakeApiCollector fakeApiCollector;
@@ -140,8 +147,10 @@ class CollectServiceTest {
         given(rssReader.read(anyString())).willReturn(List.of(item("글A", "요약 A"), item("글B", "요약 B")));
         // 중복 검사에서 글A가 없다고 본 직후 다른 수집이 글A를 먼저 저장한 상황을 만든다
         doAnswer(invocation -> {
-                    articleRepository.save(
-                            new Article(source.getId(), "글A", "제목", "요약", "https://blog.example.com/글A", PUBLISHED_AT));
+                    TransactionTemplate otherCollect = new TransactionTemplate(transactionManager);
+                    otherCollect.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+                    otherCollect.executeWithoutResult(status -> articleRepository.save(new Article(
+                            source.getId(), "글A", "제목", "요약", "https://blog.example.com/글A", PUBLISHED_AT)));
                     return Set.of();
                 })
                 .when(articleRepository)
@@ -153,6 +162,35 @@ class CollectServiceTest {
         assertThat(collectLog.getSavedCount()).isEqualTo(1);
         assertThat(collectLog.getDuplicateCount()).isEqualTo(1);
         assertThat(articleCount(source)).isEqualTo(2);
+    }
+
+    @Test
+    void 저장_조건을_어긴_글은_제외로_세고_나머지는_저장한다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        FeedItem longTitle = new FeedItem("글A", "a".repeat(501), "요약 A", "https://blog.example.com/글A", PUBLISHED_AT);
+        given(rssReader.read(anyString())).willReturn(List.of(longTitle, item("글B", "요약 B")));
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLog.getStatus()).isEqualTo(CollectStatus.SUCCESS);
+        assertThat(collectLog.getSavedCount()).isEqualTo(1);
+        assertThat(collectLog.getSkippedCount()).isEqualTo(1);
+        assertThat(articleCount(source)).isEqualTo(1);
+    }
+
+    @Test
+    void 중복이_아닌_DB_제약_오류는_중복으로_세지_않고_FAILED를_남긴다() {
+        Source source = saveSource(SourceFormat.RSS_2_0);
+        given(rssReader.read(anyString())).willReturn(List.of(item("글A", "요약 A"), item("글B", "요약 B")));
+        doThrow(new DataIntegrityViolationException("다른 제약 위반"))
+                .when(articleRepository)
+                .save(argThat((Article article) -> article.getGuid().equals("글B")));
+
+        CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
+
+        assertThat(collectLog.getStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(collectLog.getErrorMessage()).isEqualTo("DataIntegrityViolationException");
+        assertThat(articleCount(source)).isEqualTo(1);
     }
 
     @Test

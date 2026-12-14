@@ -1,5 +1,7 @@
 package com.readme.domain.member.entity;
 
+import com.readme.domain.member.enums.MemberRole;
+import com.readme.domain.member.enums.SignInMethod;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
