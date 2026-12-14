@@ -6,8 +6,12 @@ import com.readme.domain.collect.repository.ArticleRepository;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import jakarta.validation.Validator;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ArticleService {
+
+    private static final String GUID_UNIQUE_KEY = "uk_article_source_guid";
 
     private final ArticleRepository articleRepository;
     private final ArticleMapper articleMapper;
@@ -34,5 +40,16 @@ public class ArticleService {
             throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
         }
         return articleRepository.save(articleMapper.toEntity(request)).getId();
+    }
+
+    public Set<String> findSavedGuids(Long sourceId, List<String> guids) {
+        if (guids.isEmpty()) return Set.of();
+        return articleRepository.findSavedGuids(sourceId, guids);
+    }
+
+    public boolean isGuidDuplicate(DataIntegrityViolationException e) {
+        return e.getCause() instanceof ConstraintViolationException cause
+                && cause.getConstraintName() != null
+                && cause.getConstraintName().endsWith(GUID_UNIQUE_KEY);
     }
 }

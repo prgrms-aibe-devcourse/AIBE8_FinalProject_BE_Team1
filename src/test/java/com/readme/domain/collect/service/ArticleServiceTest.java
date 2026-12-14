@@ -7,6 +7,7 @@ import com.readme.domain.collect.dto.ArticleSaveRequest;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -108,6 +110,40 @@ class ArticleServiceTest {
         });
 
         assertThat(articleCount()).isZero();
+    }
+
+    @Test
+    void 저장된_guid만_골라서_돌려준다() {
+        articleService.saveNew(request("guid-1", "제목"));
+
+        assertThat(articleService.findSavedGuids(SOURCE_ID, List.of("guid-1", "guid-2")))
+                .containsExactly("guid-1");
+    }
+
+    @Test
+    void 빈_목록을_조회하면_빈_집합을_돌려준다() {
+        assertThat(articleService.findSavedGuids(SOURCE_ID, List.of())).isEmpty();
+    }
+
+    @Test
+    void 같은_글을_다시_저장한_예외는_guid_중복으로_판별한다() {
+        articleService.saveNew(request("guid-1", "제목"));
+
+        assertThatThrownBy(() -> articleService.saveNew(request("guid-1", "제목")))
+                .isInstanceOfSatisfying(
+                        DataIntegrityViolationException.class,
+                        e -> assertThat(articleService.isGuidDuplicate(e)).isTrue());
+    }
+
+    @Test
+    void 다른_DB_오류는_guid_중복으로_판별하지_않는다() {
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "insert into article (source_id, guid, title, summary, link, published_at)"
+                                + " values (?, 'guid-1', null, '요약', 'https://example.com', now())",
+                        SOURCE_ID))
+                .isInstanceOfSatisfying(
+                        DataIntegrityViolationException.class,
+                        e -> assertThat(articleService.isGuidDuplicate(e)).isFalse());
     }
 
     private ArticleSaveRequest request(String guid, String title) {
