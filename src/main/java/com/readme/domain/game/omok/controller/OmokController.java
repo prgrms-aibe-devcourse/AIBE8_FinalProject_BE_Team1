@@ -1,6 +1,7 @@
 package com.readme.domain.game.omok.controller;
 
 import com.readme.domain.game.omok.dto.request.MoveRequest;
+import com.readme.domain.game.omok.dto.request.ResignRequest;
 import com.readme.domain.game.omok.dto.response.OmokGameResponse;
 import com.readme.domain.game.omok.service.OmokService;
 import jakarta.validation.Valid;
@@ -38,5 +39,18 @@ public class OmokController implements OmokControllerDocs {
     public ResponseEntity<OmokGameResponse> placeStone(
             @PathVariable String gameId, @Valid @RequestBody MoveRequest request) {
         return ResponseEntity.ok(omokService.placeStone(gameId, request));
+    }
+
+    @Override
+    @PostMapping("/{gameId}/undo")
+    public ResponseEntity<OmokGameResponse> undo(@PathVariable String gameId) {
+        return ResponseEntity.ok(omokService.undo(gameId));
+    }
+
+    @Override
+    @PostMapping("/{gameId}/resign")
+    public ResponseEntity<OmokGameResponse> resign(
+            @PathVariable String gameId, @Valid @RequestBody ResignRequest request) {
+        return ResponseEntity.ok(omokService.resign(gameId, request));
     }
 }
