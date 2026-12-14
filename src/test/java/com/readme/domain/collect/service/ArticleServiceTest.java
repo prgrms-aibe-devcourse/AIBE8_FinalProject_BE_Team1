@@ -3,7 +3,10 @@ package com.readme.domain.collect.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.collect.dto.ArticleSaveRequest;
+import com.readme.domain.collect.entity.Article;
+import com.readme.domain.collect.repository.ArticleRepository;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.LocalDateTime;
@@ -29,6 +32,9 @@ class ArticleServiceTest {
 
     @Autowired
     private ArticleService articleService;
+
+    @Autowired
+    private ArticleRepository articleRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -144,6 +150,27 @@ class ArticleServiceTest {
                 .isInstanceOfSatisfying(
                         DataIntegrityViolationException.class,
                         e -> assertThat(articleService.isGuidDuplicate(e)).isFalse());
+    }
+
+    @Test
+    void ID_목록으로_글의_여섯_필드를_조회하고_없는_ID는_제외한다() {
+        Long firstId = articleRepository
+                .save(new Article(SOURCE_ID, "content-1", "첫 제목", "첫 요약", "https://example.com/1", PUBLISHED_AT))
+                .getId();
+        Long secondId = articleRepository
+                .save(new Article(SOURCE_ID, "content-2", "둘째 제목", "둘째 요약", "https://example.com/2", PUBLISHED_AT))
+                .getId();
+
+        assertThat(articleService.findArticleContents(List.of(secondId, -1L, firstId)))
+                .containsExactlyInAnyOrder(
+                        new ArticleContent(firstId, SOURCE_ID, "첫 제목", "첫 요약", "https://example.com/1", PUBLISHED_AT),
+                        new ArticleContent(
+                                secondId, SOURCE_ID, "둘째 제목", "둘째 요약", "https://example.com/2", PUBLISHED_AT));
+    }
+
+    @Test
+    void 모든_ID가_없으면_빈_목록을_돌려준다() {
+        assertThat(articleService.findArticleContents(List.of(-1L, -2L))).isEmpty();
     }
 
     private ArticleSaveRequest request(String guid, String title) {
