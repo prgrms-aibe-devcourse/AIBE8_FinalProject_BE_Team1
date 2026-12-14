@@ -57,6 +57,7 @@ public enum ErrorCode {
     KEYWORD_TERM_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "단어나 별칭 하나가 키워드 두 개를 가리킵니다."),
     KEYWORD_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독할 수 있는 키워드가 아닙니다."),
     SUBSCRIPTION_LIMIT_EXCEEDED_EXCEPTION(HttpStatus.CONFLICT, "구독은 10개까지 할 수 있습니다."),
+    NEWS_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
     NEWSDATA_UNAUTHORIZED_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io API 키가 없거나 올바르지 않습니다."),
     NEWSDATA_FORBIDDEN_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 플랜에서 쓸 수 없는 요청입니다."),
     NEWSDATA_INVALID_REQUEST_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io가 요청 파라미터를 받아들이지 않았습니다."),
