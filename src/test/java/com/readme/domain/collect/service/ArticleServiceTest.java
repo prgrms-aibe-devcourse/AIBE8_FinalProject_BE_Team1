@@ -49,7 +49,7 @@ class ArticleServiceTest {
 
     @Test
     void 새_글이면_요청한_값으로_저장하고_ID를_돌려준다() {
-        Optional<Long> id = articleService.save(request("guid-1", "제목"));
+        Optional<Long> id = articleService.saveIfAbsent(request("guid-1", "제목"));
 
         assertThat(id).isPresent();
         Map<String, Object> row = jdbcTemplate.queryForMap(
@@ -65,9 +65,9 @@ class ArticleServiceTest {
 
     @Test
     void 같은_출처에_같은_guid가_있으면_빈_값을_돌려준다() {
-        articleService.saveNew(request("guid-1", "제목"));
+        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
 
-        Optional<Long> id = articleService.save(request("guid-1", "다른 제목"));
+        Optional<Long> id = articleService.saveIfAbsent(request("guid-1", "다른 제목"));
 
         assertThat(id).isEmpty();
         assertThat(articleCount()).isEqualTo(1);
@@ -76,7 +76,7 @@ class ArticleServiceTest {
     @ParameterizedTest
     @MethodSource("invalidRequests")
     void 저장_조건을_어기면_저장하지_않고_입력값_예외를_던진다(ArticleSaveRequest request) {
-        assertThatThrownBy(() -> articleService.saveNew(request))
+        assertThatThrownBy(() -> articleService.saveWithoutDuplicateCheck(request))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_INPUT_EXCEPTION);
@@ -102,7 +102,7 @@ class ArticleServiceTest {
     void 길이는_코드_포인트로_세서_최대_길이까지_저장한다() {
         String title = "😀".repeat(500);
 
-        Long id = articleService.saveNew(request("guid-1", title));
+        Long id = articleService.saveWithoutDuplicateCheck(request("guid-1", title));
 
         assertThat(jdbcTemplate.queryForObject("select title from article where id = ?", String.class, id))
                 .isEqualTo(title);
@@ -111,7 +111,7 @@ class ArticleServiceTest {
     @Test
     void 바깥_트랜잭션이_롤백되면_글도_저장되지_않는다() {
         transactionTemplate.executeWithoutResult(status -> {
-            articleService.saveNew(request("guid-1", "제목"));
+            articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
             status.setRollbackOnly();
         });
 
@@ -120,7 +120,7 @@ class ArticleServiceTest {
 
     @Test
     void 저장된_guid만_골라서_돌려준다() {
-        articleService.saveNew(request("guid-1", "제목"));
+        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
 
         assertThat(articleService.findSavedGuids(SOURCE_ID, List.of("guid-1", "guid-2")))
                 .containsExactly("guid-1");
@@ -133,9 +133,9 @@ class ArticleServiceTest {
 
     @Test
     void 같은_글을_다시_저장한_예외는_guid_중복으로_판별한다() {
-        articleService.saveNew(request("guid-1", "제목"));
+        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
 
-        assertThatThrownBy(() -> articleService.saveNew(request("guid-1", "제목")))
+        assertThatThrownBy(() -> articleService.saveWithoutDuplicateCheck(request("guid-1", "제목")))
                 .isInstanceOfSatisfying(
                         DataIntegrityViolationException.class,
                         e -> assertThat(articleService.isGuidDuplicate(e)).isTrue());

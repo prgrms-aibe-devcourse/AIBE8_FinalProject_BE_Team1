@@ -28,15 +28,15 @@ public class ArticleService {
     private final Validator validator;
 
     @Transactional
-    public Optional<Long> save(ArticleSaveRequest request) {
+    public Optional<Long> saveIfAbsent(ArticleSaveRequest request) {
         if (articleRepository.existsBySourceIdAndGuid(request.sourceId(), request.guid())) {
             return Optional.empty();
         }
-        return Optional.of(saveNew(request));
+        return Optional.of(saveWithoutDuplicateCheck(request));
     }
 
     @Transactional
-    public Long saveNew(ArticleSaveRequest request) {
+    public Long saveWithoutDuplicateCheck(ArticleSaveRequest request) {
         if (!validator.validate(request).isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
         }
