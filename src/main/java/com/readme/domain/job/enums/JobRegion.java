@@ -1,4 +1,4 @@
-package com.readme.domain.job.entity;
+package com.readme.domain.job.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

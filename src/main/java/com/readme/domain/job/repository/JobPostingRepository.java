@@ -1,8 +1,8 @@
 package com.readme.domain.job.repository;
 
-import com.readme.domain.job.entity.ExperienceLevel;
-import com.readme.domain.job.entity.JobCategory;
 import com.readme.domain.job.entity.JobPosting;
+import com.readme.domain.job.enums.ExperienceLevel;
+import com.readme.domain.job.enums.JobCategory;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
