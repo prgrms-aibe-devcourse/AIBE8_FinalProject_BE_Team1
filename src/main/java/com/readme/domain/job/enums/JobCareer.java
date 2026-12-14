@@ -1,10 +1,9 @@
 package com.readme.domain.job.enums;
 
 import com.readme.domain.job.entity.ExperienceLevel;
+import java.util.Set;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-
-import java.util.Set;
 
 @Getter
 @RequiredArgsConstructor
