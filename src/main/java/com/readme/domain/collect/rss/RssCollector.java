@@ -42,7 +42,7 @@ public class RssCollector {
             }
             String summary = SummaryCleaner.clean(item.summary(), source.getSummaryMaxLength());
             try {
-                newArticleIds.add(articleService.saveNew(toRequest(source.getId(), item, summary)));
+                newArticleIds.add(articleService.saveWithoutDuplicateCheck(toRequest(source.getId(), item, summary)));
                 saved++;
             } catch (BusinessException e) {
                 if (e.getErrorCode() != ErrorCode.INVALID_INPUT_EXCEPTION) throw e;
