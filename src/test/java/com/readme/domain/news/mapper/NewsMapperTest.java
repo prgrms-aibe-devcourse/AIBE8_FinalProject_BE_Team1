@@ -1,0 +1,73 @@
+package com.readme.domain.news.mapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.readme.domain.news.dto.NewsListRow;
+import com.readme.domain.news.dto.response.NewsResponse;
+import java.time.LocalDateTime;
+import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+
+class NewsMapperTest {
+
+    private static final LocalDateTime PUBLISHED_AT = LocalDateTime.of(2026, 12, 8, 9, 0);
+    private static final String ELLIPSIS = "…";
+
+    private final NewsMapper newsMapper = Mappers.getMapper(NewsMapper.class);
+
+    @Test
+    void 목록_한_줄을_기사_응답으로_바꾼다() {
+        NewsResponse response = newsMapper.toResponse(row("요약"));
+
+        assertThat(response)
+                .isEqualTo(new NewsResponse(101L, "제목", "요약", "https://etoday.co.kr/101", "이투데이", PUBLISHED_AT));
+    }
+
+    @Test
+    void 요약이_150자_이하면_그대로다() {
+        String summary = "가".repeat(150);
+
+        assertThat(newsMapper.toResponse(row(summary)).content()).isEqualTo(summary);
+    }
+
+    @Test
+    void 요약이_151자면_앞_149자에_말줄임표를_붙여_150자다() {
+        String summary = "가".repeat(149) + "나다";
+
+        String content = newsMapper.toResponse(row(summary)).content();
+
+        assertThat(content).isEqualTo("가".repeat(149) + ELLIPSIS);
+        assertThat(content.codePointCount(0, content.length())).isEqualTo(150);
+    }
+
+    @Test
+    void 잘린_끝이_공백이면_공백을_지우고_말줄임표를_붙인다() {
+        String summary = "가".repeat(148) + " " + "나".repeat(10);
+
+        String content = newsMapper.toResponse(row(summary)).content();
+
+        assertThat(content).isEqualTo("가".repeat(148) + ELLIPSIS);
+        assertThat(content.codePointCount(0, content.length())).isEqualTo(149);
+    }
+
+    @Test
+    void 이모지가_섞인_요약은_이모지를_쪼개지_않고_코드_포인트로_150자다() {
+        String summary = "😀".repeat(160);
+
+        String content = newsMapper.toResponse(row(summary)).content();
+
+        assertThat(content).isEqualTo("😀".repeat(149) + ELLIPSIS);
+        assertThat(content.codePointCount(0, content.length())).isEqualTo(150);
+    }
+
+    @Test
+    void 이모지가_섞여도_코드_포인트로_150자_이하면_그대로다() {
+        String summary = "😀".repeat(100) + "가".repeat(50);
+
+        assertThat(newsMapper.toResponse(row(summary)).content()).isEqualTo(summary);
+    }
+
+    private NewsListRow row(String summary) {
+        return new NewsListRow(101L, "제목", summary, "https://etoday.co.kr/101", "이투데이", "etoday.co.kr", PUBLISHED_AT);
+    }
+}
