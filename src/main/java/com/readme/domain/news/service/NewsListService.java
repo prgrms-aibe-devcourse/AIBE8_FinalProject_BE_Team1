@@ -37,7 +37,7 @@ public class NewsListService {
         boolean hasNext = rows.size() > PAGE_SIZE;
         List<NewsListRow> page = hasNext ? rows.subList(0, PAGE_SIZE) : rows;
 
-        List<NewsResponse> items = page.stream().map(newsMapper::toResponse).toList();
+        List<NewsResponse> items = newsMapper.toResponseList(page);
         String nextCursor = hasNext ? nextCursor(block, page.getLast()) : null;
         return CursorResponse.of(items, nextCursor, hasNext);
     }
