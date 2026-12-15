@@ -10,4 +10,8 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
 
     @Query("select a.guid from Article a where a.sourceId = :sourceId and a.guid in :guids")
     Set<String> findSavedGuids(Long sourceId, List<String> guids);
+
+    boolean existsBySourceIdAndGuid(Long sourceId, String guid);
+
+    boolean existsByLink(String link);
 }

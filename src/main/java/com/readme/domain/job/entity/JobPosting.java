@@ -1,6 +1,9 @@
 package com.readme.domain.job.entity;
 
 import com.readme.domain.job.dto.CollectedJobPosting;
+import com.readme.domain.job.enums.ExperienceLevel;
+import com.readme.domain.job.enums.JobCategory;
+import com.readme.domain.job.enums.JobRegion;
 import com.readme.global.entity.BaseEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;

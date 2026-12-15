@@ -217,7 +217,8 @@ com.readme
 | `controller` | `~Controller`, `~ControllerDocs` |
 | `service` | `~Service`, 서비스가 쓰는 도메인 로직 클래스 (예: `KeywordMatcher`) |
 | `repository` | `~Repository` |
-| `entity` | 엔티티, 엔티티 필드에 쓰는 enum |
+| `entity` | 엔티티 |
+| `enums` | enum (예: `MemberRole`, `Category`) |
 | `dto/request` | `~Request` |
 | `dto/response` | `~Response` |
 | `dto` 바로 아래 | 요청·응답이 아닌 값 (서비스가 컨트롤러·다른 서비스에 넘기는 결과 등. 예: `LoginResult`, `CollectResult`) |
@@ -235,7 +236,8 @@ domain/member/
 ├ controller/   AuthController, AuthControllerDocs, MemberController, MemberControllerDocs
 ├ service/      AuthService, MemberService
 ├ repository/   MemberRepository
-├ entity/       Member, MemberRole
+├ entity/       Member
+├ enums/        MemberRole, SignInMethod
 ├ mapper/       MemberMapper
 ├ scheduler/    MemberCleanupScheduler
 ├ validation/   PasswordRule, BannedNicknameChecker

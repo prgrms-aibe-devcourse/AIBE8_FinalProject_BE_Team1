@@ -1,22 +1,12 @@
 package com.readme.domain.collect.entity;
 
 import com.readme.global.entity.BaseEntity;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * RSS·Atom으로 수집한 글. 기술 블로그·뉴스(RSS)·GeekNews 글이 모두 여기에 저장된다.
- * created_at이 수집 시각이다.
- */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -24,7 +14,8 @@ import lombok.NoArgsConstructor;
         uniqueConstraints =
                 @UniqueConstraint(
                         name = "uk_article_source_guid",
-                        columnNames = {"source_id", "guid"}))
+                        columnNames = {"source_id", "guid"}),
+        indexes = @Index(name = "idx_article_link", columnList = "link"))
 public class Article extends BaseEntity {
 
     @Id
@@ -44,7 +35,7 @@ public class Article extends BaseEntity {
     @Column(length = 1000, nullable = false)
     private String summary;
 
-    @Column(length = 1000, nullable = false)
+    @Column(length = 500, nullable = false)
     private String link;
 
     // 피드에 발행 시각이 없으면 수집 시각
