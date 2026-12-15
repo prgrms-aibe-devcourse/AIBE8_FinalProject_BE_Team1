@@ -23,6 +23,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +37,7 @@ class SubscriptionServiceTest {
     private static final List<Long> TEST_MEMBER_IDS = List.of(MEMBER_ID);
     private static final int LIMIT = 10;
     private static final int TIMEOUT_SECONDS = 10;
+    private static final int RACE_REPETITIONS = 20;
 
     @Autowired
     private SubscriptionService subscriptionService;
@@ -218,6 +220,19 @@ class SubscriptionServiceTest {
         assertThat(subscribedCount()).isEqualTo(1);
     }
 
+    @RepeatedTest(value = RACE_REPETITIONS, name = "{displayName} {currentRepetition}/{totalRepetitions}")
+    void 아홉_개인_회원이_같은_단어를_동시에_두_번_구독하면_하나는_새로_만들고_하나는_이미_구독됨() throws Exception {
+        subscribeFirst(LIMIT - 1);
+        String word = keywords.get(LIMIT - 1).getDisplayWord();
+
+        List<Object> outcomes = subscribeConcurrently(List.of(word, word));
+
+        assertThat(outcomes.stream().map(this::describe).toList())
+                .containsExactlyInAnyOrder("created=true", "created=false");
+        assertThat(subscriptionRows()).isEqualTo(LIMIT);
+        assertThat(subscribedCount()).isEqualTo(LIMIT);
+    }
+
     private List<Object> subscribeConcurrently(List<String> words) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(words.size());
         CountDownLatch ready = new CountDownLatch(words.size());
@@ -248,6 +263,13 @@ class SubscriptionServiceTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    private String describe(Object outcome) {
+        if (outcome instanceof BusinessException e) {
+            return e.getErrorCode().name();
+        }
+        return "created=" + ((SubscribeResult) outcome).created();
     }
 
     private long createdCount(List<Object> outcomes) {
