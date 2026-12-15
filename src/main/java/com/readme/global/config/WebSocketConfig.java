@@ -1,6 +1,7 @@
 package com.readme.global.config;
 
 import com.readme.domain.game.omok.controller.OmokWebSocketHandler;
+import com.readme.global.security.OmokHandshakeInterceptor;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -18,16 +19,21 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     private final OmokWebSocketHandler omokWebSocketHandler;
     private final List<String> allowedOrigins;
+    private final OmokHandshakeInterceptor omokHandshakeInterceptor;
 
     public WebSocketConfig(
             OmokWebSocketHandler omokWebSocketHandler,
-            @Value("${readme.cors.allowed-origins}") List<String> allowedOrigins) {
+            @Value("${readme.cors.allowed-origins}") List<String> allowedOrigins,
+            OmokHandshakeInterceptor omokHandshakeInterceptor) {
         this.omokWebSocketHandler = omokWebSocketHandler;
         this.allowedOrigins = allowedOrigins;
+        this.omokHandshakeInterceptor = omokHandshakeInterceptor;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(omokWebSocketHandler, "/ws").setAllowedOrigins(allowedOrigins.toArray(String[]::new));
+        registry.addHandler(omokWebSocketHandler, "/ws")
+                .addInterceptors(omokHandshakeInterceptor)
+                .setAllowedOrigins(allowedOrigins.toArray(String[]::new));
     }
 }
