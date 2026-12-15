@@ -38,6 +38,20 @@ class NewsControllerTest {
     }
 
     @Test
+    void 카테고리가_빠지면_400() throws Exception {
+        mockMvc.perform(get("/api/public/news").param("block", "NEWS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"));
+    }
+
+    @Test
+    void 블록이_빠지면_400() throws Exception {
+        mockMvc.perform(get("/api/public/news").param("category", "AI"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"));
+    }
+
+    @Test
     void 커서를_해석할_수_없으면_400() throws Exception {
         mockMvc.perform(get("/api/public/news")
                         .param("category", "AI")
