@@ -1,0 +1,37 @@
+package com.readme.domain.collect.dto.request;
+
+import com.readme.domain.collect.enums.SourceDomain;
+import com.readme.domain.collect.enums.SourceFormat;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+
+@Getter
+public class SourceCreateRequest {
+
+    @NotBlank(message = "출처 이름을 입력해 주세요.")
+    @Size(max = 100, message = "출처 이름은 100자 이내로 입력해 주세요.")
+    private String name;
+
+    @NotBlank(message = "출처 주소를 입력해 주세요.")
+    @Size(max = 500, message = "출처 주소는 500자 이내로 입력해 주세요.")
+    private String url;
+
+    @NotNull(message = "출처 형식을 입력해 주세요.")
+    private SourceFormat format;
+
+    @NotNull(message = "출처 종류를 입력해 주세요.")
+    private SourceDomain domain;
+
+    @NotBlank(message = "수집 주기를 입력해 주세요.")
+    @Size(max = 50, message = "수집 주기는 50자 이내로 입력해 주세요.")
+    private String collectCron;
+
+    private Integer dailyLimit;
+
+    @Size(max = 30, message = "수집기 키는 30자 이내로 입력해 주세요.")
+    private String collectorKey;
+
+    private Integer summaryMaxLength;
+}

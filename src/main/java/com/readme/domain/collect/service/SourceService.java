@@ -1,6 +1,9 @@
 package com.readme.domain.collect.service;
 
 import com.readme.domain.collect.dto.SourceInfo;
+import com.readme.domain.collect.dto.request.SourceCreateRequest;
+import com.readme.domain.collect.dto.response.SourceCreateResponse;
+import com.readme.domain.collect.entity.Source;
 import com.readme.domain.collect.mapper.SourceMapper;
 import com.readme.domain.collect.repository.SourceRepository;
 import com.readme.global.exception.BusinessException;
@@ -22,5 +25,11 @@ public class SourceService {
                 .findById(sourceId)
                 .map(sourceMapper::toInfo)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
+    }
+
+    @Transactional
+    public SourceCreateResponse createSource(SourceCreateRequest request) {
+        Source source = sourceRepository.save(sourceMapper.toEntity(request));
+        return new SourceCreateResponse(source.getId());
     }
 }
