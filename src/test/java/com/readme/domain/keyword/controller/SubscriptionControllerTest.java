@@ -24,7 +24,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// subscribe가 TransactionTemplate으로 직접 커밋하므로 @Transactional 롤백 대신 직접 지운다
 @SpringBootTest
 @AutoConfigureMockMvc
 class SubscriptionControllerTest {

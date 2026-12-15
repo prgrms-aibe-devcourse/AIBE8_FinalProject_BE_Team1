@@ -19,4 +19,12 @@ public class SubscriptionCount extends BaseEntity {
 
     @Column(nullable = false)
     private int subscribedCount;
+
+    public boolean isFull(int limit) {
+        return subscribedCount >= limit;
+    }
+
+    public void increaseSubscribedCount() {
+        subscribedCount++;
+    }
 }

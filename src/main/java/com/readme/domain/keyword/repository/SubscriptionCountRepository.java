@@ -1,8 +1,11 @@
 package com.readme.domain.keyword.repository;
 
 import com.readme.domain.keyword.entity.SubscriptionCount;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -17,12 +20,9 @@ public interface SubscriptionCountRepository extends JpaRepository<SubscriptionC
             on duplicate key update member_id = member_id""", nativeQuery = true)
     void createIfAbsent(Long memberId, LocalDateTime now);
 
-    @Modifying
-    @Query("""
-            update SubscriptionCount c
-            set c.subscribedCount = c.subscribedCount + 1, c.updatedAt = :now
-            where c.memberId = :memberId and c.subscribedCount < :limit""")
-    int increaseIfUnderLimit(Long memberId, int limit, LocalDateTime now);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT sc FROM SubscriptionCount sc WHERE sc.memberId = :memberId")
+    Optional<SubscriptionCount> findByMemberIdForUpdate(Long memberId);
 
     @Modifying
     @Query("""

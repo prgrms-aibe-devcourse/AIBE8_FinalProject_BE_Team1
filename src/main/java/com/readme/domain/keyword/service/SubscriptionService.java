@@ -5,6 +5,7 @@ import com.readme.domain.keyword.dto.response.MySubscriptionsResponse;
 import com.readme.domain.keyword.dto.response.MySubscriptionsResponse.SubscriptionItem;
 import com.readme.domain.keyword.entity.Keyword;
 import com.readme.domain.keyword.entity.Subscription;
+import com.readme.domain.keyword.entity.SubscriptionCount;
 import com.readme.domain.keyword.mapper.KeywordMapper;
 import com.readme.domain.keyword.repository.KeywordRepository;
 import com.readme.domain.keyword.repository.SubscriptionCountRepository;
@@ -15,11 +16,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -32,11 +30,14 @@ public class SubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionCountRepository subscriptionCountRepository;
     private final KeywordRepository keywordRepository;
-    private final TransactionTemplate transactionTemplate;
     private final KeywordMapper keywordMapper;
 
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @Transactional
     public SubscribeResult subscribe(Long memberId, String word) {
+        subscriptionCountRepository.createIfAbsent(memberId, LocalDateTime.now(SEOUL));
+        SubscriptionCount count =
+                subscriptionCountRepository.findByMemberIdForUpdate(memberId).orElseThrow();
+
         Keyword keyword = keywordRepository
                 .findByWord(Keyword.normalize(word))
                 .orElseThrow(() -> new BusinessException(ErrorCode.KEYWORD_NOT_FOUND_EXCEPTION));
@@ -45,23 +46,13 @@ public class SubscriptionService {
             return keywordMapper.toSubscribeResult(keyword, false);
         }
 
-        try {
-            transactionTemplate.executeWithoutResult(status -> {
-                LocalDateTime now = LocalDateTime.now(SEOUL);
-                subscriptionCountRepository.createIfAbsent(memberId, now);
-
-                if (subscriptionCountRepository.increaseIfUnderLimit(memberId, LIMIT, now) == 0) {
-                    throw new BusinessException(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED_EXCEPTION);
-                }
-                subscriptionRepository.saveAndFlush(new Subscription(memberId, keyword));
-            });
-            return keywordMapper.toSubscribeResult(keyword, true);
-        } catch (DataIntegrityViolationException e) {
-            if (subscriptionRepository.existsByMemberIdAndKeywordId(memberId, keyword.getId())) {
-                return keywordMapper.toSubscribeResult(keyword, false);
-            }
-            throw e;
+        if (count.isFull(LIMIT)) {
+            throw new BusinessException(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED_EXCEPTION);
         }
+
+        subscriptionRepository.save(new Subscription(memberId, keyword));
+        count.increaseSubscribedCount();
+        return keywordMapper.toSubscribeResult(keyword, true);
     }
 
     @Transactional
