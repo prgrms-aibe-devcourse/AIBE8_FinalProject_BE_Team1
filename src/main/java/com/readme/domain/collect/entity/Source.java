@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(uniqueConstraints = @UniqueConstraint(name = "uk_source_url", columnNames = "url"))
 public class Source extends BaseEntity {
 
     public static final int DEFAULT_SUMMARY_MAX_LENGTH = 150;
@@ -25,7 +26,7 @@ public class Source extends BaseEntity {
     @Column(length = 100, nullable = false)
     private String name;
 
-    @Column(length = 500, nullable = false, unique = true)
+    @Column(length = 500, nullable = false)
     private String url;
 
     @Enumerated(EnumType.STRING)
