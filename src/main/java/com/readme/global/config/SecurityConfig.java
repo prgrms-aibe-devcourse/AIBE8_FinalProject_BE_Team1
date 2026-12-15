@@ -64,7 +64,9 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
                                 // 배포 후 서버가 살아 있는지 확인하는 주소
-                                "/actuator/health")
+                                "/actuator/health",
+                                // 오목 대전 WebSocket 입구. 브라우저 WebSocket은 Authorization 헤더를 못 붙여서 JWT는 핸들러 쪽에서 직접 확인한다
+                                "/ws")
                         .permitAll()
                         .requestMatchers(
                                 "/api/admin/**",
