@@ -18,7 +18,6 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -31,7 +30,6 @@ public class SubscriptionService {
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionCountRepository subscriptionCountRepository;
     private final KeywordRepository keywordRepository;
-    private final TransactionTemplate transactionTemplate;
     private final KeywordMapper keywordMapper;
 
     @Transactional

@@ -29,7 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// subscribe가 TransactionTemplate으로 직접 커밋하고 동시 요청은 각자 다른 커넥션을 쓰므로 @Transactional 롤백 대신 직접 지운다
+// 동시 요청은 스레드마다 다른 커넥션에서 커밋하므로 @Transactional 롤백 대신 직접 지운다
 @SpringBootTest
 class SubscriptionServiceTest {
 
