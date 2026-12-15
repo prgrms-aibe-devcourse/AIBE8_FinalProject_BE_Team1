@@ -2,6 +2,7 @@ package com.readme.domain.collect.dto.request;
 
 import com.readme.domain.collect.enums.SourceDomain;
 import com.readme.domain.collect.enums.SourceFormat;
+import com.readme.domain.collect.validation.ValidCron;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -26,6 +27,7 @@ public class SourceCreateRequest {
 
     @NotBlank(message = "수집 주기를 입력해 주세요.")
     @Size(max = 50, message = "수집 주기는 50자 이내로 입력해 주세요.")
+    @ValidCron
     private String collectCron;
 
     private Integer dailyLimit;

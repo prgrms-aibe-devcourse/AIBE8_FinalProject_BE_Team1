@@ -70,6 +70,21 @@ class SourceAdminControllerTest {
                 .andExpect(jsonPath("$.errors.name").value("출처 이름을 입력해 주세요."));
     }
 
+    @Test
+    void 수집_주기가_틀리면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = sourceJson("테스트 출처", "0 * * * *");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.collectCron").value("올바른 수집 주기를 입력해 주세요."));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -78,9 +93,13 @@ class SourceAdminControllerTest {
     }
 
     private String sourceJson(String name) {
+        return sourceJson(name, "0 0 * * * *");
+    }
+
+    private String sourceJson(String name, String collectCron) {
         return """
                 {"name": "%s", "url": "https://news.example.com/%s/rss", "format": "RSS_2_0",
-                 "domain": "NEWS", "collectCron": "0 0 * * * *"}
-                """.formatted(name, UUID.randomUUID());
+                 "domain": "NEWS", "collectCron": "%s"}
+                """.formatted(name, UUID.randomUUID(), collectCron);
     }
 }
