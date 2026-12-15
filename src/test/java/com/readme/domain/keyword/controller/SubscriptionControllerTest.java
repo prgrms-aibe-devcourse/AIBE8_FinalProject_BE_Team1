@@ -98,6 +98,21 @@ class SubscriptionControllerTest {
     }
 
     @Test
+    void 단어가_25자면_길이_검사를_통과한다() throws Exception {
+        subscribe("가".repeat(25))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("KEYWORD_NOT_FOUND_EXCEPTION"));
+    }
+
+    @Test
+    void 단어가_26자면_400() throws Exception {
+        subscribe("가".repeat(26))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.word").value("구독할 단어는 25자까지 입력해 주세요."));
+    }
+
+    @Test
     void 해제하면_204() throws Exception {
         Long keywordId = subscriptionService.subscribe(MEMBER_ID, "클로드").keywordId();
 

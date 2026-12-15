@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.response.NewsResponse;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
@@ -21,6 +22,17 @@ class NewsMapperTest {
 
         assertThat(response)
                 .isEqualTo(new NewsResponse(101L, "제목", "요약", "https://etoday.co.kr/101", "이투데이", PUBLISHED_AT));
+    }
+
+    @Test
+    void 목록을_순서대로_기사_응답_목록으로_바꾼다() {
+        NewsListRow first = row(101L, "첫 요약");
+        NewsListRow second = row(102L, "둘째 요약");
+
+        List<NewsResponse> responses = newsMapper.toResponseList(List.of(first, second));
+
+        assertThat(responses).extracting(NewsResponse::id).containsExactly(101L, 102L);
+        assertThat(responses).extracting(NewsResponse::content).containsExactly("첫 요약", "둘째 요약");
     }
 
     @Test
@@ -68,6 +80,11 @@ class NewsMapperTest {
     }
 
     private NewsListRow row(String summary) {
-        return new NewsListRow(101L, "제목", summary, "https://etoday.co.kr/101", "이투데이", "etoday.co.kr", PUBLISHED_AT);
+        return row(101L, summary);
+    }
+
+    private NewsListRow row(Long articleId, String summary) {
+        return new NewsListRow(
+                articleId, "제목", summary, "https://etoday.co.kr/" + articleId, "이투데이", "etoday.co.kr", PUBLISHED_AT);
     }
 }
