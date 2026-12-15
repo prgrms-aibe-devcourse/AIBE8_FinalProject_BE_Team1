@@ -1,9 +1,11 @@
 package com.readme.domain.collect.controller;
 
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.readme.domain.collect.repository.SourceRepository;
 import com.readme.global.security.JwtProvider;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,9 @@ class SourceAdminControllerTest {
 
     @Autowired
     private JwtProvider jwtProvider;
+
+    @MockitoSpyBean
+    private SourceRepository sourceRepository;
 
     @Test
     void 관리자가_출처를_등록하면_201과_새_출처_id를_준다() throws Exception {
@@ -189,6 +195,39 @@ class SourceAdminControllerTest {
         result.andExpect(status().isCreated()).andExpect(jsonPath("$.sourceId").isNumber());
     }
 
+    @Test
+    void 같은_URL을_다시_등록하면_409와_중복_오류를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String url = "https://news.example.com/" + UUID.randomUUID() + "/rss";
+        createSource(accessToken, urlJson(url)).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, urlJson(url));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 출처 URL입니다."));
+    }
+
+    @Test
+    void 사전_확인을_통과해도_DB_유니크_키가_막으면_같은_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String url = "https://news.example.com/" + UUID.randomUUID() + "/rss";
+        createSource(accessToken, urlJson(url)).andExpect(status().isCreated());
+        doReturn(false).when(sourceRepository).existsByUrl(url);
+
+        // when
+        ResultActions result = createSource(accessToken, urlJson(url));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 출처 URL입니다."));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -212,5 +251,12 @@ class SourceAdminControllerTest {
                 {"name": "테스트 출처", "url": "https://news.example.com/%s/rss", "format": "%s",
                  "domain": "NEWS", "collectCron": "0 0 * * * *"%s}
                 """.formatted(UUID.randomUUID(), format, extraFields);
+    }
+
+    private String urlJson(String url) {
+        return """
+                {"name": "테스트 출처", "url": "%s", "format": "RSS_2_0",
+                 "domain": "NEWS", "collectCron": "0 0 * * * *"}
+                """.formatted(url);
     }
 }

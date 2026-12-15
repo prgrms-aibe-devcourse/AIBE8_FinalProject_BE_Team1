@@ -13,6 +13,8 @@ import com.readme.global.exception.ErrorCode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class SourceService {
+
+    private static final String URL_UNIQUE_KEY = "uk_source_url";
 
     private final SourceRepository sourceRepository;
     private final SourceMapper sourceMapper;
@@ -35,8 +39,17 @@ public class SourceService {
     @Transactional
     public SourceCreateResponse createSource(SourceCreateRequest request) {
         validateFormatFields(request);
-        Source source = sourceRepository.save(sourceMapper.toEntity(request));
-        return new SourceCreateResponse(source.getId());
+        if (sourceRepository.existsByUrl(request.getUrl())) {
+            throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+        }
+        Source source = sourceMapper.toEntity(request);
+        try {
+            sourceRepository.saveAndFlush(source);
+        } catch (DataIntegrityViolationException e) {
+            if (isUrlDuplicate(e)) throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+            throw e;
+        }
+        return sourceMapper.toCreateResponse(source);
     }
 
     private void validateFormatFields(SourceCreateRequest request) {
@@ -59,5 +72,11 @@ public class SourceService {
             }
         }
         if (!errors.isEmpty()) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION, errors);
+    }
+
+    private boolean isUrlDuplicate(DataIntegrityViolationException e) {
+        return e.getCause() instanceof ConstraintViolationException cause
+                && cause.getConstraintName() != null
+                && cause.getConstraintName().endsWith(URL_UNIQUE_KEY);
     }
 }
