@@ -15,6 +15,10 @@ public enum NewsFeed {
     private final String publisherDomain;
     private final boolean requiresCollectKeyword;
 
+    public static int sectionOf(String publisherDomain) {
+        return ETODAY.getPublisherDomain().equals(publisherDomain) ? 0 : 1;
+    }
+
     public boolean canBecomeNews(KeywordMatchResult matchResult) {
         return !requiresCollectKeyword || matchResult.hasCollectKeyword();
     }
