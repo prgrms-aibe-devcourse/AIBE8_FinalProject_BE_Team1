@@ -1,11 +1,20 @@
 package com.readme.domain.collect.service;
 
+import com.readme.domain.collect.api.ApiCollectorRegistry;
 import com.readme.domain.collect.dto.SourceInfo;
+import com.readme.domain.collect.dto.request.SourceCreateRequest;
+import com.readme.domain.collect.dto.response.SourceCreateResponse;
+import com.readme.domain.collect.entity.Source;
+import com.readme.domain.collect.enums.SourceFormat;
 import com.readme.domain.collect.mapper.SourceMapper;
 import com.readme.domain.collect.repository.SourceRepository;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,13 +23,60 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SourceService {
 
+    private static final String URL_UNIQUE_KEY = "uk_source_url";
+
     private final SourceRepository sourceRepository;
     private final SourceMapper sourceMapper;
+    private final ApiCollectorRegistry apiCollectorRegistry;
 
     public SourceInfo findSource(Long sourceId) {
         return sourceRepository
                 .findById(sourceId)
                 .map(sourceMapper::toInfo)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
+    }
+
+    @Transactional
+    public SourceCreateResponse createSource(SourceCreateRequest request) {
+        validateFormatFields(request);
+        if (sourceRepository.existsByUrl(request.getUrl().strip())) {
+            throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+        }
+        Source source = sourceMapper.toEntity(request);
+        try {
+            sourceRepository.saveAndFlush(source);
+        } catch (DataIntegrityViolationException e) {
+            if (isUrlDuplicate(e)) throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+            throw e;
+        }
+        return sourceMapper.toCreateResponse(source);
+    }
+
+    private void validateFormatFields(SourceCreateRequest request) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (request.getFormat() == SourceFormat.API) {
+            if (request.getSummaryMaxLength() != null) {
+                errors.put("summaryMaxLength", "API 출처에는 요약 길이를 넣을 수 없습니다.");
+            }
+            if (request.getCollectorKey() == null || request.getCollectorKey().isBlank()) {
+                errors.put("collectorKey", "API 출처에는 수집기 키를 입력해 주세요.");
+            } else if (!apiCollectorRegistry.contains(request.getCollectorKey())) {
+                errors.put("collectorKey", "등록되지 않은 수집기 키입니다.");
+            }
+        } else {
+            if (request.getCollectorKey() != null) {
+                errors.put("collectorKey", "RSS와 Atom 출처에는 수집기 키를 넣을 수 없습니다.");
+            }
+            if (request.getDailyLimit() != null) {
+                errors.put("dailyLimit", "RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다.");
+            }
+        }
+        if (!errors.isEmpty()) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION, errors);
+    }
+
+    private boolean isUrlDuplicate(DataIntegrityViolationException e) {
+        return e.getCause() instanceof ConstraintViolationException cause
+                && cause.getConstraintName() != null
+                && cause.getConstraintName().endsWith(URL_UNIQUE_KEY);
     }
 }
