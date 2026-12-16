@@ -1,5 +1,8 @@
 package com.readme.domain.news.listener;
 
+import static com.readme.domain.news.dto.NewsArticleCreateResult.Status;
+import static com.readme.domain.news.dto.NewsArticleCreateResult.Status.*;
+
 import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.collect.dto.CollectCompletedEvent;
 import com.readme.domain.collect.enums.SourceDomain;
@@ -9,17 +12,13 @@ import com.readme.domain.news.dto.NewsArticleCreateResult;
 import com.readme.domain.news.enums.NewsFeed;
 import com.readme.domain.news.mapper.NewsMapper;
 import com.readme.domain.news.service.NewsArticleService;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
-
-import java.util.EnumMap;
-import java.util.Map;
-import java.util.Optional;
-
-import static com.readme.domain.news.dto.NewsArticleCreateResult.Status;
-import static com.readme.domain.news.dto.NewsArticleCreateResult.Status.*;
 
 @Slf4j
 @Component

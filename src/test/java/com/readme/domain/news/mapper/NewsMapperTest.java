@@ -2,7 +2,9 @@ package com.readme.domain.news.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.news.dto.NewsListRow;
+import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsResponse;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -77,6 +79,15 @@ class NewsMapperTest {
         String summary = "😀".repeat(100) + "가".repeat(50);
 
         assertThat(newsMapper.toResponse(row(summary)).content()).isEqualTo(summary);
+    }
+
+    @Test
+    void 수집한_글_내용을_RSS_뉴스_항목으로_바꾸고_글_id를_articleId로_옮긴다() {
+        ArticleContent content = new ArticleContent(101L, 7L, "제목", "요약", "https://etoday.co.kr/101", PUBLISHED_AT);
+
+        RssNewsItem item = newsMapper.toRssNewsItem(content);
+
+        assertThat(item).isEqualTo(new RssNewsItem(101L, "제목", "요약", PUBLISHED_AT));
     }
 
     private NewsListRow row(String summary) {
