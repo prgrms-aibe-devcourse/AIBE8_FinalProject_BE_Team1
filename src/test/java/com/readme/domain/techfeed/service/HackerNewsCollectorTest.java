@@ -10,7 +10,7 @@ import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.news.service.NewsDataClient;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
-import com.readme.domain.techfeed.dto.RankedHnItem;
+import com.readme.domain.techfeed.dto.HnTopRank;
 import com.readme.domain.techfeed.entity.HnItem;
 import com.readme.domain.techfeed.repository.HnItemRepository;
 import com.readme.global.exception.BusinessException;
@@ -99,21 +99,39 @@ class HackerNewsCollectorTest {
     }
 
     @Test
-    void 인기글은_10개_최신글은_30개까지만_부른다() {
-        Long[] topIds = LongStream.range(600101L, 600113L).boxed().toArray(Long[]::new);
-        Long[] newIds = LongStream.range(600201L, 600233L).boxed().toArray(Long[]::new);
+    void 인기글은_30개_최신글은_50개까지만_부른다() {
+        Long[] topIds = LongStream.range(600101L, 600133L).boxed().toArray(Long[]::new);
+        Long[] newIds = LongStream.range(600201L, 600253L).boxed().toArray(Long[]::new);
         expectStoryIds("topstories", topIds);
-        LongStream.range(600101L, 600111L).forEach(hnId -> expectItem(story(hnId)));
+        LongStream.range(600101L, 600131L).forEach(hnId -> expectItem(story(hnId)));
         expectStoryIds("newstories", newIds);
-        LongStream.range(600201L, 600231L).forEach(hnId -> expectItem(story(hnId)));
+        LongStream.range(600201L, 600251L).forEach(hnId -> expectItem(story(hnId)));
 
         CollectResult result = hackerNewsCollector.collect(context(null));
 
         server.verify();
-        assertThat(result).isEqualTo(new CollectResult(40, 0, 0));
-        assertThat(getItem(600110L).getTopRank()).isEqualTo(10);
-        assertThat(hnItemRepository.findAllByHnIdIn(List.of(600111L, 600112L, 600231L, 600232L)))
+        assertThat(result).isEqualTo(new CollectResult(80, 0, 0));
+        assertThat(getItem(600130L).getTopRank()).isEqualTo(30);
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(600131L, 600132L, 600251L, 600252L)))
                 .isEmpty();
+    }
+
+    @Test
+    void 이미_저장한_글은_상세를_부르지_않고_인기_순위만_바꾼다() {
+        hnItemService.createItems(List.of(), List.of(collected(600801L)));
+        expectStoryIds("topstories", 600802L, 600801L);
+        expectItem(story(600802L));
+        expectStoryIds("newstories", 600801L, 600803L);
+        expectItem(story(600803L));
+
+        CollectResult result = hackerNewsCollector.collect(context(null));
+
+        // 600801의 상세를 적어 두지 않았으므로 불렀다면 가짜 서버가 실패한다
+        server.verify();
+        assertThat(result).isEqualTo(new CollectResult(2, 2, 0));
+        assertThat(getItem(600801L).getTopRank()).isEqualTo(2);
+        assertThat(getItem(600802L).getTopRank()).isEqualTo(1);
+        assertThat(getItem(600803L).getTopRank()).isNull();
     }
 
     @Test
@@ -176,7 +194,7 @@ class HackerNewsCollectorTest {
 
     @Test
     void 인기글_도중_한도에_걸리면_지난_순위를_그대로_두고_멈춘다() {
-        hnItemService.createItems(List.of(new RankedHnItem(1, collected(600401L))), List.of());
+        hnItemService.createItems(List.of(new HnTopRank(600401L, 1)), List.of(collected(600401L)));
         expectStoryIds("topstories", 600402L, 600403L);
         expectItem(story(600402L));
 

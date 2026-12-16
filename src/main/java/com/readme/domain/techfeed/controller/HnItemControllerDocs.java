@@ -15,7 +15,7 @@ public interface HnItemControllerDocs {
     @SecurityRequirements
     ResponseEntity<List<HnItemResponse>> getTopItems();
 
-    @Operation(summary = "Hacker News 최신글", description = "작성 시각 최신순 30개")
+    @Operation(summary = "Hacker News 최신글", description = "작성 시각 최신순 50개")
     @SecurityRequirements
     ResponseEntity<List<HnItemResponse>> getLatestItems();
 }
