@@ -14,7 +14,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(uniqueConstraints = @UniqueConstraint(name = "uk_source_url", columnNames = "url"))
+@Table(
+        uniqueConstraints = {
+            @UniqueConstraint(name = "uk_source_url", columnNames = "url"),
+            @UniqueConstraint(name = "uk_source_collector_key", columnNames = "collector_key")
+        })
 public class Source extends BaseEntity {
 
     public static final int DEFAULT_SUMMARY_MAX_LENGTH = 150;

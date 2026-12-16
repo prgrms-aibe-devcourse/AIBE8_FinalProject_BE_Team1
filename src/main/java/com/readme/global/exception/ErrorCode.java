@@ -60,6 +60,7 @@ public enum ErrorCode {
     SOURCE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "출처를 찾을 수 없습니다."),
     SOURCE_DISABLED_EXCEPTION(HttpStatus.BAD_REQUEST, "꺼진 출처는 수집할 수 없습니다."),
     SOURCE_URL_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 출처 URL입니다."),
+    SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 수집기 키입니다."),
 
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
