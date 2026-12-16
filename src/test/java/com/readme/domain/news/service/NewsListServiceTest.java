@@ -2,6 +2,7 @@ package com.readme.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
 import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
@@ -179,6 +180,16 @@ class NewsListServiceTest {
         assertThat(response.items()).isEmpty();
         assertThat(response.hasNext()).isFalse();
         assertThat(response.nextCursor()).isNull();
+    }
+
+    @Test
+    void 카테고리_목록은_선언_순서대로_6개다() {
+        List<NewsCategoryResponse> categories = newsListService.getCategories();
+
+        assertThat(categories)
+                .extracting(NewsCategoryResponse::category)
+                .containsExactly(
+                        Category.AI, Category.DEV, Category.SECURITY, Category.BIGTECH, Category.STARTUP, Category.ETC);
     }
 
     private List<Long> newsArticles(int count) {

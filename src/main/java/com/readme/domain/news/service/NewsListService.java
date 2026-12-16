@@ -2,6 +2,7 @@ package com.readme.domain.news.service;
 
 import com.readme.domain.news.dto.NewsCursor;
 import com.readme.domain.news.dto.NewsListRow;
+import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
 import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
@@ -29,6 +30,10 @@ public class NewsListService {
 
     private final NewsArticleRepository newsArticleRepository;
     private final NewsMapper newsMapper;
+
+    public List<NewsCategoryResponse> getCategories() {
+        return newsMapper.toCategoryResponseList(List.of(Category.values()));
+    }
 
     public CursorResponse<NewsResponse> getNews(Category category, Block block, String cursorValue) {
         NewsCursor cursor = NewsCursor.decode(cursorValue);
