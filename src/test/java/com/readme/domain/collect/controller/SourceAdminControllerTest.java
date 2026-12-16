@@ -316,6 +316,23 @@ class SourceAdminControllerTest {
         result.andExpect(status().isCreated()).andExpect(jsonPath("$.sourceId").isNumber());
     }
 
+    @Test
+    void 수집기_키_사전_확인을_통과해도_DB_유니크_키가_막으면_같은_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String extraFields = ", \"collectorKey\": \"NEWSDATA\"";
+        createSource(accessToken, formatJson("API", extraFields)).andExpect(status().isCreated());
+        doReturn(false).when(sourceRepository).existsByCollectorKey("NEWSDATA");
+
+        // when
+        ResultActions result = createSource(accessToken, formatJson("API", extraFields));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 수집기 키입니다."));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
