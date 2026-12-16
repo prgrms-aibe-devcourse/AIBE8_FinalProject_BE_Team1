@@ -1,0 +1,321 @@
+package com.readme.domain.collect.controller;
+
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.readme.domain.collect.repository.SourceRepository;
+import com.readme.global.security.JwtProvider;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class SourceAdminControllerTest {
+
+    private static final Long MEMBER_ID = 990_201L;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JwtProvider jwtProvider;
+
+    @MockitoSpyBean
+    private SourceRepository sourceRepository;
+
+    @Test
+    void 관리자가_출처를_등록하면_201과_새_출처_id를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = sourceJson("테스트 출처");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isCreated()).andExpect(jsonPath("$.sourceId").isNumber());
+    }
+
+    @Test
+    void 일반_회원이_출처를_등록하면_403() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
+        String body = sourceJson("테스트 출처");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
+    }
+
+    @Test
+    void 출처_이름이_비어_있으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = sourceJson("");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.name").value("출처 이름을 입력해 주세요."));
+    }
+
+    @Test
+    void 수집_주기가_틀리면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = sourceJson("테스트 출처", "0 * * * *");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.collectCron").value("올바른 수집 주기를 입력해 주세요."));
+    }
+
+    @Test
+    void RSS_출처에_수집기_키가_있으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("RSS_2_0", ", \"collectorKey\": \"NEWSDATA\"");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.collectorKey").value("RSS와 Atom 출처에는 수집기 키를 넣을 수 없습니다."));
+    }
+
+    @Test
+    void Atom_출처에_하루_호출_한도가_있으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("ATOM", ", \"dailyLimit\": 100");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.dailyLimit").value("RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다."));
+    }
+
+    @Test
+    void API_출처에_요약_길이가_있으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("API", ", \"collectorKey\": \"NEWSDATA\", \"summaryMaxLength\": 150");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.summaryMaxLength").value("API 출처에는 요약 길이를 넣을 수 없습니다."));
+    }
+
+    @Test
+    void API_출처에_수집기_키가_없으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("API", "");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.collectorKey").value("API 출처에는 수집기 키를 입력해 주세요."));
+    }
+
+    @Test
+    void API_출처의_수집기_키가_등록되지_않았으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("API", ", \"collectorKey\": \"NOT_EXIST\"");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.collectorKey").value("등록되지 않은 수집기 키입니다."));
+    }
+
+    @Test
+    void 틀린_칸이_둘이면_둘_다_알려_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("RSS_2_0", ", \"collectorKey\": \"NEWSDATA\", \"dailyLimit\": 100");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.collectorKey").exists())
+                .andExpect(jsonPath("$.errors.dailyLimit").exists());
+    }
+
+    @Test
+    void 등록된_키로_API_출처를_등록하면_201과_새_출처_id를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("API", ", \"collectorKey\": \"NEWSDATA\", \"dailyLimit\": 200");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isCreated()).andExpect(jsonPath("$.sourceId").isNumber());
+    }
+
+    @Test
+    void 같은_URL을_다시_등록하면_409와_중복_오류를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String url = "https://news.example.com/" + UUID.randomUUID() + "/rss";
+        createSource(accessToken, urlJson(url)).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, urlJson(url));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 출처 URL입니다."));
+    }
+
+    @Test
+    void 사전_확인을_통과해도_DB_유니크_키가_막으면_같은_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String url = "https://news.example.com/" + UUID.randomUUID() + "/rss";
+        createSource(accessToken, urlJson(url)).andExpect(status().isCreated());
+        doReturn(false).when(sourceRepository).existsByUrl(url);
+
+        // when
+        ResultActions result = createSource(accessToken, urlJson(url));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 출처 URL입니다."));
+    }
+
+    @Test
+    void 요약_길이가_0이면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("RSS_2_0", ", \"summaryMaxLength\": 0");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.summaryMaxLength").value("요약 길이는 1 이상으로 입력해 주세요."));
+    }
+
+    @Test
+    void 요약_길이가_음수면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("RSS_2_0", ", \"summaryMaxLength\": -3");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.summaryMaxLength").value("요약 길이는 1 이상으로 입력해 주세요."));
+    }
+
+    @Test
+    void 하루_호출_한도가_음수면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("API", ", \"collectorKey\": \"NEWSDATA\", \"dailyLimit\": -5");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.dailyLimit").value("하루 호출 한도는 0 이상으로 입력해 주세요."));
+    }
+
+    @Test
+    void URL_끝에_공백만_다르면_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String url = "https://news.example.com/" + UUID.randomUUID() + "/rss";
+        createSource(accessToken, urlJson(url)).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, urlJson(url + " "));
+
+        // then
+        result.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"));
+    }
+
+    private ResultActions createSource(String accessToken, String body) throws Exception {
+        return mockMvc.perform(post("/api/admin/sources")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private String sourceJson(String name) {
+        return sourceJson(name, "0 0 * * * *");
+    }
+
+    private String sourceJson(String name, String collectCron) {
+        return """
+                {"name": "%s", "url": "https://news.example.com/%s/rss", "format": "RSS_2_0",
+                 "domain": "NEWS", "collectCron": "%s"}
+                """.formatted(name, UUID.randomUUID(), collectCron);
+    }
+
+    private String formatJson(String format, String extraFields) {
+        return """
+                {"name": "테스트 출처", "url": "https://news.example.com/%s/rss", "format": "%s",
+                 "domain": "NEWS", "collectCron": "0 0 * * * *"%s}
+                """.formatted(UUID.randomUUID(), format, extraFields);
+    }
+
+    private String urlJson(String url) {
+        return """
+                {"name": "테스트 출처", "url": "%s", "format": "RSS_2_0",
+                 "domain": "NEWS", "collectCron": "0 0 * * * *"}
+                """.formatted(url);
+    }
+}

@@ -21,6 +21,10 @@ public class ApiCollectorRegistry {
                 collectors.stream().collect(Collectors.toMap(ApiCollector::collectorKey, Function.identity()));
     }
 
+    public boolean contains(String collectorKey) {
+        return collectors.containsKey(collectorKey);
+    }
+
     public ApiCollector get(String collectorKey) {
         ApiCollector collector = collectors.get(collectorKey);
         if (collector == null) {
