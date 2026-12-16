@@ -1,0 +1,124 @@
+package com.readme.domain.game.omok.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.readme.domain.game.omok.repository.OmokGameRepository;
+import com.readme.domain.game.omok.repository.OmokMatchRepository;
+import com.readme.global.exception.BusinessException;
+import com.readme.global.exception.ErrorCode;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+class OmokMatchServiceTest {
+
+    private final OmokGameRepository omokGameRepository = new OmokGameRepository();
+    private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
+    private final OmokMatchService omokMatchService = new OmokMatchService(omokGameRepository, omokMatchRepository);
+
+    // ===== 예외: 이미 대기 중, 이미 대국 중 =====
+
+    @Test
+    void 이미_대기_중인_회원이_또_누르면_예외() {
+        omokMatchService.match(7L);
+
+        assertThatThrownBy(() -> omokMatchService.match(7L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_ALREADY_WAITING_EXCEPTION);
+    }
+
+    @Test
+    void 이미_대국_중인_회원이_또_누르면_예외() {
+        omokMatchService.match(7L);
+        omokMatchService.match(12L);
+
+        assertThatThrownBy(() -> omokMatchService.match(7L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_ALREADY_PLAYING_EXCEPTION);
+    }
+
+    @Test
+    void 대국_중인_회원이_누른_것은_대기_목록에_들어가지_않는다() {
+        omokMatchService.match(7L);
+        omokMatchService.match(12L);
+        assertThatThrownBy(() -> omokMatchService.match(7L)).isInstanceOf(BusinessException.class);
+
+        // 7번이 줄에 들어갔다면 20번과 판이 만들어졌을 것이다
+        assertThat(omokMatchService.match(20L)).isEmpty();
+    }
+
+    // ===== 정상: 1명이면 기다리고, 2명이면 판 =====
+
+    @Test
+    void 혼자면_판이_만들어지지_않고_기다린다() {
+        assertThat(omokMatchService.match(7L)).isEmpty();
+        assertThat(omokMatchRepository.isWaiting(7L)).isTrue();
+    }
+
+    @Test
+    void 두_명이_모이면_먼저_기다린_사람이_흑인_판이_만들어진다() {
+        omokMatchService.match(7L);
+
+        Optional<OmokGame> game = omokMatchService.match(12L);
+
+        assertThat(game).isPresent();
+        assertThat(game.get().getBlackMemberId()).isEqualTo(7L);
+        assertThat(game.get().getWhiteMemberId()).isEqualTo(12L);
+    }
+
+    @Test
+    void 판이_만들어지면_대기_목록이_비고_두_회원_모두_그_판에_적힌다() {
+        omokMatchService.match(7L);
+        String gameId = omokMatchService.match(12L).orElseThrow().getId();
+
+        assertThat(omokMatchRepository.getWaitingSize()).isZero();
+        assertThat(omokGameRepository.findById(gameId)).isPresent();
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).contains(gameId);
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).contains(gameId);
+    }
+
+    // ===== 동시성: 여러 명이 한꺼번에 눌러도 한 사람은 판 하나에만 =====
+
+    @Test
+    void 백_명이_동시에_누르면_판이_정확히_오십_개_만들어진다() throws InterruptedException {
+        int people = 100;
+        ExecutorService executor = Executors.newFixedThreadPool(16);
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(people);
+        ConcurrentLinkedQueue<OmokGame> games = new ConcurrentLinkedQueue<>();
+
+        for (long memberId = 1; memberId <= people; memberId++) {
+            long id = memberId;
+            executor.submit(() -> {
+                try {
+                    start.await();
+                    omokMatchService.match(id).ifPresent(games::add);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    done.countDown();
+                }
+            });
+        }
+        start.countDown();
+        done.await(10, TimeUnit.SECONDS);
+        executor.shutdown();
+
+        // 판 50개, 그 안의 흑·백 100명이 모두 다른 사람
+        assertThat(games).hasSize(50);
+        List<Long> players = games.stream()
+                .flatMap(game -> Stream.of(game.getBlackMemberId(), game.getWhiteMemberId()))
+                .toList();
+        assertThat(players).doesNotHaveDuplicates().hasSize(people);
+        assertThat(omokMatchRepository.getWaitingSize()).isZero();
+    }
+}
