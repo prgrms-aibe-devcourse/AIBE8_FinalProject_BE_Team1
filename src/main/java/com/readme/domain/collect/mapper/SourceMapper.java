@@ -12,6 +12,7 @@ public interface SourceMapper {
 
     SourceInfo toInfo(Source source);
 
+    @Mapping(target = "url", expression = "java(request.getUrl().strip())")
     Source toEntity(SourceCreateRequest request);
 
     @Mapping(target = "sourceId", source = "id")

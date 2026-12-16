@@ -6,8 +6,11 @@ import org.springframework.scheduling.support.CronExpression;
 
 public class ValidCronValidator implements ConstraintValidator<ValidCron, String> {
 
+    private static final int FIELD_COUNT = 6;
+
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
-        return value == null || value.isBlank() || CronExpression.isValidExpression(value);
+        if (value == null || value.isBlank()) return true;
+        return value.strip().split("\\s+").length == FIELD_COUNT && CronExpression.isValidExpression(value);
     }
 }

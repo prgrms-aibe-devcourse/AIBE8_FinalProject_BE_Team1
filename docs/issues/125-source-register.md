@@ -14,10 +14,10 @@
 | Source | `@Table`에 `uk_source_url` 제약 이름을 적었다. |
 | API | `POST /api/admin/sources`로 출처를 등록하고 201과 새 출처 id를 준다. |
 | SourceAdminController · Docs | 등록 주소와 Swagger 설명을 추가했다. |
-| SourceCreateRequest | 빈 값과 길이를 검사하는 요청 DTO를 추가했다. |
+| SourceCreateRequest | 빈 값과 길이와 숫자 범위를 검사하는 요청 DTO를 추가했다. |
 | SourceCreateResponse | 새 출처 id 하나만 담는 응답 record를 추가했다. |
-| SourceMapper | `toEntity()`와 `toCreateResponse()`를 추가했다. |
-| @ValidCron | cron 형식을 검사하는 어노테이션과 검증기를 추가했다. |
+| SourceMapper | URL 앞뒤 공백을 지우는 `toEntity()`와 `toCreateResponse()`를 추가했다. |
+| @ValidCron | 6칸 cron인지 검사하는 어노테이션과 검증기를 추가했다. |
 | SourceService | `createSource()`에 형식별 칸 검사와 URL 중복 처리를 넣었다. |
 | ApiCollectorRegistry | 등록된 수집기 키인지 확인하는 `contains()`를 추가했다. |
 | SourceRepository | `existsByUrl()`을 추가했다. |
@@ -28,10 +28,10 @@
 ```text
 POST /api/admin/sources (ADMIN만)
  → SecurityConfig: ADMIN이 아니면 403
- → @Valid: 빈 값 · 길이 · cron 형식 검사 (틀리면 400 + errors)
+ → @Valid: 빈 값 · 길이 · 숫자 범위 · cron 형식 검사 (틀리면 400 + errors)
  → SourceService.createSource()
       ① validateFormatFields(): 형식에 맞는 칸인지 · 등록된 collectorKey인지 (틀리면 400 + errors)
-      ② existsByUrl(): 같은 URL이 있으면 409
+      ② existsByUrl(): 앞뒤 공백을 지운 URL이 이미 있으면 409
       ③ saveAndFlush(): uk_source_url 위반이면 409 · 다른 DB 오류는 그대로 던짐
  → 201 {"sourceId": 새 id}
  → 다음 분에 CollectScheduler가 사용 중 출처를 다시 읽어 수집
@@ -47,6 +47,7 @@ POST /api/admin/sources (ADMIN만)
 | 검사 | 위치 |
 | --- | --- |
 | 빈 값과 길이 | DTO (`@NotBlank` · `@NotNull` · `@Size`) |
+| 숫자 범위 | DTO (`summaryMaxLength`는 `@Positive` · `dailyLimit`은 `@PositiveOrZero`) |
 | cron 형식 | DTO (`@ValidCron`) |
 | 형식에 맞는 칸 | 서비스 |
 | 등록된 collectorKey | 서비스 (`ApiCollectorRegistry`) |
@@ -91,10 +92,13 @@ ADMIN 토큰을 붙여 Swagger나 Postman이나 curl로 부른다.
 - `saveAndFlush()`는 저장한 뒤 바로 INSERT를 보낸다. 그래서 유니크 키 위반이 그 줄에서 나고 `createSource()` 안의 catch가 잡을 수 있다.
 - catch에서 `throw e;`로 다시 던지는 이유는 URL 중복이 아닌 DB 오류를 409로 바꾸지 않기 위해서다.
 - `@ValidCron`은 빈 값을 통과시킨다. 빈 값은 `@NotBlank`가 따로 막는다.
+- `@ValidCron`은 칸이 6개인지 따로 센다. `CronExpression.isValidExpression()`은 `@hourly` 같은 매크로도 통과시키기 때문이다.
+- `summaryMaxLength`가 0 이하이면 `SummaryCleaner`가 예외를 던지고 `dailyLimit`이 음수이면 `QuotaGuard`가 한도 없음으로 본다. 그래서 DTO에서 막는다.
+- format과 domain에 없는 값을 보내면 JSON을 읽는 단계에서 실패해서 400 `INVALID_JSON_EXCEPTION`이 나오고 `errors`가 없다.
 
 ## 확인 결과
 
-`./gradlew spotlessCheck test`를 실행해 전체 테스트 443개가 통과했다.
+`./gradlew spotlessCheck test`를 실행해 전체 테스트 448개가 통과했다.
 
 로컬 서버에서 ADMIN 토큰으로 우아한형제들 기술블로그 RSS를 등록했다.
 
@@ -109,6 +113,7 @@ ADMIN 토큰을 붙여 Swagger나 Postman이나 curl로 부른다.
 
 ## 한계·다음 이슈
 
+- `0 0 0 31 2 *`처럼 형식은 맞지만 실행 시각이 없는 cron은 막지 않는다. 이런 출처는 등록되어도 수집되지 않는다.
 - 출처 목록 조회와 사용 여부 변경 API는 다음 이슈에서 만든다.
 - 사용 여부를 끈 출처를 3일 뒤 자동으로 지우는 처리는 따로 정한다.
 - 이름으로 출처 id를 찾는 요청은 필요한 모양을 확인한 뒤 그 요청 이슈에서 만든다.

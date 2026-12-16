@@ -228,6 +228,65 @@ class SourceAdminControllerTest {
                 .andExpect(jsonPath("$.message").value("이미 등록된 출처 URL입니다."));
     }
 
+    @Test
+    void 요약_길이가_0이면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("RSS_2_0", ", \"summaryMaxLength\": 0");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.summaryMaxLength").value("요약 길이는 1 이상으로 입력해 주세요."));
+    }
+
+    @Test
+    void 요약_길이가_음수면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("RSS_2_0", ", \"summaryMaxLength\": -3");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.summaryMaxLength").value("요약 길이는 1 이상으로 입력해 주세요."));
+    }
+
+    @Test
+    void 하루_호출_한도가_음수면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = formatJson("API", ", \"collectorKey\": \"NEWSDATA\", \"dailyLimit\": -5");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.dailyLimit").value("하루 호출 한도는 0 이상으로 입력해 주세요."));
+    }
+
+    @Test
+    void URL_끝에_공백만_다르면_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String url = "https://news.example.com/" + UUID.randomUUID() + "/rss";
+        createSource(accessToken, urlJson(url)).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, urlJson(url + " "));
+
+        // then
+        result.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)

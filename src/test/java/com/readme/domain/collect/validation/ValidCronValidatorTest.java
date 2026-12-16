@@ -57,4 +57,19 @@ class ValidCronValidatorTest {
         assertThat(nullValid).isTrue();
         assertThat(emptyValid).isTrue();
     }
+
+    @Test
+    void 매크로_cron이면_실패한다() {
+        // given
+        String hourly = "@hourly";
+        String daily = "@daily";
+
+        // when
+        boolean hourlyValid = validator.isValid(hourly, null);
+        boolean dailyValid = validator.isValid(daily, null);
+
+        // then
+        assertThat(hourlyValid).isFalse();
+        assertThat(dailyValid).isFalse();
+    }
 }

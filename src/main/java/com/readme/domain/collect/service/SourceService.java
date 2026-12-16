@@ -39,7 +39,7 @@ public class SourceService {
     @Transactional
     public SourceCreateResponse createSource(SourceCreateRequest request) {
         validateFormatFields(request);
-        if (sourceRepository.existsByUrl(request.getUrl())) {
+        if (sourceRepository.existsByUrl(request.getUrl().strip())) {
             throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
         }
         Source source = sourceMapper.toEntity(request);
