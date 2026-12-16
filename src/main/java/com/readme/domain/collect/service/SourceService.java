@@ -38,10 +38,17 @@ public class SourceService {
 
     @Transactional
     public SourceCreateResponse createSource(SourceCreateRequest request) {
+
         validateFormatFields(request);
         if (sourceRepository.existsByUrl(request.getUrl().strip())) {
             throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
         }
+
+        String collectorKey = request.getCollectorKey();
+        if (collectorKey != null && sourceRepository.existsByCollectorKey(collectorKey)) {
+            throw new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
+        }
+
         Source source = sourceMapper.toEntity(request);
         try {
             sourceRepository.saveAndFlush(source);
