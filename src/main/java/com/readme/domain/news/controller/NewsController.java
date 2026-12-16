@@ -7,14 +7,13 @@ import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.service.NewsListService;
 import com.readme.global.response.CursorResponse;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequiredArgsConstructor

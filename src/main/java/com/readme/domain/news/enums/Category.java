@@ -1,9 +1,8 @@
 package com.readme.domain.news.enums;
 
+import java.util.Locale;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-
-import java.util.Locale;
 
 @Getter
 @RequiredArgsConstructor

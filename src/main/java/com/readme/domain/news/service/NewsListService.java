@@ -10,15 +10,14 @@ import com.readme.domain.news.enums.NewsFeed;
 import com.readme.domain.news.mapper.NewsMapper;
 import com.readme.domain.news.repository.NewsArticleRepository;
 import com.readme.global.response.CursorResponse;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Limit;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor

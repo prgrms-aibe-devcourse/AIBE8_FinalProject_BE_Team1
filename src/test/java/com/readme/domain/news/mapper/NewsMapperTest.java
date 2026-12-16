@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.RssNewsItem;
+import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
+import com.readme.domain.news.enums.Category;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -88,6 +90,24 @@ class NewsMapperTest {
         RssNewsItem item = newsMapper.toRssNewsItem(content);
 
         assertThat(item).isEqualTo(new RssNewsItem(101L, "제목", "요약", PUBLISHED_AT));
+    }
+
+    @Test
+    void 카테고리를_종류와_화면_이름과_파일_이름으로_바꾼다() {
+        NewsCategoryResponse response = newsMapper.toCategoryResponse(Category.DEV);
+
+        assertThat(response).isEqualTo(new NewsCategoryResponse(Category.DEV, "개발/기술", "dev"));
+    }
+
+    @Test
+    void 카테고리_목록을_순서대로_바꾼다() {
+        List<NewsCategoryResponse> responses =
+                newsMapper.toCategoryResponseList(List.of(Category.SECURITY, Category.AI));
+
+        assertThat(responses)
+                .containsExactly(
+                        new NewsCategoryResponse(Category.SECURITY, "보안", "security"),
+                        new NewsCategoryResponse(Category.AI, "AI", "ai"));
     }
 
     private NewsListRow row(String summary) {
