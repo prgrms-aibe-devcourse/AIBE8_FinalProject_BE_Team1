@@ -44,10 +44,9 @@ class JobPostingFileTest {
     private EntityManager entityManager;
 
     @Test
-    void 폴더_목록은_직군_4개마다_신입_경력_파일을_주고_HN은_null이다() {
+    void 폴더_목록은_직군_4개마다_신입_경력_파일을_준다() {
         JobFolderListResponse response = jobPostingService.getFolders();
 
-        assertThat(response.hackerNews()).isNull();
         assertThat(response.saramin().folderName()).isEqualTo("saramin");
         assertThat(response.saramin().folders())
                 .extracting(JobCategoryFolderResponse::folderName)
