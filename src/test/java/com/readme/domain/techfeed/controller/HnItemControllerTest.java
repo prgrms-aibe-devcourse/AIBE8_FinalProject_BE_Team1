@@ -52,16 +52,16 @@ class HnItemControllerTest {
     }
 
     @Test
-    void 최신글은_최신순으로_30개까지만_나온다() throws Exception {
-        for (int i = 0; i < 31; i++) {
+    void 최신글은_최신순으로_50개까지만_나온다() throws Exception {
+        for (int i = 0; i < 51; i++) {
             save(700100L + i, FUTURE.plusMinutes(i), null);
         }
 
         mockMvc.perform(get("/api/public/tech-feeds/hacker-news/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(30))
-                .andExpect(jsonPath("$[0].hnId").value(700130))
-                .andExpect(jsonPath("$[29].hnId").value(700101))
+                .andExpect(jsonPath("$.length()").value(50))
+                .andExpect(jsonPath("$[0].hnId").value(700150))
+                .andExpect(jsonPath("$[49].hnId").value(700101))
                 .andExpect(jsonPath("$[*].hnId", not(hasItem(700100))));
     }
 
