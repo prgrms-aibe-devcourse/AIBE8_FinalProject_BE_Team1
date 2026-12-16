@@ -50,6 +50,8 @@ public enum ErrorCode {
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
     OMOK_ALREADY_PLACED_EXCEPTION(HttpStatus.CONFLICT, "이미 돌이 있는 자리입니다."),
     OMOK_NOTHING_TO_UNDO_EXCEPTION(HttpStatus.CONFLICT, "무를 수가 없습니다."),
+    OMOK_ALREADY_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "이미 대국 중입니다."),
+    OMOK_ALREADY_WAITING_EXCEPTION(HttpStatus.CONFLICT, "이미 대기열에서 대기 중입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
