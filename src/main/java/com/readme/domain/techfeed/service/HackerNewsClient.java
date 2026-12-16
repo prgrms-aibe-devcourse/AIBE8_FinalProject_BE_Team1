@@ -33,6 +33,10 @@ public class HackerNewsClient {
         return getStoryIds(baseUrl + "/newstories.json");
     }
 
+    public List<Long> getJobStoryIds(String baseUrl) {
+        return getStoryIds(baseUrl + "/jobstories.json");
+    }
+
     // 없는 id면 HN이 본문으로 null을 준다
     public Optional<HnApiItem> findItem(String baseUrl, Long hnId) {
         String url = baseUrl + "/item/" + hnId + ".json";
