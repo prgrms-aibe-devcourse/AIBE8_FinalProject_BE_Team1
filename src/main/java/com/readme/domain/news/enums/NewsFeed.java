@@ -1,6 +1,10 @@
 package com.readme.domain.news.enums;
 
 import com.readme.domain.keyword.dto.KeywordMatchResult;
+import java.net.URI;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +21,24 @@ public enum NewsFeed {
 
     public static int sectionOf(String publisherDomain) {
         return ETODAY.getPublisherDomain().equals(publisherDomain) ? 0 : 1;
+    }
+
+    public static Optional<String> hostOf(String url) {
+        if (url == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(URI.create(url).getHost()).map(host -> host.toLowerCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<NewsFeed> fromLink(String link) {
+        return hostOf(link)
+                .flatMap(host -> Arrays.stream(values())
+                        .filter(feed -> host.equals(feed.publisherDomain) || host.endsWith("." + feed.publisherDomain))
+                        .findFirst());
     }
 
     public boolean canBecomeNews(KeywordMatchResult matchResult) {
