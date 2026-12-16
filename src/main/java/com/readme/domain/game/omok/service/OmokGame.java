@@ -22,6 +22,9 @@ public class OmokGame {
     private final OmokBoard board = new OmokBoard();
     // 둔 순서대로 쌓는다. 수 번호 표시와 무르기에 쓴다
     private final List<Position> moves = new ArrayList<>();
+    // 먼저 들어온 사람이 blackMemberId에 회원 번호를 저장
+    private final Long blackMemberId;
+    private final Long whiteMemberId;
     private Stone turn = Stone.BLACK;
     private GameStatus status = GameStatus.PLAYING;
     private List<Position> winLine = List.of();
@@ -29,6 +32,14 @@ public class OmokGame {
 
     public OmokGame(String id) {
         this.id = id;
+        this.blackMemberId = null;
+        this.whiteMemberId = null;
+    }
+
+    public OmokGame(String id, Long blackMemberId, Long whiteMemberId) {
+        this.id = id;
+        this.blackMemberId = blackMemberId;
+        this.whiteMemberId = whiteMemberId;
     }
 
     public void place(Stone stone, int row, int col) {

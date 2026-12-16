@@ -15,14 +15,34 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class OmokGameRepository {
 
+    // <판 번호, 판>
     private final Map<String, OmokGame> games = new ConcurrentHashMap<>();
+    // <회원번호, 판 번호>
+    private final Map<Long, String> gameIdByMember = new ConcurrentHashMap<>();
 
+    // 게임 판 저장 메서드
     public OmokGame save(OmokGame game) {
         games.put(game.getId(), game);
         return game;
     }
 
+    // 판 번호로 게임 찾기 메서드
     public Optional<OmokGame> findById(String id) {
         return Optional.ofNullable(games.get(id));
+    }
+
+    // 회원 번호에 해당하는 판 번호 저장
+    public void saveGameIdByMember(Long memberId, String gameId) {
+        gameIdByMember.put(memberId, gameId);
+    }
+
+    // 회원 번호로 판 번호를 찾는 메서드
+    public Optional<String> findGameIdByMemberId(Long memberId) {
+        return Optional.ofNullable(gameIdByMember.get(memberId));
+    }
+
+    // 게임 끝나면 판에서 이름 지우기
+    public void deleteMember(Long memberId) {
+        gameIdByMember.remove(memberId);
     }
 }
