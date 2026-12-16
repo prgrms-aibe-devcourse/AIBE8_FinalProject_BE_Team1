@@ -113,7 +113,7 @@ public class JobPostingService {
                                 .map(career -> new JobFileResponse(career, career.getLabel()))
                                 .toList()))
                 .toList();
-        return new JobFolderListResponse(new JobSourceFolderResponse(SARAMIN_FOLDER_NAME, folders), null);
+        return new JobFolderListResponse(new JobSourceFolderResponse(SARAMIN_FOLDER_NAME, folders));
     }
 
     /**
