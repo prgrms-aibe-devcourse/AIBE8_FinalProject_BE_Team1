@@ -2,6 +2,7 @@ package com.readme.domain.news.service;
 
 import com.readme.domain.news.dto.NewsCursor;
 import com.readme.domain.news.dto.NewsListRow;
+import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
 import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
@@ -9,14 +10,15 @@ import com.readme.domain.news.enums.NewsFeed;
 import com.readme.domain.news.mapper.NewsMapper;
 import com.readme.domain.news.repository.NewsArticleRepository;
 import com.readme.global.response.CursorResponse;
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +31,10 @@ public class NewsListService {
 
     private final NewsArticleRepository newsArticleRepository;
     private final NewsMapper newsMapper;
+
+    public List<NewsCategoryResponse> getCategories() {
+        return newsMapper.toCategoryResponseList(List.of(Category.values()));
+    }
 
     public CursorResponse<NewsResponse> getNews(Category category, Block block, String cursorValue) {
         NewsCursor cursor = NewsCursor.decode(cursorValue);
