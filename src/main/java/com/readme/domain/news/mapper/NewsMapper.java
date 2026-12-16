@@ -1,6 +1,8 @@
 package com.readme.domain.news.mapper;
 
+import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.news.dto.NewsListRow;
+import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsResponse;
 import java.util.List;
 import org.mapstruct.Mapper;
@@ -19,6 +21,9 @@ public interface NewsMapper {
     NewsResponse toResponse(NewsListRow row);
 
     List<NewsResponse> toResponseList(List<NewsListRow> rows);
+
+    @Mapping(target = "articleId", source = "id")
+    RssNewsItem toRssNewsItem(ArticleContent content);
 
     @Named("shortenSummary")
     default String shortenSummary(String summary) {

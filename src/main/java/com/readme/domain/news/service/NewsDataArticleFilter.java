@@ -6,8 +6,6 @@ import com.readme.domain.news.dto.NewsDataArticle;
 import com.readme.domain.news.enums.NewsDataSkipReason;
 import com.readme.domain.news.enums.NewsFeed;
 import com.readme.global.exception.BusinessException;
-import java.net.URI;
-import java.util.Locale;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -19,7 +17,7 @@ public class NewsDataArticleFilter {
             return Optional.of(NO_SUMMARY);
         }
 
-        Optional<String> host = hostOf(article.url());
+        Optional<String> host = NewsFeed.hostOf(article.url());
 
         if (host.isEmpty()) {
             return Optional.of(INVALID_LINK);
@@ -54,16 +52,5 @@ public class NewsDataArticleFilter {
             }
         }
         return false;
-    }
-
-    private Optional<String> hostOf(String url) {
-        if (url == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.ofNullable(URI.create(url).getHost()).map(host -> host.toLowerCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
     }
 }
