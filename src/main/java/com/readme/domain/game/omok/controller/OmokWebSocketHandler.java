@@ -1,6 +1,16 @@
 package com.readme.domain.game.omok.controller;
 
+import com.readme.domain.game.omok.dto.request.OmokSocketRequest;
+import com.readme.domain.game.omok.dto.response.OmokSocketErrorResponse;
+import com.readme.domain.game.omok.dto.response.OmokSocketResponse;
+import com.readme.domain.game.omok.enums.Stone;
 import com.readme.domain.game.omok.repository.OmokSessionRepository;
+import com.readme.domain.game.omok.service.OmokGame;
+import com.readme.domain.game.omok.service.OmokMatchService;
+import com.readme.global.exception.BusinessException;
+import com.readme.global.exception.ErrorCode;
+import java.io.IOException;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -8,6 +18,7 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 오목 대전 WebSocket 입구(/ws). 접속·메시지·끊김을 받는다.
@@ -19,6 +30,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 public class OmokWebSocketHandler extends TextWebSocketHandler {
 
     private final OmokSessionRepository omokSessionRepository;
+    private final OmokMatchService omokMatchService;
+    private final JsonMapper jsonMapper;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -37,7 +50,42 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        session.sendMessage(new TextMessage(message.getPayload()));
-        log.info("메시지 : {}", message.getPayload());
+        // 보낸 사람이 누구인지 가져오기
+        Long memberId = (Long) session.getAttributes().get("memberId");
+        log.info("메시지 회원 ID : {}, 내용 : {}", memberId, message.getPayload());
+
+        try {
+            // 화면 -> 서버로 보내는 메세지 모양 (글자 -> 객체)
+            OmokSocketRequest request = jsonMapper.readValue(message.getPayload(), OmokSocketRequest.class);
+
+            // MATCH 타입 메세지라면 match 메서드 호출
+            if ("MATCH".equals(request.type())) {
+                Optional<OmokGame> game = omokMatchService.match(memberId);
+
+                // 게임이 만들어졌다면 두 사람에게 알리기 (기다리는 중이라면 아무 동작 안하기 때문)
+                if (game.isPresent()) {
+                    sendMatched(game.get());
+                }
+            }
+        } catch (BusinessException e) {
+            // 규칙에 안 맞는 요청이면 보낸 사람에게 에러 메세지 전송
+            // WebSocket은 글로벌 예외 핸들러를 사용하지 못하므로 에러 메세지를 만들어서 전송함
+            ErrorCode errorCode = e.getErrorCode();
+            send(memberId, new OmokSocketErrorResponse("ERROR", errorCode.name(), errorCode.getMessage()));
+        }
+    }
+
+    // 흑, 백 두 사람에게 MATCHED 타입으로 전송
+    private void sendMatched(OmokGame game) throws IOException {
+        send(game.getBlackMemberId(), new OmokSocketResponse("MATCHED", game.getId(), Stone.BLACK));
+        send(game.getWhiteMemberId(), new OmokSocketResponse("MATCHED", game.getId(), Stone.WHITE));
+    }
+
+    // 회원 번호로 세션을 찾아서 편지 보내기
+    private void send(Long memberId, Object message) throws IOException {
+        Optional<WebSocketSession> session = omokSessionRepository.findByMemberId(memberId);
+        if (session.isPresent()) {
+            session.get().sendMessage(new TextMessage(jsonMapper.writeValueAsString(message)));
+        }
     }
 }
