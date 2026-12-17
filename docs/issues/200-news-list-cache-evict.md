@@ -16,7 +16,7 @@ RSS 수집으로 새 뉴스 기사가 1건 이상 저장되면 실시간 블록 
 ## 흐름
 
 ```
-CollectScheduler → CollectService.run() → CollectCompletedEvent 발행
+CollectScheduler → CollectService.collect() → CollectCompletedEvent 발행
  → RssNewsListener.handle()
       새 글 목록이 비었거나 출처가 NEWS가 아님 → 끝 (캐시 그대로)
       글마다 NewsArticleService.createNewsArticle() → SAVED, SKIPPED, EXCLUDED 집계
