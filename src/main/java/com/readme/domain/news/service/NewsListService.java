@@ -30,13 +30,20 @@ public class NewsListService {
 
     private final NewsArticleRepository newsArticleRepository;
     private final NewsMapper newsMapper;
+    private final NewsListCache newsListCache;
 
     public List<NewsCategoryResponse> getCategories() {
         return newsMapper.toCategoryResponseList(List.of(Category.values()));
     }
 
     public CursorResponse<NewsResponse> getNews(Category category, Block block, String cursorValue) {
-        NewsCursor cursor = NewsCursor.decode(cursorValue);
+        if (cursorValue == null || cursorValue.isBlank()) {
+            return newsListCache.getOrLoad(category, block, () -> load(category, block, NewsCursor.first()));
+        }
+        return load(category, block, NewsCursor.decode(cursorValue));
+    }
+
+    private CursorResponse<NewsResponse> load(Category category, Block block, NewsCursor cursor) {
         List<NewsListRow> rows = findRows(category, block, cursor);
 
         boolean hasNext = rows.size() > PAGE_SIZE;

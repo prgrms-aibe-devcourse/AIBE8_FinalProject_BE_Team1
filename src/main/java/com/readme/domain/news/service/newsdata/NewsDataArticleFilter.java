@@ -1,4 +1,4 @@
-package com.readme.domain.news.service;
+package com.readme.domain.news.service.newsdata;
 
 import static com.readme.domain.news.enums.NewsDataSkipReason.*;
 

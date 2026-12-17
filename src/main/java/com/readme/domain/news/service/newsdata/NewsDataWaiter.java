@@ -1,4 +1,4 @@
-package com.readme.domain.news.service;
+package com.readme.domain.news.service.newsdata;
 
 import java.time.Duration;
 import java.time.LocalDateTime;

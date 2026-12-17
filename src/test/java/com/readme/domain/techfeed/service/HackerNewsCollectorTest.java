@@ -8,7 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.dto.CollectResult;
-import com.readme.domain.news.service.NewsDataClient;
+import com.readme.domain.news.service.newsdata.NewsDataClient;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnTopRank;
 import com.readme.domain.techfeed.entity.HnItem;

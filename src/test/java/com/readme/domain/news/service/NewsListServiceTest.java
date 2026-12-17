@@ -16,14 +16,18 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @Transactional
@@ -39,6 +43,12 @@ class NewsListServiceTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
     private LocalDateTime realtimeBase;
 
     @BeforeEach
@@ -46,6 +56,7 @@ class NewsListServiceTest {
         jdbcTemplate.update("DELETE FROM news_tag");
         jdbcTemplate.update("DELETE FROM article_category");
         jdbcTemplate.update("DELETE FROM news_article");
+        redisTemplate.delete(redisTemplate.keys("news:list:*"));
         realtimeBase = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
                 .truncatedTo(ChronoUnit.SECONDS)
                 .minusHours(1);
@@ -180,6 +191,66 @@ class NewsListServiceTest {
         assertThat(response.items()).isEmpty();
         assertThat(response.hasNext()).isFalse();
         assertThat(response.nextCursor()).isNull();
+    }
+
+    @Test
+    void 첫_페이지를_부르면_카테고리와_블록_키로_10분_이하_TTL_캐시가_생긴다() {
+        news(NEWS_BASE, Category.AI);
+
+        newsListService.getNews(Category.AI, Block.NEWS, null);
+
+        Long ttl = redisTemplate.getExpire("news:list:AI:NEWS", TimeUnit.SECONDS);
+        assertThat(redisTemplate.hasKey("news:list:AI:NEWS")).isTrue();
+        assertThat(ttl).isPositive().isLessThanOrEqualTo(600L);
+    }
+
+    @Test
+    void 캐시가_있으면_그_뒤에_넣은_기사는_첫_페이지에_보이지_않는다() {
+        long cachedArticle = news(NEWS_BASE, Category.AI);
+        newsListService.getNews(Category.AI, Block.NEWS, null);
+        news(NEWS_BASE.plusMinutes(1), Category.AI);
+
+        CursorResponse<NewsResponse> response = newsListService.getNews(Category.AI, Block.NEWS, null);
+
+        assertThat(ids(response)).containsExactly(cachedArticle);
+    }
+
+    @Test
+    void 실시간_블록과_뉴스_블록은_서로_다른_키에_캐시된다() {
+        long newsArticle = news(NEWS_BASE, Category.AI);
+        long realtimeArticle = realtime(NewsFeed.ETODAY, realtimeBase);
+
+        CursorResponse<NewsResponse> newsBlock = newsListService.getNews(Category.AI, Block.NEWS, null);
+        CursorResponse<NewsResponse> realtimeBlock = newsListService.getNews(Category.AI, Block.REALTIME, null);
+
+        assertThat(redisTemplate.keys("news:list:*"))
+                .containsExactlyInAnyOrder("news:list:AI:NEWS", "news:list:AI:REALTIME");
+        assertThat(ids(newsBlock)).containsExactly(newsArticle);
+        assertThat(ids(realtimeBlock)).containsExactly(realtimeArticle);
+    }
+
+    @Test
+    void 커서가_있는_호출은_캐시_키를_만들지_않는다() {
+        newsArticles(21);
+        String nextCursor =
+                newsListService.getNews(Category.AI, Block.NEWS, null).nextCursor();
+        redisTemplate.delete(redisTemplate.keys("news:list:*"));
+
+        newsListService.getNews(Category.AI, Block.NEWS, nextCursor);
+
+        assertThat(redisTemplate.keys("news:list:*")).isEmpty();
+    }
+
+    @Test
+    void 캐시_값이_깨졌으면_DB_결과를_주고_정상_값으로_덮어쓴다() {
+        long articleId = news(NEWS_BASE, Category.AI);
+        redisTemplate.opsForValue().set("news:list:AI:NEWS", "{broken");
+
+        CursorResponse<NewsResponse> response = newsListService.getNews(Category.AI, Block.NEWS, null);
+
+        JsonNode stored = jsonMapper.readTree(redisTemplate.opsForValue().get("news:list:AI:NEWS"));
+        assertThat(ids(response)).containsExactly(articleId);
+        assertThat(stored.get("items").get(0).get("id").asLong()).isEqualTo(articleId);
     }
 
     @Test
