@@ -44,6 +44,9 @@ public class SourceService {
         if (sourceRepository.existsByUrl(request.getUrl().strip())) {
             throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
         }
+        if (sourceRepository.existsByName(request.getName().strip())) {
+            throw new BusinessException(ErrorCode.SOURCE_NAME_DUPLICATED_EXCEPTION);
+        }
 
         String collectorKey = request.getCollectorKey();
         if (collectorKey != null && sourceRepository.existsByCollectorKey(collectorKey)) {
