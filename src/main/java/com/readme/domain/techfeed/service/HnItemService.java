@@ -1,20 +1,17 @@
 package com.readme.domain.techfeed.service;
 
+import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
 import com.readme.domain.techfeed.dto.HnTopRank;
 import com.readme.domain.techfeed.dto.response.HnItemResponse;
 import com.readme.domain.techfeed.entity.HnItem;
+import com.readme.domain.techfeed.entity.HnItemTag;
 import com.readme.domain.techfeed.mapper.HnItemMapper;
 import com.readme.domain.techfeed.repository.HnItemRepository;
+import com.readme.domain.techfeed.repository.HnItemTagRepository;
 import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
@@ -29,6 +26,8 @@ public class HnItemService {
     private static final int LATEST_ITEM_COUNT = 50;
 
     private final HnItemRepository hnItemRepository;
+    private final HnItemTagRepository hnItemTagRepository;
+    private final KeywordService keywordService;
     private final HnItemMapper hnItemMapper;
 
     public List<HnItemResponse> getTopItems() {
@@ -70,6 +69,7 @@ public class HnItemService {
         hnIds.addAll(itemsByHnId.keySet());
         Set<Long> existingHnIds = updateExistingTopRanks(hnIds, topRanksByHnId);
         List<HnItem> savedItems = saveNewItems(itemsByHnId, existingHnIds, topRanksByHnId);
+        saveKeywordTags(savedItems);
 
         return new HnItemSaveResult(savedItems.size(), newItems.size() - savedItems.size());
     }
@@ -86,6 +86,11 @@ public class HnItemService {
         if (latestIds.isEmpty()) {
             return 0;
         }
+        // [구현] 글을 지우기 전에, 지울 글에 달린 태그를 먼저 지운다 (#196)
+
+        //  - 1번에서 HnItemTagRepository에 만든 메서드를 latestIds로 부른다
+        //  - 왜 먼저? hn_item_tag.hn_item_id가 FK라서, 태그가 남은 글을 지우면 DB가 거부한다
+        //  - 아래 글 삭제도 벌크 DELETE라 JPA cascade가 돌지 않는다. 그래서 직접 지워야 한다
         return hnItemRepository.deleteAllByTopRankIsNullAndIdNotIn(latestIds);
     }
 
@@ -117,5 +122,13 @@ public class HnItemService {
                         item.hnId(), item.title(), item.link(), item.postedAt(), topRanksByHnId.get(item.hnId())))
                 .toList();
         return hnItemRepository.saveAll(newItems);
+    }
+
+    private void saveKeywordTags(List<HnItem> items) {
+        List<HnItemTag> tags = items.stream()
+                .flatMap(item -> keywordService.match(item.getTitle(), "").keywordIds().stream()
+                        .map(keywordId -> new HnItemTag(item, keywordId)))
+                .toList();
+        hnItemTagRepository.saveAll(tags);
     }
 }
