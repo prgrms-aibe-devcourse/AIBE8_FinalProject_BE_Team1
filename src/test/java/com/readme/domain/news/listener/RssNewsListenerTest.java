@@ -10,15 +10,22 @@ import static org.mockito.Mockito.verify;
 
 import com.readme.domain.collect.dto.CollectCompletedEvent;
 import com.readme.domain.collect.enums.SourceDomain;
+import com.readme.domain.news.dto.response.NewsResponse;
+import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.service.NewsArticleService;
+import com.readme.domain.news.service.NewsListService;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -39,6 +47,7 @@ class RssNewsListenerTest {
     private static final LocalDateTime PUBLISHED_AT = LocalDateTime.of(2026, 12, 16, 9, 0);
     private static final String ETODAY_TITLE = "오픈AI, 새 모델 공개";
     private static final String TECHCRUNCH_TITLE = "Apple said it will ship a new laptop";
+    private static final String NO_KEYWORD_TITLE = "오늘 전국 대체로 맑음";
 
     @Autowired
     private ApplicationEventPublisher eventPublisher;
@@ -46,11 +55,22 @@ class RssNewsListenerTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    @Autowired
+    private NewsListService newsListService;
+
     @MockitoSpyBean
     private NewsArticleService newsArticleService;
 
     private final List<Long> sourceIds = new ArrayList<>();
     private final List<Long> articleIds = new ArrayList<>();
+
+    @BeforeEach
+    void deleteListCache() {
+        redisTemplate.delete(redisTemplate.keys("news:list:*"));
+    }
 
     @AfterEach
     void deleteData() {
@@ -147,6 +167,102 @@ class RssNewsListenerTest {
         assertThat(output).contains("RSS 뉴스 등록 중단 sourceId=" + MISSING_SOURCE_ID);
     }
 
+    @Test
+    void 새_기사가_저장되면_실시간_목록_캐시_6개만_지우고_뉴스_블록_캐시는_남긴다() {
+        long sourceId = insertSource(SourceDomain.NEWS);
+        long etoday = insertArticle(sourceId, ETODAY_TITLE, "https://www.etoday.co.kr/news/1");
+        fillListCache();
+
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of(etoday)));
+
+        assertThat(redisTemplate.keys("news:list:*")).containsExactlyInAnyOrderElementsOf(listKeys(Block.NEWS));
+    }
+
+    @Test
+    void 이미_등록된_기사만_오면_캐시를_지우지_않는다(CapturedOutput output) {
+        long sourceId = insertSource(SourceDomain.NEWS);
+        long etoday = insertArticle(sourceId, ETODAY_TITLE, "https://www.etoday.co.kr/news/1");
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of(etoday)));
+        fillListCache();
+
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of(etoday)));
+
+        assertThat(output).contains("RSS 뉴스 등록 sourceId=" + sourceId + " 저장=0 건너뜀=1 제외=0 언론사없음=0 실패=0");
+        assertThat(redisTemplate.keys("news:list:*")).containsExactlyInAnyOrderElementsOf(allListKeys());
+    }
+
+    @Test
+    void 키워드가_걸리지_않아_제외된_기사만_오면_캐시를_지우지_않는다(CapturedOutput output) {
+        long sourceId = insertSource(SourceDomain.NEWS);
+        long excluded = insertArticle(sourceId, NO_KEYWORD_TITLE, "https://www.etoday.co.kr/news/1");
+        fillListCache();
+
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of(excluded)));
+
+        assertThat(output).contains("RSS 뉴스 등록 sourceId=" + sourceId + " 저장=0 건너뜀=0 제외=1 언론사없음=0 실패=0");
+        assertThat(redisTemplate.keys("news:list:*")).containsExactlyInAnyOrderElementsOf(allListKeys());
+    }
+
+    @Test
+    void 뉴스가_아닌_출처의_이벤트는_캐시를_지우지_않는다() {
+        long sourceId = insertSource(SourceDomain.TECH_BLOG);
+        long articleId = insertArticle(sourceId, ETODAY_TITLE, "https://www.etoday.co.kr/news/1");
+        fillListCache();
+
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of(articleId)));
+
+        assertThat(redisTemplate.keys("news:list:*")).containsExactlyInAnyOrderElementsOf(allListKeys());
+    }
+
+    @Test
+    void 새_글_목록이_빈_이벤트는_캐시를_지우지_않는다() {
+        long sourceId = insertSource(SourceDomain.NEWS);
+        fillListCache();
+
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of()));
+
+        assertThat(redisTemplate.keys("news:list:*")).containsExactlyInAnyOrderElementsOf(allListKeys());
+    }
+
+    @Test
+    void 캐시된_실시간_첫_페이지도_새_기사_저장_뒤에는_새_기사를_보여_준다() {
+        long sourceId = insertSource(SourceDomain.NEWS);
+        LocalDateTime recent = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
+                .truncatedTo(ChronoUnit.SECONDS)
+                .minusMinutes(10);
+        long etoday = insertArticle(sourceId, ETODAY_TITLE, "https://www.etoday.co.kr/news/1", recent);
+        List<Long> before = realtimeFirstPageIds(Category.AI);
+
+        eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.of(etoday)));
+
+        assertThat(before).doesNotContain(etoday);
+        assertThat(realtimeFirstPageIds(Category.AI)).contains(etoday);
+    }
+
+    private void fillListCache() {
+        for (String key : allListKeys()) {
+            redisTemplate.opsForValue().set(key, "cached");
+        }
+    }
+
+    private List<String> allListKeys() {
+        List<String> keys = new ArrayList<>(listKeys(Block.REALTIME));
+        keys.addAll(listKeys(Block.NEWS));
+        return keys;
+    }
+
+    private List<String> listKeys(Block block) {
+        return Arrays.stream(Category.values())
+                .map(category -> "news:list:" + category.name() + ":" + block.name())
+                .toList();
+    }
+
+    private List<Long> realtimeFirstPageIds(Category category) {
+        return newsListService.getNews(category, Block.REALTIME, null).items().stream()
+                .map(NewsResponse::id)
+                .toList();
+    }
+
     private long insertSource(SourceDomain domain) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(
@@ -166,6 +282,10 @@ class RssNewsListenerTest {
     }
 
     private long insertArticle(long sourceId, String title, String link) {
+        return insertArticle(sourceId, title, link, PUBLISHED_AT);
+    }
+
+    private long insertArticle(long sourceId, String title, String link, LocalDateTime publishedAt) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(
                 connection -> {
@@ -177,7 +297,7 @@ class RssNewsListenerTest {
                     statement.setString(2, UUID.randomUUID().toString());
                     statement.setString(3, title);
                     statement.setString(4, link);
-                    statement.setObject(5, PUBLISHED_AT);
+                    statement.setObject(5, publishedAt);
                     return statement;
                 },
                 keyHolder);

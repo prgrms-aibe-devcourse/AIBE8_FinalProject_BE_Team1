@@ -37,6 +37,9 @@ class NewsListCacheDisabledTest {
     @Autowired
     private StringRedisTemplate redisTemplate;
 
+    @Autowired
+    private NewsListCache newsListCache;
+
     @BeforeEach
     void setUp() {
         jdbcTemplate.update("DELETE FROM news_tag");
@@ -57,6 +60,17 @@ class NewsListCacheDisabledTest {
 
         assertThat(ids).containsExactly(newer, older);
         assertThat(redisTemplate.keys("news:list:*")).isEmpty();
+    }
+
+    @Test
+    void 캐시가_꺼져_있으면_evict를_불러도_키를_지우지_않는다() {
+        redisTemplate.opsForValue().set("news:list:AI:REALTIME", "cached");
+        redisTemplate.opsForValue().set("news:list:ETC:REALTIME", "cached");
+
+        newsListCache.evict(Block.REALTIME);
+
+        assertThat(redisTemplate.keys("news:list:*"))
+                .containsExactlyInAnyOrder("news:list:AI:REALTIME", "news:list:ETC:REALTIME");
     }
 
     private long news(LocalDateTime publishedAt) {
