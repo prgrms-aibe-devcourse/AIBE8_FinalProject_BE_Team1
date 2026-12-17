@@ -46,6 +46,11 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
         log.info("종료 세션 ID : {}, status : {}", session.getId(), status);
         Long memberId = (Long) session.getAttributes().get("memberId");
         omokSessionRepository.deleteByMemberId(memberId, session);
+
+        // 이 회원의 연결이 하나도 안 남았을 때만
+        if (omokSessionRepository.findByMemberId(memberId).isEmpty()) {
+            omokMatchService.cancel(memberId);
+        }
     }
 
     @Override
