@@ -43,9 +43,14 @@ public class ArticleService {
         return articleRepository.save(articleMapper.toEntity(request)).getId();
     }
 
+    @Transactional
+    public int deleteArticles(List<Long> articleIds) {
+        if (articleIds.isEmpty()) return 0;
+        return articleRepository.deleteAllByIds(articleIds);
+    }
+
     public List<ArticleContent> findArticleContents(List<Long> articleIds) {
         if (articleIds.isEmpty()) return List.of();
-
         return articleMapper.toContentList(articleRepository.findAllById(articleIds));
     }
 
@@ -55,7 +60,6 @@ public class ArticleService {
 
     public Set<String> findSavedGuids(Long sourceId, List<String> guids) {
         if (guids.isEmpty()) return Set.of();
-
         return articleRepository.findSavedGuids(sourceId, guids);
     }
 
