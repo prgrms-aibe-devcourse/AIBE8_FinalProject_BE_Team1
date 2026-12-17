@@ -13,6 +13,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(indexes = @Index(name = "idx_collect_log_last_success", columnList = "source_id, status, started_at"))
 public class CollectLog extends BaseEntity {
 
     @Id
