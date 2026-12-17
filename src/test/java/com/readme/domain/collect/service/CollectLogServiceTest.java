@@ -91,7 +91,7 @@ class CollectLogServiceTest {
 
     private Source saveSource() {
         Source source = sourceRepository.save(new Source(
-                "테스트 출처",
+                "테스트 출처 " + UUID.randomUUID(),
                 "https://news.example.com/" + UUID.randomUUID() + "/api",
                 SourceFormat.API,
                 SourceDomain.NEWS,

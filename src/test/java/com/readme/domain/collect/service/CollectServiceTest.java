@@ -406,7 +406,7 @@ class CollectServiceTest {
     private Source saveSource(SourceFormat format, Integer dailyLimit, String collectorKey) {
         String url = "https://blog.example.com/" + UUID.randomUUID() + "/rss";
         Source source = sourceRepository.save(new Source(
-                "테스트 출처",
+                "테스트 출처 " + UUID.randomUUID(),
                 url,
                 format,
                 SourceDomain.TECH_BLOG,

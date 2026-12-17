@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SourceService {
 
     private static final String URL_UNIQUE_KEY = "uk_source_url";
+    private static final String NAME_UNIQUE_KEY = "uk_source_name";
     private static final String COLLECTOR_KEY_UNIQUE_KEY = "uk_source_collector_key";
 
     private final SourceRepository sourceRepository;
@@ -59,6 +60,9 @@ public class SourceService {
         } catch (DataIntegrityViolationException e) {
             if (isDuplicate(e, URL_UNIQUE_KEY)) {
                 throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+            }
+            if (isDuplicate(e, NAME_UNIQUE_KEY)) {
+                throw new BusinessException(ErrorCode.SOURCE_NAME_DUPLICATED_EXCEPTION);
             }
             if (isDuplicate(e, COLLECTOR_KEY_UNIQUE_KEY)) {
                 throw new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
