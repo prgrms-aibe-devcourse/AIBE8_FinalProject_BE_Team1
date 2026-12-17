@@ -1,4 +1,4 @@
-package com.readme.domain.news.service;
+package com.readme.domain.news.service.newsdata;
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.api.QuotaDecision;

@@ -1,4 +1,4 @@
-package com.readme.domain.news.service;
+package com.readme.domain.news.service.newsdata;
 
 import com.readme.domain.news.dto.NewsDataQuery;
 import com.readme.domain.news.dto.NewsDataResponse;

@@ -11,7 +11,7 @@ import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.job.dto.CollectedHnJobPosting;
 import com.readme.domain.job.entity.HnJobPosting;
 import com.readme.domain.job.repository.HnJobPostingRepository;
-import com.readme.domain.news.service.NewsDataClient;
+import com.readme.domain.news.service.newsdata.NewsDataClient;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.LocalDate;
