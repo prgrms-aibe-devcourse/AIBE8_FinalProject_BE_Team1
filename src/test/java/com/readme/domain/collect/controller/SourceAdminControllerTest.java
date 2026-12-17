@@ -5,13 +5,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.readme.domain.collect.api.ApiCollectContext;
+import com.readme.domain.collect.api.ApiCollector;
+import com.readme.domain.collect.dto.CollectResult;
 import com.readme.domain.collect.repository.SourceRepository;
 import com.readme.global.security.JwtProvider;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -186,7 +191,7 @@ class SourceAdminControllerTest {
     void 등록된_키로_API_출처를_등록하면_201과_새_출처_id를_준다() throws Exception {
         // given
         String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("API", ", \"collectorKey\": \"NEWSDATA\", \"dailyLimit\": 200");
+        String body = formatJson("API", ", \"collectorKey\": \"" + FakeApiCollector.KEY + "\", \"dailyLimit\": 200");
 
         // when
         ResultActions result = createSource(accessToken, body);
@@ -287,6 +292,52 @@ class SourceAdminControllerTest {
         result.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_URL_DUPLICATED_EXCEPTION"));
     }
 
+    @Test
+    void 같은_수집기_키로_URL만_다른_API_출처를_등록하면_409와_중복_오류를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String extraFields = ", \"collectorKey\": \"" + FakeApiCollector.KEY + "\"";
+        createSource(accessToken, formatJson("API", extraFields)).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, formatJson("API", extraFields));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 수집기 키입니다."));
+    }
+
+    @Test
+    void 수집기_키가_없는_RSS_출처는_URL이_다르면_여러_개_등록된다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        createSource(accessToken, formatJson("RSS_2_0", "")).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, formatJson("RSS_2_0", ""));
+
+        // then
+        result.andExpect(status().isCreated()).andExpect(jsonPath("$.sourceId").isNumber());
+    }
+
+    @Test
+    void 수집기_키_사전_확인을_통과해도_DB_유니크_키가_막으면_같은_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String extraFields = ", \"collectorKey\": \"" + FakeApiCollector.KEY + "\"";
+        createSource(accessToken, formatJson("API", extraFields)).andExpect(status().isCreated());
+        doReturn(false).when(sourceRepository).existsByCollectorKey(FakeApiCollector.KEY);
+
+        // when
+        ResultActions result = createSource(accessToken, formatJson("API", extraFields));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 수집기 키입니다."));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -317,5 +368,29 @@ class SourceAdminControllerTest {
                 {"name": "테스트 출처", "url": "%s", "format": "RSS_2_0",
                  "domain": "NEWS", "collectCron": "0 0 * * * *"}
                 """.formatted(url);
+    }
+
+    @TestConfiguration
+    static class FakeApiCollectorConfig {
+
+        @Bean
+        FakeApiCollector fakeApiCollector() {
+            return new FakeApiCollector();
+        }
+    }
+
+    static class FakeApiCollector implements ApiCollector {
+
+        static final String KEY = "TEST_API";
+
+        @Override
+        public String collectorKey() {
+            return KEY;
+        }
+
+        @Override
+        public CollectResult collect(ApiCollectContext context) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

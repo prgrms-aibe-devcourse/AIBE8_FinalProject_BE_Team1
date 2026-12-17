@@ -9,4 +9,6 @@ public interface SourceRepository extends JpaRepository<Source, Long> {
     List<Source> findAllByEnabledTrue();
 
     boolean existsByUrl(String url);
+
+    boolean existsByCollectorKey(String collectorKey);
 }

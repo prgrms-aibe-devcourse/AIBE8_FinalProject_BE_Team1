@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SourceService {
 
     private static final String URL_UNIQUE_KEY = "uk_source_url";
+    private static final String COLLECTOR_KEY_UNIQUE_KEY = "uk_source_collector_key";
 
     private final SourceRepository sourceRepository;
     private final SourceMapper sourceMapper;
@@ -38,15 +39,27 @@ public class SourceService {
 
     @Transactional
     public SourceCreateResponse createSource(SourceCreateRequest request) {
+
         validateFormatFields(request);
         if (sourceRepository.existsByUrl(request.getUrl().strip())) {
             throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
         }
+
+        String collectorKey = request.getCollectorKey();
+        if (collectorKey != null && sourceRepository.existsByCollectorKey(collectorKey)) {
+            throw new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
+        }
+
         Source source = sourceMapper.toEntity(request);
         try {
             sourceRepository.saveAndFlush(source);
         } catch (DataIntegrityViolationException e) {
-            if (isUrlDuplicate(e)) throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+            if (isDuplicate(e, URL_UNIQUE_KEY)) {
+                throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+            }
+            if (isDuplicate(e, COLLECTOR_KEY_UNIQUE_KEY)) {
+                throw new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
+            }
             throw e;
         }
         return sourceMapper.toCreateResponse(source);
@@ -74,9 +87,9 @@ public class SourceService {
         if (!errors.isEmpty()) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION, errors);
     }
 
-    private boolean isUrlDuplicate(DataIntegrityViolationException e) {
+    private boolean isDuplicate(DataIntegrityViolationException e, String uniqueKey) {
         return e.getCause() instanceof ConstraintViolationException cause
                 && cause.getConstraintName() != null
-                && cause.getConstraintName().endsWith(URL_UNIQUE_KEY);
+                && cause.getConstraintName().endsWith(uniqueKey);
     }
 }

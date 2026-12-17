@@ -5,11 +5,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
-import com.readme.domain.techfeed.dto.RankedHnItem;
+import com.readme.domain.techfeed.dto.HnTopRank;
 import com.readme.domain.techfeed.entity.HnItem;
 import com.readme.domain.techfeed.repository.HnItemRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 class HnItemServiceTest {
 
     // HnItemService의 최신 목록 개수와 같다
-    private static final int LATEST_ITEM_COUNT = 30;
+    private static final int LATEST_ITEM_COUNT = 50;
     private static final LocalDateTime POSTED_AT = LocalDateTime.of(2026, 12, 7, 9, 0);
 
     @Autowired
@@ -37,7 +38,7 @@ class HnItemServiceTest {
 
     @Test
     void 새_글을_저장하면_저장_건수와_순위가_돌아온다() {
-        HnItemSaveResult result = hnItemService.createItems(top(800001L, 800002L), List.of(collected(800003L)));
+        HnItemSaveResult result = hnItemService.createItems(ranks(800001L, 800002L), items(800001L, 800002L, 800003L));
         flushAndClear();
 
         assertThat(result).isEqualTo(new HnItemSaveResult(3, 0));
@@ -69,19 +70,20 @@ class HnItemServiceTest {
         hnItemService.createItems(List.of(), List.of(collected(800021L)));
         flushAndClear();
 
-        HnItemSaveResult result = hnItemService.createItems(top(800021L), List.of());
+        // 수집기는 이미 저장한 글의 상세를 부르지 않아서 새 글 목록 없이 순위만 넘긴다
+        HnItemSaveResult result = hnItemService.createItems(ranks(800021L), List.of());
         flushAndClear();
 
-        assertThat(result).isEqualTo(new HnItemSaveResult(0, 1));
+        assertThat(result).isEqualTo(new HnItemSaveResult(0, 0));
         assertThat(getItem(800021L).getTopRank()).isEqualTo(1);
     }
 
     @Test
     void 인기글_순위에서_빠진_글은_순위가_비워진다() {
-        hnItemService.createItems(top(800031L, 800032L), List.of());
+        hnItemService.createItems(ranks(800031L, 800032L), items(800031L, 800032L));
         flushAndClear();
 
-        hnItemService.createItems(top(800032L, 800033L), List.of());
+        hnItemService.createItems(ranks(800032L, 800033L), items(800033L));
         flushAndClear();
 
         assertThat(getItem(800031L).getTopRank()).isNull();
@@ -90,8 +92,8 @@ class HnItemServiceTest {
     }
 
     @Test
-    void 인기글과_최신글에_모두_있는_글은_한_건만_저장되고_순위를_가진다() {
-        HnItemSaveResult result = hnItemService.createItems(top(800041L), List.of(collected(800041L)));
+    void 새_글_목록에_같은_hnId가_두_번_있으면_한_건만_저장되고_중복으로_센다() {
+        HnItemSaveResult result = hnItemService.createItems(ranks(800041L), items(800041L, 800041L));
         flushAndClear();
 
         assertThat(result).isEqualTo(new HnItemSaveResult(1, 1));
@@ -101,7 +103,7 @@ class HnItemServiceTest {
 
     @Test
     void 인기글_목록이_비어_있으면_기존_순위를_그대로_둔다() {
-        hnItemService.createItems(top(800051L), List.of());
+        hnItemService.createItems(ranks(800051L), items(800051L));
         flushAndClear();
 
         hnItemService.createItems(List.of(), List.of(collected(800052L)));
@@ -113,7 +115,7 @@ class HnItemServiceTest {
     @Test
     void 인기글_자리가_비어도_받은_순위를_그대로_저장한다() {
         hnItemService.createItems(
-                List.of(new RankedHnItem(1, collected(800081L)), new RankedHnItem(3, collected(800083L))), List.of());
+                List.of(new HnTopRank(800081L, 1), new HnTopRank(800083L, 3)), items(800081L, 800083L));
         flushAndClear();
 
         assertThat(getItem(800081L).getTopRank()).isEqualTo(1);
@@ -158,7 +160,7 @@ class HnItemServiceTest {
     }
 
     @Test
-    void 정리할_때_최신_30개_안의_글은_순위가_없어도_남는다() {
+    void 정리할_때_최신_50개_안의_글은_순위가_없어도_남는다() {
         hnItemRepository.deleteAllInBatch();
         saveItems(800201L, LATEST_ITEM_COUNT);
         flushAndClear();
@@ -171,7 +173,7 @@ class HnItemServiceTest {
     }
 
     @Test
-    void 정리할_때_순위도_없고_최신_30개에도_없는_글은_지워진다() {
+    void 정리할_때_순위도_없고_최신_50개에도_없는_글은_지워진다() {
         hnItemRepository.deleteAllInBatch();
         saveItems(800301L, LATEST_ITEM_COUNT + 1);
         flushAndClear();
@@ -202,10 +204,14 @@ class HnItemServiceTest {
     }
 
     // 넘긴 순서대로 1위부터 순위를 붙인다
-    private List<RankedHnItem> top(Long... hnIds) {
+    private List<HnTopRank> ranks(Long... hnIds) {
         return IntStream.range(0, hnIds.length)
-                .mapToObj(index -> new RankedHnItem(index + 1, collected(hnIds[index])))
+                .mapToObj(index -> new HnTopRank(hnIds[index], index + 1))
                 .toList();
+    }
+
+    private List<CollectedHnItem> items(Long... hnIds) {
+        return Arrays.stream(hnIds).map(this::collected).toList();
     }
 
     private CollectedHnItem collected(Long hnId) {

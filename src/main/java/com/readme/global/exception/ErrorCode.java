@@ -50,6 +50,8 @@ public enum ErrorCode {
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
     OMOK_ALREADY_PLACED_EXCEPTION(HttpStatus.CONFLICT, "이미 돌이 있는 자리입니다."),
     OMOK_NOTHING_TO_UNDO_EXCEPTION(HttpStatus.CONFLICT, "무를 수가 없습니다."),
+    OMOK_ALREADY_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "이미 대국 중입니다."),
+    OMOK_ALREADY_WAITING_EXCEPTION(HttpStatus.CONFLICT, "이미 대기열에서 대기 중입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
@@ -58,6 +60,7 @@ public enum ErrorCode {
     SOURCE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "출처를 찾을 수 없습니다."),
     SOURCE_DISABLED_EXCEPTION(HttpStatus.BAD_REQUEST, "꺼진 출처는 수집할 수 없습니다."),
     SOURCE_URL_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 출처 URL입니다."),
+    SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 수집기 키입니다."),
 
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
