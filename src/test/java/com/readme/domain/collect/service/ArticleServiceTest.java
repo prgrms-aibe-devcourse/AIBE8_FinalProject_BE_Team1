@@ -175,6 +175,22 @@ class ArticleServiceTest {
     }
 
     @Test
+    void 받은_ID의_글만_지우고_실제로_지운_수를_돌려준다() {
+        // given
+        Long firstId = articleService.saveWithoutDuplicateCheck(request("guid-1", "첫 제목"));
+        Long secondId = articleService.saveWithoutDuplicateCheck(request("guid-2", "둘째 제목"));
+        articleService.saveWithoutDuplicateCheck(request("guid-3", "남는 제목"));
+
+        // when
+        int deleted = articleService.deleteArticles(List.of(firstId, secondId, -1L));
+
+        // then
+        assertThat(deleted).isEqualTo(2);
+        assertThat(articleService.findSavedGuids(SOURCE_ID, List.of("guid-1", "guid-2", "guid-3")))
+                .containsExactly("guid-3");
+    }
+
+    @Test
     void 같은_링크의_글이_있으면_true를_돌려준다() {
         articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
 
