@@ -62,4 +62,9 @@ public class OmokMatchService {
         // 2명 미만이면 기다리기
         return Optional.empty();
     }
+
+    @Synchronized
+    public void cancel(Long memberId) {
+        omokMatchRepository.removeWaiting(memberId);
+    }
 }

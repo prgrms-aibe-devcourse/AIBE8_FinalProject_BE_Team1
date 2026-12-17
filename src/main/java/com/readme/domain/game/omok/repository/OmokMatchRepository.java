@@ -29,4 +29,8 @@ public class OmokMatchRepository {
     public Long getWaitingMember() {
         return waiting.poll();
     }
+
+    public void removeWaiting(Long memberId) {
+        waiting.remove(memberId);
+    }
 }

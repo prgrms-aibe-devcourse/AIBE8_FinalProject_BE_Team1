@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,8 +26,8 @@ class OmokWebSocketHandlerTest {
 
     private final OmokSessionRepository omokSessionRepository = new OmokSessionRepository();
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
-    private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, new OmokMatchRepository());
+    private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
+    private final OmokMatchService omokMatchService = new OmokMatchService(omokGameRepository, omokMatchRepository);
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final OmokWebSocketHandler handler =
             new OmokWebSocketHandler(omokSessionRepository, omokMatchService, jsonMapper);
@@ -39,6 +40,11 @@ class OmokWebSocketHandlerTest {
         when(session.getAttributes()).thenReturn(attributes);
         handler.afterConnectionEstablished(session);
         return session;
+    }
+
+    // 같은 회원이 다른 탭으로 한 번 더 접속한다 (연결 목록은 새 연결로 바뀐다)
+    private WebSocketSession connectAgain(WebSocketSession oldSession) throws Exception {
+        return connect((Long) oldSession.getAttributes().get("memberId"));
     }
 
     // 그 연결로 보낸 편지 하나를 꺼낸다
@@ -86,5 +92,34 @@ class OmokWebSocketHandlerTest {
         assertThat(sentTo(seven)).isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\"}");
         assertThat(sentTo(twelve))
                 .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\"}");
+    }
+
+    // ===== 연결 끊김: 대기 중에 나가면 줄에서 빠진다 (#193) =====
+
+    @Test
+    void 옛_탭이_늦게_끊겨도_새_탭의_대기는_남는다() throws Exception {
+        // 7번이 탭 A로 접속 → 탭 B로 다시 접속해 MATCH → 그 뒤에 탭 A가 끊긴다
+        WebSocketSession tabA = connect(7L);
+        WebSocketSession tabB = connectAgain(tabA);
+        handler.handleTextMessage(tabB, MATCH);
+
+        handler.afterConnectionClosed(tabA, CloseStatus.NORMAL);
+
+        assertThat(omokMatchRepository.isWaiting(7L)).isTrue();
+    }
+
+    @Test
+    void 대기_중에_연결이_끊기면_다음_사람은_혼자_기다린다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.afterConnectionClosed(seven, CloseStatus.NORMAL);
+
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(twelve, MATCH);
+
+        // 끊긴 7번과 판이 만들어지지 않는다
+        assertThat(omokMatchRepository.isWaiting(7L)).isFalse();
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+        verify(twelve, never()).sendMessage(any());
     }
 }

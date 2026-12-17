@@ -1,6 +1,7 @@
 package com.readme.domain.game.omok.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.readme.domain.game.omok.repository.OmokGameRepository;
@@ -84,6 +85,23 @@ class OmokMatchServiceTest {
         assertThat(omokGameRepository.findById(gameId)).isPresent();
         assertThat(omokGameRepository.findGameIdByMemberId(7L)).contains(gameId);
         assertThat(omokGameRepository.findGameIdByMemberId(12L)).contains(gameId);
+    }
+
+    // ===== 취소: 대기 중에 나가면 줄에서 빠진다 =====
+
+    @Test
+    void 대기_목록에_없는_회원을_취소해도_에러가_나지_않는다() {
+        assertThatCode(() -> omokMatchService.cancel(7L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 취소한_회원은_다음_사람과_매칭되지_않는다() {
+        omokMatchService.match(7L);
+
+        omokMatchService.cancel(7L);
+
+        assertThat(omokMatchService.match(12L)).isEmpty();
+        assertThat(omokMatchRepository.isWaiting(7L)).isFalse();
     }
 
     // ===== 동시성: 여러 명이 한꺼번에 눌러도 한 사람은 판 하나에만 =====
