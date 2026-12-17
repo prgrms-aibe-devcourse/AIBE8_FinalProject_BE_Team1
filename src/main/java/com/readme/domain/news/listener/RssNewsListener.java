@@ -9,9 +9,11 @@ import com.readme.domain.collect.enums.SourceDomain;
 import com.readme.domain.collect.service.ArticleService;
 import com.readme.domain.collect.service.SourceService;
 import com.readme.domain.news.dto.NewsArticleCreateResult;
+import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.NewsFeed;
 import com.readme.domain.news.mapper.NewsMapper;
 import com.readme.domain.news.service.NewsArticleService;
+import com.readme.domain.news.service.NewsListCache;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +31,7 @@ public class RssNewsListener {
     private final ArticleService articleService;
     private final NewsArticleService newsArticleService;
     private final NewsMapper newsMapper;
+    private final NewsListCache newsListCache;
 
     @EventListener
     public void handle(CollectCompletedEvent event) {
@@ -69,6 +72,10 @@ public class RssNewsListener {
                 log.warn("뉴스 기사 등록 실패 articleId={}", content.id(), e);
                 failed++;
             }
+        }
+
+        if (counts.getOrDefault(SAVED, 0) > 0) {
+            newsListCache.evict(Block.REALTIME);
         }
 
         log.info(

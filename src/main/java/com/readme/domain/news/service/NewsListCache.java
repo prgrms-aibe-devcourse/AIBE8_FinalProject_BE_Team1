@@ -4,6 +4,8 @@ import com.readme.domain.news.dto.response.NewsResponse;
 import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
 import com.readme.global.response.CursorResponse;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +47,22 @@ public class NewsListCache {
         write(key, loaded);
 
         return loaded;
+    }
+
+    public void evict(Block block) {
+        if (!properties.enabled()) {
+            return;
+        }
+
+        List<String> keys = Arrays.stream(Category.values())
+                .map(category -> keyOf(category, block))
+                .toList();
+
+        try {
+            redisTemplate.delete(keys);
+        } catch (DataAccessException e) {
+            log.warn("뉴스 목록 캐시 삭제 실패 block={}", block, e);
+        }
     }
 
     private CursorResponse<NewsResponse> read(String key) {
