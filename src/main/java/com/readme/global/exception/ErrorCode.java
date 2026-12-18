@@ -52,6 +52,8 @@ public enum ErrorCode {
     OMOK_NOTHING_TO_UNDO_EXCEPTION(HttpStatus.CONFLICT, "무를 수가 없습니다."),
     OMOK_ALREADY_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "이미 대국 중입니다."),
     OMOK_ALREADY_WAITING_EXCEPTION(HttpStatus.CONFLICT, "이미 대기열에서 대기 중입니다."),
+    OMOK_NOT_PLAYER_EXCEPTION(HttpStatus.FORBIDDEN, "게임에 참여하지 않은 플레이어입니다."),
+    OMOK_NOT_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "대국 중이 아닙니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
