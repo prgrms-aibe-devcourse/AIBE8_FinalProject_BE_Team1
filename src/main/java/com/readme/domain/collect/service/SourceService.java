@@ -12,6 +12,7 @@ import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,6 +37,11 @@ public class SourceService {
                 .findById(sourceId)
                 .map(sourceMapper::toInfo)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
+    }
+
+    public Optional<Long> findSourceIdByName(String name) {
+        Optional<Source> source = sourceRepository.findByName(name);
+        return source.map(Source::getId);
     }
 
     @Transactional
