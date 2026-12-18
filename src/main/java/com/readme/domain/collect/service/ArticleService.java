@@ -64,7 +64,9 @@ public class ArticleService {
             Long sourceId, LocalDateTime baseline, String cursorValue, int size) {
         if (size <= 0 || size > MAX_PAGE_SIZE) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
 
-        List<Article> articles = articleRepository.findLatest(sourceId, baseline, null, null, Limit.of(size + 1));
+        ArticleCursor cursor = ArticleCursor.decode(cursorValue);
+        List<Article> articles =
+                articleRepository.findLatest(sourceId, baseline, cursor.publishedAt(), cursor.id(), Limit.of(size + 1));
         List<ArticleContent> rows = articleMapper.toContentList(articles);
 
         boolean hasNext = rows.size() > size;
