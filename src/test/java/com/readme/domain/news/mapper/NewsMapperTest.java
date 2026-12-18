@@ -9,6 +9,10 @@ import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
+import com.readme.domain.news.entity.ArticleCategory;
+import com.readme.domain.news.entity.NewsArticle;
+import com.readme.domain.news.entity.NewsTag;
+import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -130,6 +134,30 @@ class NewsMapperTest {
                 .containsExactly(
                         new NewsCategoryResponse(Category.SECURITY, "보안", "security"),
                         new NewsCategoryResponse(Category.AI, "AI", "ai"));
+    }
+
+    @Test
+    void 뉴스_기사와_카테고리로_기사_카테고리를_만든다() {
+        NewsArticle newsArticle = newsArticle();
+
+        ArticleCategory articleCategory = newsMapper.toArticleCategory(newsArticle, Category.AI);
+
+        assertThat(articleCategory.getArticle()).isSameAs(newsArticle);
+        assertThat(articleCategory.getCategory()).isEqualTo(Category.AI);
+    }
+
+    @Test
+    void 뉴스_기사와_키워드_id로_뉴스_태그를_만든다() {
+        NewsArticle newsArticle = newsArticle();
+
+        NewsTag newsTag = newsMapper.toNewsTag(newsArticle, 11L);
+
+        assertThat(newsTag.getArticle()).isSameAs(newsArticle);
+        assertThat(newsTag.getKeywordId()).isEqualTo(11L);
+    }
+
+    private NewsArticle newsArticle() {
+        return new NewsArticle(101L, "이투데이", "etoday.co.kr", Block.REALTIME, PUBLISHED_AT);
     }
 
     private NewsListRow row(String summary) {
