@@ -36,7 +36,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -92,8 +91,6 @@ class NewsDataCollectorTest {
         given(quotaGate.acquire(CONTEXT)).willReturn(Optional.empty());
         given(newsDataClient.fetchNews(any(), any())).willReturn(lastPage(1));
         given(articleSaver.save(any(), any())).willReturn(true);
-        given(articleService.findSavedGuids(any(), any())).willReturn(Set.of());
-        given(articleService.existsByLink(any())).willReturn(false);
     }
 
     @Test
@@ -487,94 +484,6 @@ class NewsDataCollectorTest {
 
         assertThatThrownBy(() -> collector.collect(CONTEXT)).isSameAs(failure);
         verify(newsListCache, times(1)).evict(Block.NEWS);
-    }
-
-    @Test
-    void 같은_링크가_이미_있으면_저장하지_않고_중복으로_세며_다음_페이지를_계속_요청한다() {
-        otherCategoriesEmpty();
-        given(articleService.existsByLink("https://example.com/other")).willReturn(true);
-        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("other"), fresh("n1")));
-        given(newsDataClient.fetchNews(queryFor("ai"), eq("p2"))).willReturn(pageOf(null, fresh("n2")));
-
-        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
-
-        assertThat(results.getFirst())
-                .isEqualTo(result(
-                        Category.AI,
-                        2,
-                        3,
-                        2,
-                        NewsDataStopReason.NO_NEXT_PAGE,
-                        Map.of(NewsDataSkipReason.SAME_LINK, 1)));
-        verify(articleSaver, never()).save(any(), idIs("other"));
-        verify(newsDataClient).fetchNews(queryFor("ai"), eq("p2"));
-    }
-
-    @Test
-    void guid가_이미_저장돼_있으면_링크_확인과_저장을_하지_않고_그_페이지_뒤_멈춘다() {
-        otherCategoriesEmpty();
-        given(articleService.findSavedGuids(any(), any())).willReturn(Set.of("old"));
-        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
-                .willReturn(pageOf("p2", fresh("n1"), fresh("old"), fresh("n2")));
-
-        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
-
-        assertThat(results.getFirst())
-                .isEqualTo(result(
-                        Category.AI,
-                        1,
-                        3,
-                        2,
-                        NewsDataStopReason.REACHED_SAVED,
-                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
-        verify(articleService, never()).existsByLink("https://example.com/old");
-        verify(articleSaver, never()).save(any(), idIs("old"));
-        verify(newsDataClient, never()).fetchNews(queryFor("ai"), eq("p2"));
-    }
-
-    @Test
-    void 우리가_예전에_저장한_기사는_같은_링크가_있어도_링크_중복이_아니라_이미_저장됨으로_세고_멈춘다() {
-        otherCategoriesEmpty();
-        given(articleService.findSavedGuids(any(), any())).willReturn(Set.of("old"));
-        given(articleService.existsByLink("https://example.com/old")).willReturn(true);
-        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("old")));
-
-        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
-
-        assertThat(results.getFirst())
-                .isEqualTo(result(
-                        Category.AI,
-                        1,
-                        1,
-                        0,
-                        NewsDataStopReason.REACHED_SAVED,
-                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
-        verify(newsDataClient, never()).fetchNews(queryFor("ai"), eq("p2"));
-    }
-
-    @Test
-    void 저장된_guid는_페이지마다_한_번_그_페이지_기사들의_id로_조회한다() {
-        otherCategoriesEmpty();
-        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("n1"), fresh("n2")));
-        given(newsDataClient.fetchNews(queryFor("ai"), eq("p2"))).willReturn(pageOf(null, fresh("n3")));
-
-        collector.collectCategories(CONTEXT);
-
-        verify(articleService).findSavedGuids(CONTEXT.sourceId(), List.of("n1", "n2"));
-        verify(articleService).findSavedGuids(CONTEXT.sourceId(), List.of("n3"));
-        verify(articleService, times(6)).findSavedGuids(any(), any());
-    }
-
-    @Test
-    void collect는_링크_중복을_중복_수에_넣는다() {
-        otherCategoriesEmpty();
-        given(articleService.existsByLink("https://example.com/other")).willReturn(true);
-        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
-                .willReturn(pageOf(null, fresh("n1"), fresh("other"), RSS_SOURCE));
-
-        CollectResult result = collector.collect(CONTEXT);
-
-        assertThat(result).isEqualTo(new CollectResult(1, 2, 0));
     }
 
     private void otherCategoriesEmpty() {
