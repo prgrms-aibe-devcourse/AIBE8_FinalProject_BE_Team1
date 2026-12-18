@@ -1,8 +1,10 @@
 package com.readme.domain.collect.repository;
 
 import com.readme.domain.collect.entity.Article;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +17,17 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     boolean existsBySourceIdAndGuid(Long sourceId, String guid);
 
     boolean existsByLink(String link);
+
+    @Query("""
+            select a from Article a
+            where a.sourceId = :sourceId
+            and (:baseline is null or a.publishedAt >= :baseline)
+            and (:publishedAt is null
+                or a.publishedAt < :publishedAt
+                or (a.publishedAt = :publishedAt and a.id < :id))
+            order by a.publishedAt desc, a.id desc
+            """)
+    List<Article> findLatest(Long sourceId, LocalDateTime baseline, LocalDateTime publishedAt, Long id, Limit limit);
 
     @Modifying
     @Query("delete from Article a where a.id in :articleIds")
