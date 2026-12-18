@@ -15,14 +15,17 @@ import static org.mockito.Mockito.verify;
 
 import com.readme.domain.collect.api.ApiCollectContext;
 import com.readme.domain.collect.dto.CollectResult;
+import com.readme.domain.collect.service.ArticleService;
 import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.news.dto.NewsDataArticle;
 import com.readme.domain.news.dto.NewsDataCategoryResult;
 import com.readme.domain.news.dto.NewsDataQuery;
 import com.readme.domain.news.dto.NewsDataResponse;
+import com.readme.domain.news.enums.Block;
 import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.enums.NewsDataSkipReason;
 import com.readme.domain.news.enums.NewsDataStopReason;
+import com.readme.domain.news.service.NewsListCache;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.Clock;
@@ -37,6 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class NewsDataCollectorTest {
 
@@ -63,6 +67,9 @@ class NewsDataCollectorTest {
     private final NewsDataClient newsDataClient = mock(NewsDataClient.class);
     private final NewsDataQuotaGate quotaGate = mock(NewsDataQuotaGate.class);
     private final NewsDataWaiter waiter = mock(NewsDataWaiter.class);
+    private final NewsDataArticleSaver articleSaver = mock(NewsDataArticleSaver.class);
+    private final ArticleService articleService = mock(ArticleService.class);
+    private final NewsListCache newsListCache = mock(NewsListCache.class);
     private final NewsDataFetchWindow fetchWindow =
             new NewsDataFetchWindow(Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     private final NewsDataCollector collector = new NewsDataCollector(
@@ -73,13 +80,17 @@ class NewsDataCollectorTest {
             waiter,
             fetchWindow,
             new NewsDataArticleCleaner(),
-            new NewsDataArticleFilter());
+            new NewsDataArticleFilter(),
+            articleSaver,
+            articleService,
+            newsListCache);
 
     @BeforeEach
     void setUp() {
         given(keywordService.findCollectWords(any())).willReturn(List.of("단어"));
         given(quotaGate.acquire(CONTEXT)).willReturn(Optional.empty());
         given(newsDataClient.fetchNews(any(), any())).willReturn(lastPage(1));
+        given(articleSaver.save(any(), any())).willReturn(true);
     }
 
     @Test
@@ -92,7 +103,7 @@ class NewsDataCollectorTest {
 
         assertThat(results)
                 .containsExactly(
-                        result(Category.AI, 3, 5, NewsDataStopReason.NO_NEXT_PAGE),
+                        result(Category.AI, 3, 5, 5, NewsDataStopReason.NO_NEXT_PAGE),
                         onePage(Category.DEV),
                         onePage(Category.SECURITY),
                         onePage(Category.BIGTECH),
@@ -110,7 +121,7 @@ class NewsDataCollectorTest {
 
         assertThat(results)
                 .containsExactly(
-                        result(Category.AI, 20, 20, NewsDataStopReason.CATEGORY_CREDIT_EXHAUSTED),
+                        result(Category.AI, 20, 20, 20, NewsDataStopReason.CATEGORY_CREDIT_EXHAUSTED),
                         onePage(Category.DEV),
                         onePage(Category.SECURITY),
                         onePage(Category.BIGTECH),
@@ -126,7 +137,7 @@ class NewsDataCollectorTest {
 
         assertThat(results)
                 .containsExactly(
-                        onePage(Category.AI), result(Category.DEV, 0, 0, NewsDataStopReason.DAILY_CREDIT_EXHAUSTED));
+                        onePage(Category.AI), result(Category.DEV, 0, 0, 0, NewsDataStopReason.DAILY_CREDIT_EXHAUSTED));
         verifyNotRequested("dev", "security", "bigtech", "startup");
     }
 
@@ -139,7 +150,7 @@ class NewsDataCollectorTest {
 
         List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
 
-        assertThat(results.getFirst()).isEqualTo(result(Category.AI, 3, 3, NewsDataStopReason.NO_NEXT_PAGE));
+        assertThat(results.getFirst()).isEqualTo(result(Category.AI, 3, 3, 3, NewsDataStopReason.NO_NEXT_PAGE));
         assertThat(results).hasSize(5);
         verify(waiter).waitFor(Duration.ofMinutes(15));
         verify(newsDataClient, times(2)).fetchNews(queryFor("ai"), eq("p2"));
@@ -154,7 +165,7 @@ class NewsDataCollectorTest {
 
         assertThat(results)
                 .containsExactly(
-                        result(Category.AI, 1, 0, NewsDataStopReason.REQUEST_FAILED),
+                        result(Category.AI, 1, 0, 0, NewsDataStopReason.REQUEST_FAILED),
                         onePage(Category.DEV),
                         onePage(Category.SECURITY),
                         onePage(Category.BIGTECH),
@@ -168,7 +179,7 @@ class NewsDataCollectorTest {
 
         List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
 
-        assertThat(results).containsExactly(result(Category.AI, 1, 0, NewsDataStopReason.ACCESS_DENIED));
+        assertThat(results).containsExactly(result(Category.AI, 1, 0, 0, NewsDataStopReason.ACCESS_DENIED));
         verifyNotRequested("dev", "security", "bigtech", "startup");
     }
 
@@ -228,6 +239,7 @@ class NewsDataCollectorTest {
                         Category.AI,
                         1,
                         4,
+                        1,
                         NewsDataStopReason.NO_NEXT_PAGE,
                         Map.of(NewsDataSkipReason.NO_SUMMARY, 2, NewsDataSkipReason.INVALID_LINK, 1)));
     }
@@ -245,6 +257,7 @@ class NewsDataCollectorTest {
                         Category.AI,
                         2,
                         5,
+                        1,
                         NewsDataStopReason.NO_NEXT_PAGE,
                         Map.of(NewsDataSkipReason.NO_SUMMARY, 2, NewsDataSkipReason.RSS_SOURCE_DOMAIN, 2)));
     }
@@ -262,12 +275,14 @@ class NewsDataCollectorTest {
                                 Category.AI,
                                 1,
                                 2,
+                                0,
                                 NewsDataStopReason.NO_NEXT_PAGE,
                                 Map.of(NewsDataSkipReason.NO_SUMMARY, 2)),
                         result(
                                 Category.DEV,
                                 1,
                                 2,
+                                1,
                                 NewsDataStopReason.NO_NEXT_PAGE,
                                 Map.of(NewsDataSkipReason.INVALID_LINK, 1)),
                         onePage(Category.SECURITY),
@@ -285,12 +300,198 @@ class NewsDataCollectorTest {
 
         CollectResult result = collector.collect(CONTEXT);
 
-        assertThat(result).isEqualTo(new CollectResult(0, 3, 4));
+        assertThat(result).isEqualTo(new CollectResult(3, 3, 4));
     }
 
     @Test
     void collect는_버린_기사가_없으면_중복과_건너뜀이_0이다() {
-        assertThat(collector.collect(CONTEXT)).isEqualTo(new CollectResult(0, 0, 0));
+        assertThat(collector.collect(CONTEXT)).isEqualTo(new CollectResult(5, 0, 0));
+    }
+
+    @Test
+    void 거르기를_통과한_기사만_저장하러_가고_걸러진_기사는_저장하지_않는다() {
+        otherCategoriesEmpty();
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
+                .willReturn(pageOf(null, fresh("n1"), NULL_SUMMARY, NO_LINK, RSS_SOURCE, KST_PUBLISHED_AT));
+
+        collector.collectCategories(CONTEXT);
+
+        verify(articleSaver).save(eq(CONTEXT.sourceId()), idIs("n1"));
+        verify(articleSaver, times(1)).save(any(), any());
+    }
+
+    @Test
+    void 저장되면_저장_수로_이미_저장된_기사면_중복으로_센다() {
+        otherCategoriesEmpty();
+        given(articleSaver.save(any(), idIs("old"))).willReturn(false);
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf(null, fresh("n1"), fresh("old")));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        1,
+                        2,
+                        1,
+                        NewsDataStopReason.REACHED_SAVED,
+                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
+    }
+
+    @Test
+    void 이미_저장된_기사를_만난_페이지는_끝까지_처리하고_다음_페이지는_요청하지_않는다() {
+        otherCategoriesEmpty();
+        given(articleSaver.save(any(), idIs("old"))).willReturn(false);
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
+                .willReturn(pageOf("p2", fresh("n1"), fresh("old"), fresh("n2")));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        1,
+                        3,
+                        2,
+                        NewsDataStopReason.REACHED_SAVED,
+                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
+        verify(articleSaver).save(any(), idIs("n2"));
+        verify(newsDataClient, never()).fetchNews(queryFor("ai"), eq("p2"));
+    }
+
+    @Test
+    void 이미_저장된_기사를_만나_멈춘_카테고리_다음_카테고리는_계속_받는다() {
+        given(articleSaver.save(any(), idIs("old"))).willReturn(false);
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("old")));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results)
+                .containsExactly(
+                        result(
+                                Category.AI,
+                                1,
+                                1,
+                                0,
+                                NewsDataStopReason.REACHED_SAVED,
+                                Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)),
+                        onePage(Category.DEV),
+                        onePage(Category.SECURITY),
+                        onePage(Category.BIGTECH),
+                        onePage(Category.STARTUP));
+    }
+
+    @Test
+    void 동시_저장으로_guid가_충돌하면_중복으로_세고_그_페이지의_나머지를_처리한_뒤_멈춘다() {
+        otherCategoriesEmpty();
+        DataIntegrityViolationException conflict = new DataIntegrityViolationException("guid 충돌");
+        given(articleSaver.save(any(), idIs("race"))).willThrow(conflict);
+        given(articleService.isGuidDuplicate(conflict)).willReturn(true);
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("race"), fresh("n1")));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        1,
+                        2,
+                        1,
+                        NewsDataStopReason.REACHED_SAVED,
+                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
+        verify(newsDataClient, never()).fetchNews(queryFor("ai"), eq("p2"));
+    }
+
+    @Test
+    void guid가_아닌_제약_조건_충돌이면_예외가_밖으로_나간다() {
+        DataIntegrityViolationException conflict = new DataIntegrityViolationException("다른 충돌");
+        given(articleSaver.save(any(), any())).willThrow(conflict);
+        given(articleService.isGuidDuplicate(conflict)).willReturn(false);
+
+        assertThatThrownBy(() -> collector.collectCategories(CONTEXT)).isSameAs(conflict);
+    }
+
+    @Test
+    void 기사_저장_중_BusinessException이면_건너뜀으로_세고_다음_기사를_처리한다() {
+        otherCategoriesEmpty();
+        given(articleSaver.save(any(), idIs("bad")))
+                .willThrow(new BusinessException(ErrorCode.NEWSDATA_LINK_INVALID_EXCEPTION));
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf(null, fresh("bad"), fresh("n1")));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        1,
+                        2,
+                        1,
+                        NewsDataStopReason.NO_NEXT_PAGE,
+                        Map.of(NewsDataSkipReason.INVALID_ARTICLE, 1)));
+        verify(articleSaver).save(any(), idIs("n1"));
+    }
+
+    @Test
+    void collect는_저장_수와_중복과_건너뜀을_합친다() {
+        otherCategoriesEmpty();
+        given(articleSaver.save(any(), idIs("old"))).willReturn(false);
+        given(articleSaver.save(any(), idIs("bad")))
+                .willThrow(new BusinessException(ErrorCode.NEWSDATA_LINK_INVALID_EXCEPTION));
+        given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
+                .willReturn(pageOf(null, fresh("n1"), fresh("bad"), RSS_SOURCE, NULL_SUMMARY, fresh("old")));
+        given(newsDataClient.fetchNews(queryFor("dev"), isNull())).willReturn(pageOf(null, fresh("n2"), fresh("n3")));
+
+        CollectResult result = collector.collect(CONTEXT);
+
+        assertThat(result).isEqualTo(new CollectResult(3, 2, 2));
+    }
+
+    @Test
+    void 정상_종료면_저장이_0건이어도_뉴스_블록_캐시를_한_번_지운다() {
+        otherCategoriesEmpty();
+
+        CollectResult result = collector.collect(CONTEXT);
+
+        assertThat(result).isEqualTo(new CollectResult(0, 0, 0));
+        verify(newsListCache, times(1)).evict(Block.NEWS);
+    }
+
+    @Test
+    void 정상_종료면_저장이_있어도_뉴스_블록_캐시를_한_번만_지운다() {
+        CollectResult result = collector.collect(CONTEXT);
+
+        assertThat(result).isEqualTo(new CollectResult(5, 0, 0));
+        verify(newsListCache, times(1)).evict(Block.NEWS);
+    }
+
+    @Test
+    void 앞_카테고리에서_저장한_뒤_접근_거부로_실패해도_캐시를_한_번_지우고_예외는_그대로_나간다() {
+        given(newsDataClient.fetchNews(queryFor("dev"), any()))
+                .willThrow(new BusinessException(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION));
+
+        assertThatThrownBy(() -> collector.collect(CONTEXT))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION);
+        verify(articleSaver, times(1)).save(any(), any());
+        verify(newsListCache, times(1)).evict(Block.NEWS);
+    }
+
+    @Test
+    void 저장_중_예상하지_못한_예외가_나도_캐시를_한_번_지우고_그_예외가_그대로_나간다() {
+        IllegalStateException failure = new IllegalStateException("DB 연결 실패");
+        given(articleSaver.save(any(), any())).willThrow(failure);
+
+        assertThatThrownBy(() -> collector.collect(CONTEXT)).isSameAs(failure);
+        verify(newsListCache, times(1)).evict(Block.NEWS);
+    }
+
+    private void otherCategoriesEmpty() {
+        given(newsDataClient.fetchNews(any(), any())).willReturn(pageOf(null));
+    }
+
+    private NewsDataArticle idIs(String id) {
+        return argThat(article -> article != null && article.id().equals(id));
     }
 
     private void verifyNotRequested(String... newsDataCategories) {
@@ -300,21 +501,22 @@ class NewsDataCollectorTest {
     }
 
     private NewsDataCategoryResult result(
-            Category category, int usedCredits, int fetchedArticles, NewsDataStopReason stopReason) {
-        return result(category, usedCredits, fetchedArticles, stopReason, Map.of());
+            Category category, int usedCredits, int fetchedArticles, int saved, NewsDataStopReason stopReason) {
+        return result(category, usedCredits, fetchedArticles, saved, stopReason, Map.of());
     }
 
     private NewsDataCategoryResult result(
             Category category,
             int usedCredits,
             int fetchedArticles,
+            int saved,
             NewsDataStopReason stopReason,
             Map<NewsDataSkipReason, Integer> skipped) {
-        return new NewsDataCategoryResult(category, usedCredits, fetchedArticles, stopReason, skipped);
+        return new NewsDataCategoryResult(category, usedCredits, fetchedArticles, saved, stopReason, skipped);
     }
 
     private NewsDataCategoryResult onePage(Category category) {
-        return result(category, 1, 1, NewsDataStopReason.NO_NEXT_PAGE);
+        return result(category, 1, 1, 1, NewsDataStopReason.NO_NEXT_PAGE);
     }
 
     private NewsDataResponse page(String nextPage, int articles) {
@@ -327,6 +529,11 @@ class NewsDataCollectorTest {
 
     private NewsDataResponse pageOf(String nextPage, NewsDataArticle... articles) {
         return new NewsDataResponse("success", articles.length, List.of(articles), nextPage);
+    }
+
+    private static NewsDataArticle fresh(String id) {
+        return new NewsDataArticle(
+                id, "제목", "https://example.com/" + id, "요약", "2026-12-09T00:00:00Z", "korean", List.of(), false, null);
     }
 
     private static NewsDataArticle article(String url, String metaDescription) {

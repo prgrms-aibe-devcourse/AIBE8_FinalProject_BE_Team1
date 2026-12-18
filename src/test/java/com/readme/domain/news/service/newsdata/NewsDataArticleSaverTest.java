@@ -1,0 +1,156 @@
+package com.readme.domain.news.service.newsdata;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+import com.readme.domain.collect.enums.SourceDomain;
+import com.readme.domain.news.dto.NewsDataArticle;
+import com.readme.domain.news.service.NewsArticleService;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+
+@SpringBootTest
+class NewsDataArticleSaverTest {
+
+    private static final LocalDateTime SEOUL_PUBLISHED_AT = LocalDateTime.of(2026, 12, 9, 9, 0);
+
+    @Autowired
+    private NewsDataArticleSaver articleSaver;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @MockitoSpyBean
+    private NewsArticleService newsArticleService;
+
+    private final List<Long> sourceIds = new ArrayList<>();
+
+    @AfterEach
+    void deleteData() {
+        for (Long sourceId : sourceIds) {
+            for (String table : List.of("news_tag", "article_category", "news_article")) {
+                jdbcTemplate.update(
+                        "DELETE FROM " + table + " WHERE article_id IN (SELECT id FROM article WHERE source_id = ?)",
+                        sourceId);
+            }
+            jdbcTemplate.update("DELETE FROM article WHERE source_id = ?", sourceId);
+            jdbcTemplate.update("DELETE FROM source WHERE id = ?", sourceId);
+        }
+    }
+
+    @Test
+    void 새_기사면_article과_뉴스_블록_news_article이_함께_저장되고_true다() {
+        long sourceId = insertSource();
+        NewsDataArticle article = article();
+
+        boolean saved = articleSaver.save(sourceId, article);
+
+        Long articleId = articleIdOf(sourceId, article.id());
+        assertThat(saved).isTrue();
+        assertThat(articleId).isNotNull();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT published_at FROM article WHERE id = ?", LocalDateTime.class, articleId))
+                .isEqualTo(SEOUL_PUBLISHED_AT);
+        assertThat(jdbcTemplate.queryForMap(
+                        "SELECT block, publisher_name, publisher_domain FROM news_article WHERE article_id = ?",
+                        articleId))
+                .containsEntry("block", "NEWS")
+                .containsEntry("publisher_name", "Reuters")
+                .containsEntry("publisher_domain", "reuters.com");
+        assertThat(jdbcTemplate.queryForList(
+                        "SELECT category FROM article_category WHERE article_id = ?", String.class, articleId))
+                .containsExactly("AI");
+    }
+
+    @Test
+    void 같은_guid가_이미_있으면_아무것도_더_저장하지_않고_false다() {
+        long sourceId = insertSource();
+        NewsDataArticle article = article();
+        articleSaver.save(sourceId, article);
+
+        boolean saved = articleSaver.save(sourceId, article);
+
+        assertThat(saved).isFalse();
+        assertThat(articleCountOf(sourceId)).isEqualTo(1);
+        assertThat(newsArticleCountOf(sourceId)).isEqualTo(1);
+        verify(newsArticleService, times(1)).createNewsDataArticle(any());
+    }
+
+    @Test
+    void 뉴스_기사_등록이_실패하면_article도_롤백되어_남지_않는다() {
+        long sourceId = insertSource();
+        IllegalStateException failure = new IllegalStateException("등록 실패");
+        doThrow(failure).when(newsArticleService).createNewsDataArticle(any());
+
+        assertThatThrownBy(() -> articleSaver.save(sourceId, article())).isSameAs(failure);
+
+        assertThat(articleCountOf(sourceId)).isZero();
+        assertThat(newsArticleCountOf(sourceId)).isZero();
+    }
+
+    private NewsDataArticle article() {
+        return new NewsDataArticle(
+                "nd-" + UUID.randomUUID(),
+                "오픈AI, 새 모델 공개",
+                "https://www.reuters.com/world/" + UUID.randomUUID(),
+                "요약",
+                "2026-12-09T00:00:00Z",
+                "korean",
+                List.of("technology"),
+                false,
+                new NewsDataArticle.Source("Reuters", "https://www.reuters.com"));
+    }
+
+    private long insertSource() {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(
+                connection -> {
+                    PreparedStatement statement = connection.prepareStatement("""
+                            INSERT INTO source (name, url, domain, format, collect_cron, enabled, created_at, updated_at)
+                            VALUES ('테스트 출처', ?, ?, 'RSS_2_0', '0 0 0 * * *', false, NOW(6), NOW(6))
+                            """, Statement.RETURN_GENERATED_KEYS);
+                    statement.setString(1, "https://example.com/feed/" + UUID.randomUUID());
+                    statement.setString(2, SourceDomain.NEWS.name());
+                    return statement;
+                },
+                keyHolder);
+        long sourceId = keyHolder.getKey().longValue();
+        sourceIds.add(sourceId);
+        return sourceId;
+    }
+
+    private Long articleIdOf(long sourceId, String guid) {
+        return jdbcTemplate
+                .queryForList("SELECT id FROM article WHERE source_id = ? AND guid = ?", Long.class, sourceId, guid)
+                .stream()
+                .findFirst()
+                .orElse(null);
+    }
+
+    private long articleCountOf(long sourceId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM article WHERE source_id = ?", Long.class, sourceId);
+    }
+
+    private long newsArticleCountOf(long sourceId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM news_article WHERE article_id IN (SELECT id FROM article WHERE source_id = ?)",
+                Long.class,
+                sourceId);
+    }
+}
