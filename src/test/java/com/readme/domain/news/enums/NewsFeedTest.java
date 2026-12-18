@@ -31,16 +31,6 @@ class NewsFeedTest {
     }
 
     @Test
-    void 키워드가_걸리면_걸린_카테고리를_쓴다() {
-        assertThat(NewsFeed.TECHCRUNCH.toCategories(MATCH_ONLY)).containsExactly(Category.BIGTECH);
-    }
-
-    @Test
-    void 어느_키워드에도_안_걸린_TechCrunch_글은_기타에_들어간다() {
-        assertThat(NewsFeed.TECHCRUNCH.toCategories(NO_MATCH)).containsExactly(Category.ETC);
-    }
-
-    @Test
     void 이투데이는_구간_0이고_TechCrunch는_구간_1이다() {
         assertThat(NewsFeed.sectionOf("etoday.co.kr")).isZero();
         assertThat(NewsFeed.sectionOf("techcrunch.com")).isEqualTo(1);

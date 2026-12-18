@@ -5,7 +5,9 @@ import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
+import com.readme.domain.news.entity.NewsArticle;
 import com.readme.domain.news.enums.Category;
+import com.readme.domain.news.enums.NewsFeed;
 import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -32,6 +34,13 @@ public interface NewsMapper {
     }
 
     List<NewsCategoryResponse> toCategoryResponseList(List<Category> categories);
+
+    @Mapping(target = "articleId", source = "item.articleId")
+    @Mapping(target = "publisherName", source = "feed.publisherName")
+    @Mapping(target = "publisherDomain", source = "feed.publisherDomain")
+    @Mapping(target = "block", constant = "REALTIME")
+    @Mapping(target = "publishedAt", source = "item.publishedAt")
+    NewsArticle toNewsArticle(NewsFeed feed, RssNewsItem item);
 
     @Named("shortenSummary")
     default String shortenSummary(String summary) {
