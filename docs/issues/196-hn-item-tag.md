@@ -21,7 +21,7 @@ HN 글을 새로 저장할 때 제목에서 키워드를 찾아 `hn_item_tag`에
 ```
 HackerNewsCollector.collect() → HnItemService.createItems(인기 순위, 새 글)
      ① 순위 갱신, 새 글 저장 (#194)
-     ② 새로 저장한 글마다 KeywordService.match(제목, null) → 걸린 keywordId마다 HnItemTag 저장
+     ② 새로 저장한 글마다 KeywordService.match(제목, "") → 걸린 keywordId마다 HnItemTag 저장
         (이미 저장돼 있던 글은 다시 붙이지 않는다)
 
 HnItemCleanupScheduler(매일 04시) → HnItemService.deleteHiddenItems()
@@ -39,7 +39,7 @@ HnItemCleanupScheduler(매일 04시) → HnItemService.deleteHiddenItems()
 
 ```java
 items.stream()
-        .flatMap(item -> keywordService.match(item.getTitle(), null).keywordIds().stream()
+        .flatMap(item -> keywordService.match(item.getTitle(), "").keywordIds().stream()
                 .map(keywordId -> new HnItemTag(item, keywordId)))
         .toList();
 ```
