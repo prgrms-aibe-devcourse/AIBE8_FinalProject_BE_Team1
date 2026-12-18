@@ -1,0 +1,74 @@
+# main에 병합되면 백엔드 서버에 자동으로 배포한다. dev 병합은 배포하지 않는다.
+# 하는 일은 배포 가이드 「백엔드만 다시 올릴 때」와 같다: jar 빌드 → 서버로 복사 → 이미지 빌드 → 컨테이너 교체
+# 테스트는 main PR의 backend check가 이미 통과시켰으므로 여기서는 다시 돌리지 않는다
+name: Backend Deploy
+
+on:
+  push:
+    branches: [main]
+  # Actions 화면에서 손으로 다시 배포할 때
+  workflow_dispatch:
+
+# 배포가 겹치지 않게 앞 배포가 끝날 때까지 기다린다 (중간에 멈추면 서버가 반쯤 바뀐 채로 남는다)
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: backend deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: ./gradlew clean bootJar -x test
+
+      # Secrets: BACKEND_HOST = 백엔드 탄력적 IP, SSH_PRIVATE_KEY = teum-key.pem 내용 전체
+      - name: SSH 키 준비
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/teum-key.pem
+          chmod 600 ~/.ssh/teum-key.pem
+          ssh-keyscan -H "${{ secrets.BACKEND_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: jar·Dockerfile 서버로 복사
+        run: |
+          scp -i ~/.ssh/teum-key.pem build/libs/*-SNAPSHOT.jar ubuntu@${{ secrets.BACKEND_HOST }}:~/teum/build/libs/
+          scp -i ~/.ssh/teum-key.pem Dockerfile ubuntu@${{ secrets.BACKEND_HOST }}:~/teum/
+
+      # 비밀 값은 서버의 ~/teum/.env에만 있다. 컨테이너를 켤 때 --env-file로 넣는다
+      - name: 컨테이너 교체
+        run: |
+          ssh -i ~/.ssh/teum-key.pem ubuntu@${{ secrets.BACKEND_HOST }} '
+            set -e
+            cd ~/teum
+            docker build -t teum-backend .
+            docker rm -f teum-backend
+            docker run -d --name teum-backend --network teum-net --restart unless-stopped \
+              --env-file .env -p 8080:8080 -v ~/teum/logs:/app/logs teum-backend
+            docker image prune -f
+          '
+
+      # 서버가 켜지는 데 시간이 걸려서 5초마다 최대 2분 동안 확인한다. UP이 안 되면 배포 실패로 표시한다
+      - name: 서버 켜졌는지 확인
+        run: |
+          ssh -i ~/.ssh/teum-key.pem ubuntu@${{ secrets.BACKEND_HOST }} '
+            for i in $(seq 1 24); do
+              if curl -sf localhost:8080/actuator/health | grep -q UP; then
+                echo "서버 UP"
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "서버가 2분 안에 켜지지 않았습니다. 마지막 로그:"
+            docker logs --tail 50 teum-backend
+            exit 1
+          '
