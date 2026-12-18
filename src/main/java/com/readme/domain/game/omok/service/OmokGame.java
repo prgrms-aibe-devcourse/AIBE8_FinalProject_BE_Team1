@@ -109,4 +109,15 @@ public class OmokGame {
     public Position getLastMove() {
         return moves.isEmpty() ? null : moves.getLast();
     }
+
+    public Stone stoneOf(Long memberId) {
+        // 흑 번호와 같으면 Stone.BLACK
+        if (memberId.equals(blackMemberId)) {
+            return Stone.BLACK;
+        } else if (memberId.equals(whiteMemberId)) {
+            return Stone.WHITE;
+        } else {
+            throw new BusinessException(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
+        }
+    }
 }
