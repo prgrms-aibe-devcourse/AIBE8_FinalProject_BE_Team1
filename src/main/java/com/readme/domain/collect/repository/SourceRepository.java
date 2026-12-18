@@ -16,4 +16,6 @@ public interface SourceRepository extends JpaRepository<Source, Long> {
     boolean existsByCollectorKey(String collectorKey);
 
     Optional<Source> findByCollectorKey(String collectorKey);
+
+    Optional<Source> findByName(String name);
 }
