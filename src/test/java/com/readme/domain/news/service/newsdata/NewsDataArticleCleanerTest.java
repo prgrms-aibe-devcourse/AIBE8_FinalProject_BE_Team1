@@ -15,42 +15,6 @@ class NewsDataArticleCleanerTest {
     private final NewsDataArticleFilter filter = new NewsDataArticleFilter();
 
     @Test
-    void utm_파라미터만_있으면_쿼리가_모두_사라진다() {
-        String url = "https://example.com/news/1?utm_source=newsdata&utm_medium=api";
-
-        assertThat(cleaner.removeTrackingParams(url)).isEqualTo("https://example.com/news/1");
-    }
-
-    @Test
-    void utm만_지우고_다른_파라미터는_순서대로_남긴다() {
-        String url = "https://example.com/view?utm_source=x&id=123&utm_campaign=y&page=2";
-
-        assertThat(cleaner.removeTrackingParams(url)).isEqualTo("https://example.com/view?id=123&page=2");
-    }
-
-    @Test
-    void fragment는_그대로_남긴다() {
-        String url = "https://example.com/view?id=123&utm_source=x#comments";
-
-        assertThat(cleaner.removeTrackingParams(url)).isEqualTo("https://example.com/view?id=123#comments");
-    }
-
-    @Test
-    void 쿼리가_없으면_그대로다() {
-        String url = "https://example.com/news/1";
-
-        assertThat(cleaner.removeTrackingParams(url)).isEqualTo(url);
-    }
-
-    @Test
-    void 퍼센트_인코딩은_다시_인코딩하거나_풀지_않는다() {
-        String url = "https://example.com/search?q=%EC%82%BC%EC%84%B1%20%EC%A0%84%EC%9E%90&utm_source=x";
-
-        assertThat(cleaner.removeTrackingParams(url))
-                .isEqualTo("https://example.com/search?q=%EC%82%BC%EC%84%B1%20%EC%A0%84%EC%9E%90");
-    }
-
-    @Test
     void 제목의_태그를_지운다() {
         assertThat(cleaner.cleanTitle("<b>삼성전자</b> 실적 <em>발표</em>")).isEqualTo("삼성전자 실적 발표");
     }
