@@ -4,7 +4,6 @@ import com.readme.domain.keyword.dto.SubscribeResult;
 import com.readme.domain.keyword.dto.response.MySubscriptionsResponse;
 import com.readme.domain.keyword.dto.response.MySubscriptionsResponse.SubscriptionItem;
 import com.readme.domain.keyword.entity.Keyword;
-import com.readme.domain.keyword.entity.Subscription;
 import com.readme.domain.keyword.entity.SubscriptionCount;
 import com.readme.domain.keyword.mapper.KeywordMapper;
 import com.readme.domain.keyword.repository.KeywordRepository;
@@ -50,7 +49,7 @@ public class SubscriptionService {
             throw new BusinessException(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED_EXCEPTION);
         }
 
-        subscriptionRepository.save(new Subscription(memberId, keyword));
+        subscriptionRepository.save(keywordMapper.toSubscription(memberId, keyword));
         count.increaseSubscribedCount();
         return keywordMapper.toSubscribeResult(keyword, true);
     }

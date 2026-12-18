@@ -7,7 +7,9 @@ import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
+import com.readme.domain.news.entity.ArticleCategory;
 import com.readme.domain.news.entity.NewsArticle;
+import com.readme.domain.news.entity.NewsTag;
 import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.enums.NewsFeed;
 import java.time.LocalDateTime;
@@ -55,6 +57,14 @@ public interface NewsMapper {
 
     @Mapping(target = "block", constant = "NEWS")
     NewsArticle toNewsArticle(NewsDataNewsItem item);
+
+    @Mapping(target = "article", source = "newsArticle")
+    @Mapping(target = "category", source = "category")
+    ArticleCategory toArticleCategory(NewsArticle newsArticle, Category category);
+
+    @Mapping(target = "article", source = "newsArticle")
+    @Mapping(target = "keywordId", source = "keywordId")
+    NewsTag toNewsTag(NewsArticle newsArticle, Long keywordId);
 
     @Named("publisherName")
     default String publisherName(NewsDataArticle article) {

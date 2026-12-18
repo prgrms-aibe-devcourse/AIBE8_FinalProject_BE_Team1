@@ -5,9 +5,7 @@ import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.news.dto.NewsArticleCreateResult;
 import com.readme.domain.news.dto.NewsDataNewsItem;
 import com.readme.domain.news.dto.RssNewsItem;
-import com.readme.domain.news.entity.ArticleCategory;
 import com.readme.domain.news.entity.NewsArticle;
-import com.readme.domain.news.entity.NewsTag;
 import com.readme.domain.news.enums.Category;
 import com.readme.domain.news.enums.NewsFeed;
 import com.readme.domain.news.mapper.NewsMapper;
@@ -58,11 +56,11 @@ public class NewsArticleService {
         Set<Category> categories = toCategories(matchResult);
 
         articleCategoryRepository.saveAll(categories.stream()
-                .map(category -> new ArticleCategory(savedArticle, category))
+                .map(category -> newsMapper.toArticleCategory(savedArticle, category))
                 .toList());
 
         newsTagRepository.saveAll(matchResult.keywordIds().stream()
-                .map(keywordId -> new NewsTag(savedArticle, keywordId))
+                .map(keywordId -> newsMapper.toNewsTag(savedArticle, keywordId))
                 .toList());
         return NewsArticleCreateResult.saved(categories);
     }
