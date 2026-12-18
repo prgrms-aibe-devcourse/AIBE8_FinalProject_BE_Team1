@@ -11,7 +11,13 @@ import com.readme.domain.techfeed.mapper.HnItemMapper;
 import com.readme.domain.techfeed.repository.HnItemRepository;
 import com.readme.domain.techfeed.repository.HnItemTagRepository;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
@@ -86,11 +92,8 @@ public class HnItemService {
         if (latestIds.isEmpty()) {
             return 0;
         }
-        // [구현] 글을 지우기 전에, 지울 글에 달린 태그를 먼저 지운다 (#196)
-
-        //  - 1번에서 HnItemTagRepository에 만든 메서드를 latestIds로 부른다
-        //  - 왜 먼저? hn_item_tag.hn_item_id가 FK라서, 태그가 남은 글을 지우면 DB가 거부한다
-        //  - 아래 글 삭제도 벌크 DELETE라 JPA cascade가 돌지 않는다. 그래서 직접 지워야 한다
+        // 태그가 FK로 글을 가리키고 벌크 DELETE는 cascade가 돌지 않으므로 태그를 먼저 지운다
+        hnItemTagRepository.deleteAllOfHiddenItems(latestIds);
         return hnItemRepository.deleteAllByTopRankIsNullAndIdNotIn(latestIds);
     }
 
