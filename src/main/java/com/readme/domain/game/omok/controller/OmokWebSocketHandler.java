@@ -1,10 +1,13 @@
 package com.readme.domain.game.omok.controller;
 
 import com.readme.domain.game.omok.dto.request.OmokSocketRequest;
+import com.readme.domain.game.omok.dto.response.OmokSocketBoardResponse;
 import com.readme.domain.game.omok.dto.response.OmokSocketErrorResponse;
 import com.readme.domain.game.omok.dto.response.OmokSocketResponse;
 import com.readme.domain.game.omok.enums.Stone;
+import com.readme.domain.game.omok.mapper.OmokMapper;
 import com.readme.domain.game.omok.repository.OmokSessionRepository;
+import com.readme.domain.game.omok.service.OmokBattleService;
 import com.readme.domain.game.omok.service.OmokGame;
 import com.readme.domain.game.omok.service.OmokMatchService;
 import com.readme.global.exception.BusinessException;
@@ -31,6 +34,8 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
 
     private final OmokSessionRepository omokSessionRepository;
     private final OmokMatchService omokMatchService;
+    private final OmokBattleService omokBattleService;
+    private final OmokMapper omokMapper;
     private final JsonMapper jsonMapper;
 
     @Override
@@ -72,6 +77,11 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
                     sendMatched(game.get());
                 }
             }
+            // MOVE 타입 메세지라면 돌을 두고 두 사람에게 판 전체 보내기
+            else if ("MOVE".equals(request.type())) {
+                OmokGame game = omokBattleService.move(memberId, request.row(), request.col());
+                sendBoard(game);
+            }
         } catch (BusinessException e) {
             // 규칙에 안 맞는 요청이면 보낸 사람에게 에러 메세지 전송
             // WebSocket은 글로벌 예외 핸들러를 사용하지 못하므로 에러 메세지를 만들어서 전송함
@@ -84,6 +94,13 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
     private void sendMatched(OmokGame game) throws IOException {
         send(game.getBlackMemberId(), new OmokSocketResponse("MATCHED", game.getId(), Stone.BLACK));
         send(game.getWhiteMemberId(), new OmokSocketResponse("MATCHED", game.getId(), Stone.WHITE));
+    }
+
+    // 흑, 백 두 사람에게 같은 판 전체를 BOARD 타입으로 전송
+    private void sendBoard(OmokGame game) throws IOException {
+        OmokSocketBoardResponse board = new OmokSocketBoardResponse("BOARD", omokMapper.toResponse(game));
+        send(game.getBlackMemberId(), board);
+        send(game.getWhiteMemberId(), board);
     }
 
     // 회원 번호로 세션을 찾아서 편지 보내기
