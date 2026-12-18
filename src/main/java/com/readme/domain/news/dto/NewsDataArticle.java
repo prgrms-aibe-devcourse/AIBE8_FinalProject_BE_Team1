@@ -1,6 +1,7 @@
 package com.readme.domain.news.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.readme.domain.news.enums.NewsFeed;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.time.LocalDateTime;
@@ -23,8 +24,7 @@ public record NewsDataArticle(
         Source source) {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-
-    public record Source(String name, String url) {}
+    private static final String WWW_PREFIX = "www.";
 
     public LocalDateTime toSeoulPublishedAt() {
         if (publishedAt == null) {
@@ -41,9 +41,28 @@ public record NewsDataArticle(
         }
     }
 
+    public String publisherDomain() {
+        String sourceUrl = source == null ? null : source.url();
+        String host = NewsFeed.hostOf(sourceUrl)
+                .or(() -> NewsFeed.hostOf(url))
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.NEWSDATA_LINK_INVALID_EXCEPTION,
+                        Map.of("id", String.valueOf(id), "url", String.valueOf(url))));
+        return host.startsWith(WWW_PREFIX) ? host.substring(WWW_PREFIX.length()) : host;
+    }
+
+    public String publisherName() {
+        if (source == null || source.name() == null || source.name().isBlank()) {
+            return publisherDomain();
+        }
+        return source.name().strip();
+    }
+
     private BusinessException invalidPublishedAt() {
         return new BusinessException(
                 ErrorCode.NEWSDATA_PUBLISHED_AT_INVALID_EXCEPTION,
                 Map.of("id", String.valueOf(id), "publishedAt", String.valueOf(publishedAt)));
     }
+
+    public record Source(String name, String url) {}
 }

@@ -1,11 +1,16 @@
 package com.readme.domain.news.mapper;
 
 import com.readme.domain.collect.dto.ArticleContent;
+import com.readme.domain.news.dto.NewsDataArticle;
+import com.readme.domain.news.dto.NewsDataNewsItem;
 import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsCategoryResponse;
 import com.readme.domain.news.dto.response.NewsResponse;
+import com.readme.domain.news.entity.NewsArticle;
 import com.readme.domain.news.enums.Category;
+import com.readme.domain.news.enums.NewsFeed;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -32,6 +37,39 @@ public interface NewsMapper {
     }
 
     List<NewsCategoryResponse> toCategoryResponseList(List<Category> categories);
+
+    @Mapping(target = "articleId", source = "item.articleId")
+    @Mapping(target = "publisherName", source = "feed.publisherName")
+    @Mapping(target = "publisherDomain", source = "feed.publisherDomain")
+    @Mapping(target = "block", constant = "REALTIME")
+    @Mapping(target = "publishedAt", source = "item.publishedAt")
+    NewsArticle toNewsArticle(NewsFeed feed, RssNewsItem item);
+
+    @Mapping(target = "articleId", source = "articleId")
+    @Mapping(target = "title", source = "article.title")
+    @Mapping(target = "summary", source = "article.metaDescription")
+    @Mapping(target = "publisherName", source = "article", qualifiedByName = "publisherName")
+    @Mapping(target = "publisherDomain", source = "article", qualifiedByName = "publisherDomain")
+    @Mapping(target = "publishedAt", source = "article", qualifiedByName = "seoulPublishedAt")
+    NewsDataNewsItem toNewsDataNewsItem(Long articleId, NewsDataArticle article);
+
+    @Mapping(target = "block", constant = "NEWS")
+    NewsArticle toNewsArticle(NewsDataNewsItem item);
+
+    @Named("publisherName")
+    default String publisherName(NewsDataArticle article) {
+        return article.publisherName();
+    }
+
+    @Named("publisherDomain")
+    default String publisherDomain(NewsDataArticle article) {
+        return article.publisherDomain();
+    }
+
+    @Named("seoulPublishedAt")
+    default LocalDateTime seoulPublishedAt(NewsDataArticle article) {
+        return article.toSeoulPublishedAt();
+    }
 
     @Named("shortenSummary")
     default String shortenSummary(String summary) {

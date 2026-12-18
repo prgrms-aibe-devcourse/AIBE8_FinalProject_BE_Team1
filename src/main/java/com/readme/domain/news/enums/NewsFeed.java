@@ -5,7 +5,6 @@ import java.net.URI;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
@@ -43,12 +42,5 @@ public enum NewsFeed {
 
     public boolean canBecomeNews(KeywordMatchResult matchResult) {
         return !requiresCollectKeyword || matchResult.hasCollectKeyword();
-    }
-
-    public Set<Category> toCategories(KeywordMatchResult matchResult) {
-        if (matchResult.categories().isEmpty()) {
-            return Set.of(Category.ETC);
-        }
-        return matchResult.categories();
     }
 }
