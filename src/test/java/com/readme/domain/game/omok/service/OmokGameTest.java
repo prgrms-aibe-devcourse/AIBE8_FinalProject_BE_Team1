@@ -163,4 +163,40 @@ class OmokGameTest {
         assertThat(game.isResigned()).isTrue();
         assertThatThrownBy(game::undo).isInstanceOf(BusinessException.class);
     }
+
+    // ===== 대전: 회원 번호로 돌 색 찾기 (#176) =====
+
+    @Test
+    void 판의_참가자가_아니면_색을_물어도_예외() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L);
+
+        assertThatThrownBy(() -> battle.stoneOf(20L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
+    }
+
+    @Test
+    void 혼자_두기_판은_흑백_번호가_없어서_누구든_참가자가_아니다() {
+        assertThatThrownBy(() -> game.stoneOf(7L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
+    }
+
+    @Test
+    void 흑_회원은_흑_백_회원은_백이다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L);
+
+        assertThat(battle.stoneOf(7L)).isEqualTo(Stone.BLACK);
+        assertThat(battle.stoneOf(12L)).isEqualTo(Stone.WHITE);
+    }
+
+    @Test
+    void 회원_번호가_128_이상이어도_값으로_비교한다() {
+        // Long은 -128~127만 같은 객체를 재사용한다. ==로 비교했다면 여기서 실패한다
+        OmokGame battle = new OmokGame("battle", Long.valueOf(1000), Long.valueOf(2000));
+
+        assertThat(battle.stoneOf(Long.valueOf(1000))).isEqualTo(Stone.BLACK);
+    }
 }
