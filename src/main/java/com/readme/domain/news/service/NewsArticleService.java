@@ -3,6 +3,7 @@ package com.readme.domain.news.service;
 import com.readme.domain.keyword.dto.KeywordMatchResult;
 import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.news.dto.NewsArticleCreateResult;
+import com.readme.domain.news.dto.NewsDataNewsItem;
 import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.entity.ArticleCategory;
 import com.readme.domain.news.entity.NewsArticle;
@@ -34,6 +35,12 @@ public class NewsArticleService {
     public NewsArticleCreateResult createNewsArticle(NewsFeed feed, RssNewsItem item) {
         NewsArticle newsArticle = newsMapper.toNewsArticle(feed, item);
         return register(newsArticle, item.title(), item.summary(), feed::canBecomeNews);
+    }
+
+    @Transactional
+    public NewsArticleCreateResult createNewsDataArticle(NewsDataNewsItem item) {
+        NewsArticle newsArticle = newsMapper.toNewsArticle(item);
+        return register(newsArticle, item.title(), item.summary(), matchResult -> true);
     }
 
     private NewsArticleCreateResult register(
