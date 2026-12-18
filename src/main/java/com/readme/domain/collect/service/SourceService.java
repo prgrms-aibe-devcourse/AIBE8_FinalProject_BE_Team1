@@ -40,6 +40,10 @@ public class SourceService {
     }
 
     public Optional<Long> findSourceIdByName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
+        }
+
         Optional<Source> source = sourceRepository.findByName(name);
         return source.map(Source::getId);
     }

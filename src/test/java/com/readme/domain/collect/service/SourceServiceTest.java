@@ -116,6 +116,30 @@ class SourceServiceTest {
         assertThat(sourceId).contains(geekNewsId);
     }
 
+    @Test
+    void 이름이_null이면_입력값이_올바르지_않다는_예외를_던진다() {
+        // given
+        String name = null;
+
+        // when & then
+        assertThatThrownBy(() -> sourceService.findSourceIdByName(name))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_EXCEPTION));
+    }
+
+    @Test
+    void 이름이_공백뿐이면_입력값이_올바르지_않다는_예외를_던진다() {
+        // given
+        String name = "  ";
+
+        // when & then
+        assertThatThrownBy(() -> sourceService.findSourceIdByName(name))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_EXCEPTION));
+    }
+
     private Source saveSource() {
         Source source = sourceRepository.save(new Source(
                 "테스트 출처 " + UUID.randomUUID(),
