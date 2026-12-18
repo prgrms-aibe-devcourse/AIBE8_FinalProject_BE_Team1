@@ -9,5 +9,6 @@ public record NewsDataCategoryResult(
         Category category,
         int usedCredits,
         int fetchedArticles,
+        int saved,
         NewsDataStopReason stopReason,
         Map<NewsDataSkipReason, Integer> skipped) {}

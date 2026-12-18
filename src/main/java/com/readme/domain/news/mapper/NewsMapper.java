@@ -1,6 +1,7 @@
 package com.readme.domain.news.mapper;
 
 import com.readme.domain.collect.dto.ArticleContent;
+import com.readme.domain.collect.dto.ArticleSaveRequest;
 import com.readme.domain.news.dto.NewsDataArticle;
 import com.readme.domain.news.dto.NewsDataNewsItem;
 import com.readme.domain.news.dto.NewsListRow;
@@ -65,6 +66,14 @@ public interface NewsMapper {
     @Mapping(target = "article", source = "newsArticle")
     @Mapping(target = "keywordId", source = "keywordId")
     NewsTag toNewsTag(NewsArticle newsArticle, Long keywordId);
+
+    @Mapping(target = "sourceId", source = "sourceId")
+    @Mapping(target = "guid", source = "article.id")
+    @Mapping(target = "title", source = "article.title")
+    @Mapping(target = "summary", source = "article.metaDescription")
+    @Mapping(target = "link", source = "article.url")
+    @Mapping(target = "publishedAt", source = "article", qualifiedByName = "seoulPublishedAt")
+    ArticleSaveRequest toArticleSaveRequest(Long sourceId, NewsDataArticle article);
 
     @Named("publisherName")
     default String publisherName(NewsDataArticle article) {

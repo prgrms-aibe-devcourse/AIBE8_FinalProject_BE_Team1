@@ -13,7 +13,8 @@ public enum NewsDataStopReason {
     DAILY_CREDIT_EXHAUSTED(true),
     NO_NEXT_PAGE(false),
     REQUEST_FAILED(false),
-    ACCESS_DENIED(true);
+    ACCESS_DENIED(true),
+    REACHED_SAVED(false);
 
     private final boolean stopsRun;
 
