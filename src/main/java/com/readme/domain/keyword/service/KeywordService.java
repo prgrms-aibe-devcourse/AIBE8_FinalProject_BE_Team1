@@ -41,7 +41,7 @@ public class KeywordService {
             Keyword keyword = existing.get(Keyword.normalize(seed.word()));
 
             if (keyword == null) {
-                keyword = keywordRepository.save(new Keyword(seed.word(), seed.type(), seed.category()));
+                keyword = keywordRepository.save(keywordMapper.toKeyword(seed));
             }
             seed.aliases().forEach(keyword::addAlias);
         }

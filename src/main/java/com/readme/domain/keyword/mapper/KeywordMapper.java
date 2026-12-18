@@ -1,5 +1,6 @@
 package com.readme.domain.keyword.mapper;
 
+import com.readme.domain.keyword.dto.KeywordSeed;
 import com.readme.domain.keyword.dto.SubscribeResult;
 import com.readme.domain.keyword.dto.response.KeywordFileResponse.KeywordItem;
 import com.readme.domain.keyword.dto.response.MySubscriptionsResponse.SubscriptionItem;
@@ -27,4 +28,11 @@ public interface KeywordMapper {
     @Mapping(target = "keywordId", source = "keyword.id")
     @Mapping(target = "word", source = "keyword.displayWord")
     SubscribeResult toSubscribeResult(Keyword keyword, boolean created);
+
+    @Mapping(target = "aliases", ignore = true)
+    Keyword toKeyword(KeywordSeed seed);
+
+    @Mapping(target = "memberId", source = "memberId")
+    @Mapping(target = "keyword", source = "keyword")
+    Subscription toSubscription(Long memberId, Keyword keyword);
 }
