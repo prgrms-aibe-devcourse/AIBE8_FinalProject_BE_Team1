@@ -3,6 +3,8 @@ package com.readme.domain.news.mapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.readme.domain.collect.dto.ArticleContent;
+import com.readme.domain.news.dto.NewsDataArticle;
+import com.readme.domain.news.dto.NewsDataNewsItem;
 import com.readme.domain.news.dto.NewsListRow;
 import com.readme.domain.news.dto.RssNewsItem;
 import com.readme.domain.news.dto.response.NewsCategoryResponse;
@@ -19,6 +21,26 @@ class NewsMapperTest {
     private static final String ELLIPSIS = "…";
 
     private final NewsMapper newsMapper = Mappers.getMapper(NewsMapper.class);
+
+    @Test
+    void NewsData_기사를_등록용_값으로_바꾼다() {
+        NewsDataArticle article = new NewsDataArticle(
+                "nd-1",
+                "제목",
+                "https://www.reuters.com/world/1",
+                "요약",
+                "2026-12-09T00:00:00Z",
+                "korean",
+                List.of("technology"),
+                false,
+                new NewsDataArticle.Source("Reuters", "https://www.reuters.com"));
+
+        NewsDataNewsItem item = newsMapper.toNewsDataNewsItem(10L, article);
+
+        assertThat(item)
+                .isEqualTo(new NewsDataNewsItem(
+                        10L, "제목", "요약", "Reuters", "reuters.com", LocalDateTime.of(2026, 12, 9, 9, 0)));
+    }
 
     @Test
     void 목록_한_줄을_기사_응답으로_바꾼다() {
