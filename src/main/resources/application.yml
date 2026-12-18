@@ -20,6 +20,9 @@ spring:
     import: optional:file:.env[.properties]
   jpa:
     open-in-view: false
+  flyway:
+    # 먼저 만든(이른 시각) 마이그레이션이 나중에 병합돼도 멈추지 않고 실행한다 (여러 브랜치에서 동시에 만들기 때문)
+    out-of-order: true
   http:
     clients:
       # 외부 API(RestClient)가 응답하지 않을 때 수집 실행이 끝없이 묶이지 않게 한다
