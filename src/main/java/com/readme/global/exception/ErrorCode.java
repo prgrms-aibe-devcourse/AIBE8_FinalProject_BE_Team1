@@ -64,6 +64,7 @@ public enum ErrorCode {
     SOURCE_URL_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 출처 URL입니다."),
     SOURCE_NAME_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 출처 이름입니다."),
     SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 수집기 키입니다."),
+    ARTICLE_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
 
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
