@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 @Table(
         uniqueConstraints = {
             @UniqueConstraint(name = "uk_source_url", columnNames = "url"),
+            @UniqueConstraint(name = "uk_source_name", columnNames = "name"),
             @UniqueConstraint(name = "uk_source_collector_key", columnNames = "collector_key")
         })
 public class Source extends BaseEntity {

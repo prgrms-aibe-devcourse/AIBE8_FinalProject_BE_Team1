@@ -338,6 +338,53 @@ class SourceAdminControllerTest {
                 .andExpect(jsonPath("$.message").value("이미 등록된 수집기 키입니다."));
     }
 
+    @Test
+    void 같은_이름으로_URL만_다른_출처를_등록하면_409와_중복_오류를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String name = newSourceName();
+        createSource(accessToken, sourceJson(name)).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, sourceJson(name));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_NAME_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 출처 이름입니다."));
+    }
+
+    @Test
+    void 이름_앞뒤에_공백만_다르면_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String name = newSourceName();
+        createSource(accessToken, sourceJson(" " + name + " ")).andExpect(status().isCreated());
+
+        // when
+        ResultActions result = createSource(accessToken, sourceJson(name));
+
+        // then
+        result.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_NAME_DUPLICATED_EXCEPTION"));
+    }
+
+    @Test
+    void 이름_사전_확인을_통과해도_DB_유니크_키가_막으면_같은_409를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String name = newSourceName();
+        createSource(accessToken, sourceJson(name)).andExpect(status().isCreated());
+        doReturn(false).when(sourceRepository).existsByName(name);
+
+        // when
+        ResultActions result = createSource(accessToken, sourceJson(name));
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_NAME_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 출처 이름입니다."));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -358,16 +405,20 @@ class SourceAdminControllerTest {
 
     private String formatJson(String format, String extraFields) {
         return """
-                {"name": "테스트 출처", "url": "https://news.example.com/%s/rss", "format": "%s",
+                {"name": "%s", "url": "https://news.example.com/%s/rss", "format": "%s",
                  "domain": "NEWS", "collectCron": "0 0 * * * *"%s}
-                """.formatted(UUID.randomUUID(), format, extraFields);
+                """.formatted(newSourceName(), UUID.randomUUID(), format, extraFields);
     }
 
     private String urlJson(String url) {
         return """
-                {"name": "테스트 출처", "url": "%s", "format": "RSS_2_0",
+                {"name": "%s", "url": "%s", "format": "RSS_2_0",
                  "domain": "NEWS", "collectCron": "0 0 * * * *"}
-                """.formatted(url);
+                """.formatted(newSourceName(), url);
+    }
+
+    private String newSourceName() {
+        return "테스트 출처 " + UUID.randomUUID();
     }
 
     @TestConfiguration
