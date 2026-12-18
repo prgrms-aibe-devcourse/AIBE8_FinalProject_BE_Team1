@@ -78,10 +78,11 @@ public class RssReader {
 
     private FeedItem toItem(SyndEntry entry) {
         String guid = entry.getUri() != null ? entry.getUri() : entry.getLink();
+        String title = entry.getTitle() != null ? entry.getTitle().strip() : null;
         String summary = summary(entry);
         Date date = entry.getPublishedDate() != null ? entry.getPublishedDate() : entry.getUpdatedDate();
         LocalDateTime publishedAt = date != null ? LocalDateTime.ofInstant(date.toInstant(), SEOUL) : null;
-        return new FeedItem(guid, entry.getTitle(), summary, entry.getLink(), publishedAt);
+        return new FeedItem(guid, title, summary, entry.getLink(), publishedAt);
     }
 
     private String summary(SyndEntry entry) {

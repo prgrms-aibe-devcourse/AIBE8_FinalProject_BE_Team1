@@ -56,6 +56,16 @@ class RssReaderTest {
             </feed>
             """;
 
+    private static final String TITLE = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0"><channel><title>뉴스</title><link>https://news.example.com</link>
+              <item>
+                <title><![CDATA[ 가운데  공백 제목 ]]></title>
+                <link>https://news.example.com/1</link>
+              </item>
+            </channel></rss>
+            """;
+
     // 외부 엔티티로 서버 파일을 읽으려는 피드
     private static final String DOCTYPE = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -119,6 +129,18 @@ class RssReaderTest {
         List<FeedItem> items = rssReader.read(serve("/atom", ATOM.getBytes(StandardCharsets.UTF_8)));
 
         assertThat(items.get(1).summary()).isEqualTo("아톰 본문");
+    }
+
+    @Test
+    void 제목_앞뒤_공백을_지우고_가운데_공백은_둔다() {
+        // given
+        String url = serve("/title", TITLE.getBytes(StandardCharsets.UTF_8));
+
+        // when
+        FeedItem item = rssReader.read(url).getFirst();
+
+        // then
+        assertThat(item.title()).isEqualTo("가운데  공백 제목");
     }
 
     @Test
