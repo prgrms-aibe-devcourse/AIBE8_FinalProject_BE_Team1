@@ -1,12 +1,15 @@
 package com.readme.domain.techfeed.service;
 
+import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
 import com.readme.domain.techfeed.dto.HnTopRank;
 import com.readme.domain.techfeed.dto.response.HnItemResponse;
 import com.readme.domain.techfeed.entity.HnItem;
+import com.readme.domain.techfeed.entity.HnItemTag;
 import com.readme.domain.techfeed.mapper.HnItemMapper;
 import com.readme.domain.techfeed.repository.HnItemRepository;
+import com.readme.domain.techfeed.repository.HnItemTagRepository;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashMap;
@@ -29,6 +32,8 @@ public class HnItemService {
     private static final int LATEST_ITEM_COUNT = 50;
 
     private final HnItemRepository hnItemRepository;
+    private final HnItemTagRepository hnItemTagRepository;
+    private final KeywordService keywordService;
     private final HnItemMapper hnItemMapper;
 
     public List<HnItemResponse> getTopItems() {
@@ -70,6 +75,7 @@ public class HnItemService {
         hnIds.addAll(itemsByHnId.keySet());
         Set<Long> existingHnIds = updateExistingTopRanks(hnIds, topRanksByHnId);
         List<HnItem> savedItems = saveNewItems(itemsByHnId, existingHnIds, topRanksByHnId);
+        saveKeywordTags(savedItems);
 
         return new HnItemSaveResult(savedItems.size(), newItems.size() - savedItems.size());
     }
@@ -86,6 +92,8 @@ public class HnItemService {
         if (latestIds.isEmpty()) {
             return 0;
         }
+        // 태그가 FK로 글을 가리키고 벌크 DELETE는 cascade가 돌지 않으므로 태그를 먼저 지운다
+        hnItemTagRepository.deleteAllOfHiddenItems(latestIds);
         return hnItemRepository.deleteAllByTopRankIsNullAndIdNotIn(latestIds);
     }
 
@@ -117,5 +125,13 @@ public class HnItemService {
                         item.hnId(), item.title(), item.link(), item.postedAt(), topRanksByHnId.get(item.hnId())))
                 .toList();
         return hnItemRepository.saveAll(newItems);
+    }
+
+    private void saveKeywordTags(List<HnItem> items) {
+        List<HnItemTag> tags = items.stream()
+                .flatMap(item -> keywordService.match(item.getTitle(), "").keywordIds().stream()
+                        .map(keywordId -> new HnItemTag(item, keywordId)))
+                .toList();
+        hnItemTagRepository.saveAll(tags);
     }
 }

@@ -3,15 +3,20 @@ package com.readme.domain.techfeed.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.readme.domain.keyword.service.KeywordService;
 import com.readme.domain.techfeed.dto.CollectedHnItem;
 import com.readme.domain.techfeed.dto.HnItemSaveResult;
 import com.readme.domain.techfeed.dto.HnTopRank;
 import com.readme.domain.techfeed.entity.HnItem;
+import com.readme.domain.techfeed.entity.HnItemTag;
 import com.readme.domain.techfeed.repository.HnItemRepository;
+import com.readme.domain.techfeed.repository.HnItemTagRepository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +37,12 @@ class HnItemServiceTest {
 
     @Autowired
     private HnItemRepository hnItemRepository;
+
+    @Autowired
+    private HnItemTagRepository hnItemTagRepository;
+
+    @Autowired
+    private KeywordService keywordService;
 
     @Autowired
     private EntityManager entityManager;
@@ -148,7 +159,7 @@ class HnItemServiceTest {
 
     @Test
     void 정리할_때_순위가_있는_글은_오래됐어도_남는다() {
-        hnItemRepository.deleteAllInBatch();
+        clearItems();
         saveItems(800101L, LATEST_ITEM_COUNT + 1);
         saveItem(800100L, POSTED_AT.minusYears(1), 1);
         flushAndClear();
@@ -161,7 +172,7 @@ class HnItemServiceTest {
 
     @Test
     void 정리할_때_최신_50개_안의_글은_순위가_없어도_남는다() {
-        hnItemRepository.deleteAllInBatch();
+        clearItems();
         saveItems(800201L, LATEST_ITEM_COUNT);
         flushAndClear();
 
@@ -174,7 +185,7 @@ class HnItemServiceTest {
 
     @Test
     void 정리할_때_순위도_없고_최신_50개에도_없는_글은_지워진다() {
-        hnItemRepository.deleteAllInBatch();
+        clearItems();
         saveItems(800301L, LATEST_ITEM_COUNT + 1);
         flushAndClear();
 
@@ -189,9 +200,75 @@ class HnItemServiceTest {
 
     @Test
     void 정리할_글이_하나도_없으면_0을_돌려준다() {
-        hnItemRepository.deleteAllInBatch();
+        clearItems();
 
         assertThat(hnItemService.deleteHiddenItems()).isZero();
+    }
+
+    @Test
+    void 제목에_키워드가_있으면_새_글을_저장할_때_태그가_생긴다() {
+        hnItemService.createItems(List.of(), List.of(titled(800501L, "Kubernetes 1.32 released", POSTED_AT)));
+        flushAndClear();
+
+        assertThat(keywordIdsOf(800501L))
+                .isNotEmpty()
+                .isEqualTo(
+                        keywordService.match("Kubernetes 1.32 released", null).keywordIds());
+    }
+
+    @Test
+    void 제목에_키워드가_없으면_태그가_없다() {
+        hnItemService.createItems(List.of(), List.of(titled(800502L, "Show HN: my weekend project", POSTED_AT)));
+        flushAndClear();
+
+        assertThat(keywordIdsOf(800502L)).isEmpty();
+    }
+
+    @Test
+    void 이미_저장된_글은_다시_받아도_태그를_다시_만들지_않는다() {
+        CollectedHnItem item = titled(800503L, "Kubernetes 1.32 released", POSTED_AT);
+        hnItemService.createItems(List.of(), List.of(item));
+        flushAndClear();
+        int tagCount = keywordIdsOf(800503L).size();
+
+        hnItemService.createItems(List.of(new HnTopRank(800503L, 1)), List.of(item));
+        flushAndClear();
+
+        assertThat(keywordIdsOf(800503L)).hasSize(tagCount);
+    }
+
+    @Test
+    void 정리할_때_태그가_있는_글도_태그와_함께_지워진다() {
+        clearItems();
+        hnItemService.createItems(
+                List.of(), List.of(titled(800600L, "Kubernetes 1.32 released", POSTED_AT.minusDays(1))));
+        saveItems(800601L, LATEST_ITEM_COUNT);
+        flushAndClear();
+
+        int deletedCount = hnItemService.deleteHiddenItems();
+        flushAndClear();
+
+        assertThat(deletedCount).isEqualTo(1);
+        assertThat(hnItemRepository.findAllByHnIdIn(List.of(800600L))).isEmpty();
+        assertThat(hnItemTagRepository.count()).isZero();
+    }
+
+    // 태그가 FK로 글을 물고 있어서 태그부터 지운다 (테스트 트랜잭션이 끝나면 되돌아간다)
+    private void clearItems() {
+        hnItemTagRepository.deleteAllInBatch();
+        hnItemRepository.deleteAllInBatch();
+    }
+
+    private Set<Long> keywordIdsOf(Long hnId) {
+        Long itemId = getItem(hnId).getId();
+        return hnItemTagRepository.findAll().stream()
+                .filter(tag -> tag.getHnItem().getId().equals(itemId))
+                .map(HnItemTag::getKeywordId)
+                .collect(Collectors.toSet());
+    }
+
+    private CollectedHnItem titled(Long hnId, String title, LocalDateTime postedAt) {
+        return new CollectedHnItem(hnId, title, "https://example.com/" + hnId, postedAt);
     }
 
     // 첫 hnId부터 1분씩 늦게 올라온 순위 없는 글을 저장한다
