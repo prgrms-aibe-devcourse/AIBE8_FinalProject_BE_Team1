@@ -55,6 +55,14 @@ public class ArticleService {
         return articleRepository.deleteAllByIds(articleIds);
     }
 
+    @Transactional
+    public int deleteArticlesPublishedBefore(Long sourceId, LocalDateTime publishedBefore) {
+        if (sourceId == null || publishedBefore == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
+        }
+        return articleRepository.deleteAllBySourceIdPublishedBefore(sourceId, publishedBefore);
+    }
+
     public List<ArticleContent> findArticleContents(List<Long> articleIds) {
         if (articleIds.isEmpty()) return List.of();
         return articleMapper.toContentList(articleRepository.findAllById(articleIds));

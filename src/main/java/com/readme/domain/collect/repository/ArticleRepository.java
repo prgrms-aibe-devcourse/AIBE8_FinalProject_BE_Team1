@@ -32,4 +32,8 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     @Modifying
     @Query("delete from Article a where a.id in :articleIds")
     int deleteAllByIds(List<Long> articleIds);
+
+    @Modifying
+    @Query("delete from Article a where a.sourceId = :sourceId and a.publishedAt < :publishedBefore")
+    int deleteAllBySourceIdPublishedBefore(Long sourceId, LocalDateTime publishedBefore);
 }
