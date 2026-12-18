@@ -153,13 +153,31 @@ public class NewsDataCollector implements ApiCollector {
 
             fetched += response.results().size();
 
+            List<NewsDataArticle> articles = response.results().stream()
+                    .map(newsDataArticleCleaner::clean)
+                    .toList();
+
+            Set<String> savedGuids = articleService.findSavedGuids(
+                    context.sourceId(),
+                    articles.stream().map(NewsDataArticle::id).toList());
+
             boolean reachedSaved = false;
-            for (NewsDataArticle raw : response.results()) {
-                NewsDataArticle article = newsDataArticleCleaner.clean(raw);
+            for (NewsDataArticle article : articles) {
                 Optional<NewsDataSkipReason> skip = newsDataArticleFilter.check(article);
 
                 if (skip.isPresent()) {
                     skipped.merge(skip.get(), 1, Integer::sum);
+                    continue;
+                }
+
+                if (savedGuids.contains(article.id())) {
+                    skipped.merge(NewsDataSkipReason.ALREADY_SAVED, 1, Integer::sum);
+                    reachedSaved = true;
+                    continue;
+                }
+
+                if (articleService.existsByLink(article.url())) {
+                    skipped.merge(NewsDataSkipReason.SAME_LINK, 1, Integer::sum);
                     continue;
                 }
 

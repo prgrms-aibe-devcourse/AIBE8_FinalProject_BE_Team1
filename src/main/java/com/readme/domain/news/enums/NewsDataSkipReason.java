@@ -11,7 +11,8 @@ public enum NewsDataSkipReason {
     INVALID_LINK(false),
     INVALID_PUBLISHED_AT(false),
     ALREADY_SAVED(true),
-    INVALID_ARTICLE(false);
+    INVALID_ARTICLE(false),
+    SAME_LINK(true);
 
     private final boolean duplicate;
 }
