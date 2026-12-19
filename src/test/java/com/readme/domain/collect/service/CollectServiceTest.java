@@ -167,7 +167,8 @@ class CollectServiceTest {
     @Test
     void 저장_조건을_어긴_글은_제외로_세고_나머지는_저장한다() {
         Source source = saveSource(SourceFormat.RSS_2_0);
-        FeedItem longTitle = new FeedItem("글A", "a".repeat(501), "요약 A", "https://blog.example.com/글A", PUBLISHED_AT);
+        FeedItem longTitle =
+                new FeedItem("글A", "a".repeat(501), "요약 A", null, "https://blog.example.com/글A", PUBLISHED_AT);
         given(rssReader.read(anyString())).willReturn(List.of(longTitle, item("글B", "요약 B")));
 
         CollectLog collectLog = collectService.collect(source.getId(), TriggerType.MANUAL);
@@ -419,7 +420,7 @@ class CollectServiceTest {
     }
 
     private static FeedItem item(String guid, String summary) {
-        return new FeedItem(guid, guid + " 제목", summary, "https://blog.example.com/" + guid, PUBLISHED_AT);
+        return new FeedItem(guid, guid + " 제목", summary, null, "https://blog.example.com/" + guid, PUBLISHED_AT);
     }
 
     private List<CollectCompletedEvent> completedEvents(Source source) {

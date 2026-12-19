@@ -79,19 +79,13 @@ public class RssReader {
     private FeedItem toItem(SyndEntry entry) {
         String guid = entry.getUri() != null ? entry.getUri() : entry.getLink();
         String title = entry.getTitle() != null ? entry.getTitle().strip() : null;
-        String summary = summary(entry);
-        Date date = entry.getPublishedDate() != null ? entry.getPublishedDate() : entry.getUpdatedDate();
-        LocalDateTime publishedAt = date != null ? LocalDateTime.ofInstant(date.toInstant(), SEOUL) : null;
-        return new FeedItem(guid, title, summary, entry.getLink(), publishedAt);
-    }
-
-    private String summary(SyndEntry entry) {
-        if (entry.getDescription() != null) {
-            return entry.getDescription().getValue();
-        }
-        return entry.getContents().isEmpty()
+        String summary = entry.getDescription() != null ? entry.getDescription().getValue() : null;
+        String content = entry.getContents().isEmpty()
                 ? null
                 : entry.getContents().getFirst().getValue();
+        Date date = entry.getPublishedDate() != null ? entry.getPublishedDate() : entry.getUpdatedDate();
+        LocalDateTime publishedAt = date != null ? LocalDateTime.ofInstant(date.toInstant(), SEOUL) : null;
+        return new FeedItem(guid, title, summary, content, entry.getLink(), publishedAt);
     }
 
     private BusinessException readFailed(Exception e) {
