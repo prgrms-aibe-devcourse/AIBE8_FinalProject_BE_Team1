@@ -97,6 +97,7 @@ class RssReaderTest {
                         "post-1",
                         "첫 글",
                         "<p>요약 & 내용</p>",
+                        null,
                         "https://blog.example.com/1",
                         LocalDateTime.of(2026, 12, 7, 9, 0)));
     }
@@ -120,15 +121,9 @@ class RssReaderTest {
                         "tag:feed.example.com,2026:1",
                         "아톰 글",
                         "아톰 요약",
+                        null,
                         "https://feed.example.com/1",
                         LocalDateTime.of(2026, 12, 7, 9, 0)));
-    }
-
-    @Test
-    void Atom에_요약이_없으면_본문을_요약으로_쓴다() {
-        List<FeedItem> items = rssReader.read(serve("/atom", ATOM.getBytes(StandardCharsets.UTF_8)));
-
-        assertThat(items.get(1).summary()).isEqualTo("아톰 본문");
     }
 
     @Test

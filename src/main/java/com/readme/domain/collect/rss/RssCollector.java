@@ -40,7 +40,7 @@ public class RssCollector {
                 duplicate++;
                 continue;
             }
-            String summary = SummaryCleaner.clean(item.summary(), source.getSummaryMaxLength());
+            String summary = SummaryCleaner.clean(item.summary(), item.content(), source.getSummaryMaxLength());
             try {
                 newArticleIds.add(articleService.saveWithoutDuplicateCheck(toRequest(source.getId(), item, summary)));
                 saved++;

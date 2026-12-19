@@ -12,6 +12,13 @@ public final class SummaryCleaner {
 
     private SummaryCleaner() {}
 
+    public static String clean(String summary, String content, Integer maxLength) {
+        String cleaned = clean(summary, maxLength);
+        if (cleaned != null) return cleaned;
+
+        return clean(content, maxLength);
+    }
+
     public static String clean(String html, Integer maxLength) {
         if (html == null) return null;
 
