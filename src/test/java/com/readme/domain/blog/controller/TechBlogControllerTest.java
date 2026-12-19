@@ -100,6 +100,26 @@ class TechBlogControllerTest {
                 .andExpect(jsonPath("$.hasNext").value(false));
     }
 
+    @Test
+    void 회사_파일_목록은_켜진_기술_블로그만_id_순서로_주고_fileName에_slug를_담는다() throws Exception {
+        // given
+        Source disabledTechBlog = saveSource(SourceDomain.TECH_BLOG, newSlug());
+        jdbcTemplate.update("update source set enabled = false where id = ?", disabledTechBlog.getId());
+        Source news = saveSource(SourceDomain.NEWS, null);
+
+        // when
+        ResultActions result = mockMvc.perform(get("/api/public/tech-blogs"));
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sourceId").isNumber())
+                .andExpect(jsonPath("$[0].name").value("토스"))
+                .andExpect(jsonPath("$[0].fileName").value("toss"))
+                .andExpect(jsonPath("$[?(@.name == '%s')]", disabledTechBlog.getName())
+                        .isEmpty())
+                .andExpect(jsonPath("$[?(@.name == '%s')]", news.getName()).isEmpty());
+    }
+
     private ResultActions getArticles(Long sourceId, String cursor) throws Exception {
         MockHttpServletRequestBuilder request = get("/api/public/tech-blogs/{sourceId}/articles", sourceId);
         if (cursor != null) request.param("cursor", cursor);

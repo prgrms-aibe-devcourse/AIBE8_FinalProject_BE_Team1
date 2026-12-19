@@ -21,4 +21,6 @@ public interface SourceRepository extends JpaRepository<Source, Long> {
     Optional<Source> findByName(String name);
 
     Optional<Source> findByIdAndDomainAndEnabledTrue(Long id, SourceDomain domain);
+
+    List<Source> findAllByDomainAndEnabledTrueOrderByIdAsc(SourceDomain domain);
 }
