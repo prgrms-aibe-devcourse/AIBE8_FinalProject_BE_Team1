@@ -66,6 +66,7 @@ public enum ErrorCode {
     SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 수집기 키입니다."),
     SOURCE_SLUG_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 slug입니다."),
     ARTICLE_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
+    TECH_BLOG_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "기술 블로그를 찾을 수 없습니다."),
 
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),

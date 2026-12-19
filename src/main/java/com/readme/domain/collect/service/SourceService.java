@@ -41,6 +41,11 @@ public class SourceService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
     }
 
+    public Optional<SourceInfo> findEnabledSource(Long sourceId, SourceDomain domain) {
+        Optional<Source> source = sourceRepository.findByIdAndDomainAndEnabledTrue(sourceId, domain);
+        return source.map(sourceMapper::toInfo);
+    }
+
     public Optional<Long> findSourceIdByName(String name) {
         if (name == null || name.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
