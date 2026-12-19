@@ -15,7 +15,7 @@ spring:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT:6379}
 
-readme:
+teum:
   oauth2:
     redirect-uri: ${OAUTH2_REDIRECT_URI}
   cors:

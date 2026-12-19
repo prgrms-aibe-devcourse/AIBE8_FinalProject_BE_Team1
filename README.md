@@ -1,8 +1,8 @@
-# README — API 서버
+# teum — API 서버
 
 > AI에게 작업을 맡기고 기다리는 잠깐의 시간 동안 자연스럽게 오늘의 개발 소식을 보며 리프레시할 수 있는 위장 서비스
 
-**README**는 VSCode처럼 보이는 직장인·개발자용 뉴스 웹 서비스입니다.
+**teum**은 VSCode처럼 보이는 직장인·개발자용 뉴스 웹 서비스입니다.
 
 에디터에는 항상 진짜 같은 코드가 떠 있고, Z 키를 누르는 동안에만 뉴스가 보입니다.
 
@@ -74,7 +74,7 @@ docker compose up -d   # MySQL·Redis 켜기 (테스트도 이 DB를 쓴다)
 ## 패키지 구조
 
 ```
-com.readme
+grep.teum
 ├── global/     공통 코드 — 팀장만 수정 (ErrorCode만 각자 자기 구역에 추가)
 │   ├── config/      SecurityConfig, SwaggerConfig
 │   ├── security/    JWT 필터·토큰, 로그인한 사용자(LoginMember)
