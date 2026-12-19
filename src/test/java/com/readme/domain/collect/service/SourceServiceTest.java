@@ -44,7 +44,7 @@ class SourceServiceTest {
         Source source = saveSource();
 
         assertThat(sourceService.findSource(source.getId()))
-                .isEqualTo(new SourceInfo(source.getId(), source.getName(), SourceDomain.NEWS, source.getUrl()));
+                .isEqualTo(new SourceInfo(source.getId(), source.getName(), null, SourceDomain.NEWS, source.getUrl()));
     }
 
     @Test
@@ -53,7 +53,7 @@ class SourceServiceTest {
         jdbcTemplate.update("update source set enabled = false where id = ?", source.getId());
 
         assertThat(sourceService.findSource(source.getId()))
-                .isEqualTo(new SourceInfo(source.getId(), source.getName(), SourceDomain.NEWS, source.getUrl()));
+                .isEqualTo(new SourceInfo(source.getId(), source.getName(), null, SourceDomain.NEWS, source.getUrl()));
     }
 
     @Test

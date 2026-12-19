@@ -12,6 +12,7 @@ import com.readme.domain.collect.repository.SourceRepository;
 import com.readme.global.exception.BusinessException;
 import com.readme.global.exception.ErrorCode;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,11 @@ public class SourceService {
     public Optional<SourceInfo> findEnabledSource(Long sourceId, SourceDomain domain) {
         Optional<Source> source = sourceRepository.findByIdAndDomainAndEnabledTrue(sourceId, domain);
         return source.map(sourceMapper::toInfo);
+    }
+
+    public List<SourceInfo> findEnabledSources(SourceDomain domain) {
+        List<Source> sources = sourceRepository.findAllByDomainAndEnabledTrueOrderByIdAsc(domain);
+        return sourceMapper.toInfoList(sources);
     }
 
     public Optional<Long> findSourceIdByName(String name) {

@@ -1,6 +1,7 @@
 package com.readme.domain.blog.service;
 
 import com.readme.domain.blog.dto.response.TechBlogArticleResponse;
+import com.readme.domain.blog.dto.response.TechBlogCompanyResponse;
 import com.readme.domain.blog.mapper.TechBlogMapper;
 import com.readme.domain.collect.dto.ArticleContent;
 import com.readme.domain.collect.dto.SourceInfo;
@@ -25,6 +26,11 @@ public class TechBlogService {
     private final SourceService sourceService;
     private final ArticleService articleService;
     private final TechBlogMapper techBlogMapper;
+
+    public List<TechBlogCompanyResponse> getCompanies() {
+        List<SourceInfo> sources = sourceService.findEnabledSources(SourceDomain.TECH_BLOG);
+        return techBlogMapper.toCompanyResponses(sources);
+    }
 
     public CursorResponse<TechBlogArticleResponse> getArticles(Long sourceId, String cursor) {
         SourceInfo source = sourceService

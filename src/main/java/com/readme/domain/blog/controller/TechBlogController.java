@@ -1,8 +1,10 @@
 package com.readme.domain.blog.controller;
 
 import com.readme.domain.blog.dto.response.TechBlogArticleResponse;
+import com.readme.domain.blog.dto.response.TechBlogCompanyResponse;
 import com.readme.domain.blog.service.TechBlogService;
 import com.readme.global.response.CursorResponse;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class TechBlogController implements TechBlogControllerDocs {
 
     private final TechBlogService techBlogService;
+
+    @Override
+    @GetMapping
+    public ResponseEntity<List<TechBlogCompanyResponse>> getCompanies() {
+        return ResponseEntity.ok(techBlogService.getCompanies());
+    }
 
     @Override
     @GetMapping("/{sourceId}/articles")
