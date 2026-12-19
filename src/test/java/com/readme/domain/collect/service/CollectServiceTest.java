@@ -408,6 +408,7 @@ class CollectServiceTest {
         String url = "https://blog.example.com/" + UUID.randomUUID() + "/rss";
         Source source = sourceRepository.save(new Source(
                 "테스트 출처 " + UUID.randomUUID(),
+                null,
                 url,
                 format,
                 SourceDomain.TECH_BLOG,

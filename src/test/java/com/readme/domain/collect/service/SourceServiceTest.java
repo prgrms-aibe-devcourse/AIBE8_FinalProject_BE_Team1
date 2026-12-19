@@ -143,6 +143,7 @@ class SourceServiceTest {
     private Source saveSource() {
         Source source = sourceRepository.save(new Source(
                 "테스트 출처 " + UUID.randomUUID(),
+                null,
                 "https://news.example.com/" + UUID.randomUUID() + "/rss",
                 SourceFormat.RSS_2_0,
                 SourceDomain.NEWS,
