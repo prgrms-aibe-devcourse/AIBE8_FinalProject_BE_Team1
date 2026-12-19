@@ -1,0 +1,175 @@
+package grep.teum.domain.game.omok.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import grep.teum.domain.game.omok.mapper.OmokMapper;
+import grep.teum.domain.game.omok.repository.OmokGameRepository;
+import grep.teum.domain.game.omok.repository.OmokMatchRepository;
+import grep.teum.domain.game.omok.repository.OmokSessionRepository;
+import grep.teum.domain.game.omok.service.OmokBattleService;
+import grep.teum.domain.game.omok.service.OmokMatchService;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.json.JsonMapper;
+
+class OmokWebSocketHandlerTest {
+
+    private static final TextMessage MATCH = new TextMessage("{\"type\":\"MATCH\"}");
+
+    private final OmokSessionRepository omokSessionRepository = new OmokSessionRepository();
+    private final OmokGameRepository omokGameRepository = new OmokGameRepository();
+    private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
+    private final OmokMatchService omokMatchService = new OmokMatchService(omokGameRepository, omokMatchRepository);
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
+            omokSessionRepository,
+            omokMatchService,
+            new OmokBattleService(omokGameRepository),
+            new OmokMapper(),
+            jsonMapper);
+
+    // 문지기가 memberId를 적어 둔 연결을 흉내 내고, 연결 목록에 넣는다
+    private WebSocketSession connect(Long memberId) throws Exception {
+        WebSocketSession session = mock(WebSocketSession.class);
+        Map<String, Object> attributes = new HashMap<>();
+        attributes.put("memberId", memberId);
+        when(session.getAttributes()).thenReturn(attributes);
+        handler.afterConnectionEstablished(session);
+        return session;
+    }
+
+    // 같은 회원이 다른 탭으로 한 번 더 접속한다 (연결 목록은 새 연결로 바뀐다)
+    private WebSocketSession connectAgain(WebSocketSession oldSession) throws Exception {
+        return connect((Long) oldSession.getAttributes().get("memberId"));
+    }
+
+    // 그 연결로 보낸 편지 하나를 꺼낸다
+    private String sentTo(WebSocketSession session) throws Exception {
+        ArgumentCaptor<TextMessage> captor = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session).sendMessage(captor.capture());
+        return captor.getValue().getPayload();
+    }
+
+    // ===== 예외: 규칙에 안 맞으면 연결을 끊지 않고 ERROR 편지 =====
+
+    @Test
+    void 대기_중에_또_누르면_보낸_사람에게만_ERROR_편지가_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        handler.handleTextMessage(seven, MATCH);
+
+        handler.handleTextMessage(seven, MATCH);
+
+        assertThat(sentTo(seven))
+                .isEqualTo("{\"type\":\"ERROR\",\"code\":\"OMOK_ALREADY_WAITING_EXCEPTION\","
+                        + "\"message\":\"이미 대기열에서 대기 중입니다.\"}");
+        verify(seven, never()).close(any());
+    }
+
+    // ===== 정상: 혼자면 조용히 기다리고, 둘이면 둘 다 MATCHED =====
+
+    @Test
+    void 혼자_누르면_아무_편지도_가지_않는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+
+        handler.handleTextMessage(seven, MATCH);
+
+        verify(seven, never()).sendMessage(any());
+    }
+
+    @Test
+    void 두_명이_누르면_먼저_누른_사람은_흑_나중_사람은_백으로_MATCHED를_받는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
+        assertThat(sentTo(seven)).isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\"}");
+        assertThat(sentTo(twelve))
+                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\"}");
+    }
+
+    // ===== 연결 끊김: 대기 중에 나가면 줄에서 빠진다 (#193) =====
+
+    @Test
+    void 옛_탭이_늦게_끊겨도_새_탭의_대기는_남는다() throws Exception {
+        // 7번이 탭 A로 접속 → 탭 B로 다시 접속해 MATCH → 그 뒤에 탭 A가 끊긴다
+        WebSocketSession tabA = connect(7L);
+        WebSocketSession tabB = connectAgain(tabA);
+        handler.handleTextMessage(tabB, MATCH);
+
+        handler.afterConnectionClosed(tabA, CloseStatus.NORMAL);
+
+        assertThat(omokMatchRepository.isWaiting(7L)).isTrue();
+    }
+
+    @Test
+    void 대기_중에_연결이_끊기면_다음_사람은_혼자_기다린다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.afterConnectionClosed(seven, CloseStatus.NORMAL);
+
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(twelve, MATCH);
+
+        // 끊긴 7번과 판이 만들어지지 않는다
+        assertThat(omokMatchRepository.isWaiting(7L)).isFalse();
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+        verify(twelve, never()).sendMessage(any());
+    }
+
+    // ===== 돌 두기: 두 사람에게 같은 판, 규칙 위반은 보낸 사람에게만 ERROR (#176) =====
+
+    private static TextMessage move(int row, int col) {
+        return new TextMessage("{\"type\":\"MOVE\",\"row\":" + row + ",\"col\":" + col + "}");
+    }
+
+    // 그 연결로 보낸 편지를 전부 꺼낸다
+    private List<String> allSentTo(WebSocketSession session) throws Exception {
+        ArgumentCaptor<TextMessage> captor = ArgumentCaptor.forClass(TextMessage.class);
+        verify(session, atLeastOnce()).sendMessage(captor.capture());
+        return captor.getAllValues().stream().map(TextMessage::getPayload).toList();
+    }
+
+    @Test
+    void 상대_차례에_두면_보낸_사람에게만_ERROR가_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        handler.handleTextMessage(twelve, move(7, 7));
+
+        assertThat(allSentTo(twelve)).last().asString().contains("\"code\":\"OMOK_NOT_YOUR_TURN_EXCEPTION\"");
+        // 흑은 MATCHED 하나만 받았다
+        assertThat(allSentTo(seven)).hasSize(1);
+    }
+
+    @Test
+    void 돌을_두면_두_사람_모두_같은_판_전체를_받는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        handler.handleTextMessage(seven, move(7, 7));
+
+        String toBlack = allSentTo(seven).getLast();
+        String toWhite = allSentTo(twelve).getLast();
+        assertThat(toBlack).isEqualTo(toWhite).startsWith("{\"type\":\"BOARD\",\"game\":{");
+        assertThat(toBlack).contains("\"turn\":\"WHITE\"", "\"lastMove\":{\"row\":7,\"col\":7}");
+    }
+}

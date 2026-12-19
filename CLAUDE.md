@@ -6,7 +6,7 @@
 
 ## 서비스 컨셉
 
-- VSCode처럼 **보이기만** 하는 뉴스 서비스(README)의 API 서버다. 화면은 프론트 저장소(AIBE8_FinalProject_FE_Team1)에 있다.
+- VSCode처럼 **보이기만** 하는 뉴스 서비스(teum)의 API 서버다. 화면은 프론트 저장소(AIBE8_FinalProject_FE_Team1)에 있다.
 - 외부 API는 각 담당 도메인의 ApiCollector 구현에서 호출하고 호출 전에 QuotaGuard로 한도를 확인한다. RSS·Atom 피드는 domain/collect에서 읽는다.
 
 ## 문제를 고칠 때
@@ -38,7 +38,7 @@
 
 ## 구조
 
-- 패키지 루트: com.readme
+- 패키지 루트: grep.teum
     - domain/{도메인}: 엔티티 하나당 패키지 하나. 안은 종류별 하위 패키지 controller · service · repository · entity · enums · mapper · scheduler · validation · dto(request · response, 그 외 결과값은 dto 바로 아래). 없는 종류는 만들지 않는다. 자세한 기준은 docs/CONVENTION.md 「패키지 구조」
     - global/: 공통 (예외, 보안, 설정) — 팀장만 수정. 단, ErrorCode는 도메인 담당자가 각자 자기 도메인 구역에 추가한다
     - 테이블은 Flyway가 만든다. 엔티티를 바꾸면 src/main/resources/db/migration/V<yyyyMMdd_HHmm>__<할 일>.sql을 추가한다. dev에 병합된 SQL 파일은 고치지 않고, ddl-auto(validate)도 바꾸지 않는다

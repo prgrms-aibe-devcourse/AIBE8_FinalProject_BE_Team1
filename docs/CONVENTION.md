@@ -124,7 +124,7 @@ Bearer 인증 방식을 설정했다.
 ```
 
 - 이슈는 **「작업 이슈」 템플릿으로** 만든다 (빈 이슈 버튼 없음).
-- GitHub Projects 보드 「README (최종 프로젝트) BE」: 새 이슈는 자동으로 올라가고, 이슈 → 진행 중 → 완료 (자동화 설정)
+- GitHub Projects 보드 「teum_BE」: 새 이슈는 자동으로 올라가고, 이슈 → 진행 중 → 완료 (자동화 설정)
 - 이슈 1개 = 브랜치 1개 = PR 1개
 
 ---
@@ -186,7 +186,7 @@ Closes #이슈번호
 ## 패키지 구조
 
 ```
-com.readme
+grep.teum
 ├── global/              ← 기본 코드 (공통으로 쓰는 것) — 팀장만 수정 (ErrorCode만 각자 자기 구역에 추가)
 │   ├── config/          SecurityConfig, RedisConfig, WebConfig(CORS), SwaggerConfig, SchedulingConfig
 │   ├── security/        JWT 필터, 토큰 발급, 로그인 사용자 꺼내기
