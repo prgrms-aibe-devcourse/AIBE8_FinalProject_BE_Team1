@@ -5,6 +5,7 @@ import com.readme.domain.collect.dto.SourceInfo;
 import com.readme.domain.collect.dto.request.SourceCreateRequest;
 import com.readme.domain.collect.dto.response.SourceCreateResponse;
 import com.readme.domain.collect.entity.Source;
+import com.readme.domain.collect.enums.SourceDomain;
 import com.readme.domain.collect.enums.SourceFormat;
 import com.readme.domain.collect.mapper.SourceMapper;
 import com.readme.domain.collect.repository.SourceRepository;
@@ -27,6 +28,7 @@ public class SourceService {
     private static final String URL_UNIQUE_KEY = "uk_source_url";
     private static final String NAME_UNIQUE_KEY = "uk_source_name";
     private static final String COLLECTOR_KEY_UNIQUE_KEY = "uk_source_collector_key";
+    private static final String SLUG_UNIQUE_KEY = "uk_source_slug";
 
     private final SourceRepository sourceRepository;
     private final SourceMapper sourceMapper;
@@ -77,6 +79,9 @@ public class SourceService {
             if (isDuplicate(e, COLLECTOR_KEY_UNIQUE_KEY)) {
                 throw new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
             }
+            if (isDuplicate(e, SLUG_UNIQUE_KEY)) {
+                throw new BusinessException(ErrorCode.SOURCE_SLUG_DUPLICATED_EXCEPTION);
+            }
             throw e;
         }
         return sourceMapper.toCreateResponse(source);
@@ -100,6 +105,13 @@ public class SourceService {
             if (request.getDailyLimit() != null) {
                 errors.put("dailyLimit", "RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다.");
             }
+        }
+        if (request.getDomain() == SourceDomain.TECH_BLOG) {
+            if (request.getSlug() == null) {
+                errors.put("slug", "기술 블로그 출처에는 slug를 입력해 주세요.");
+            }
+        } else if (request.getSlug() != null) {
+            errors.put("slug", "기술 블로그 출처에만 slug를 넣을 수 있습니다.");
         }
         if (!errors.isEmpty()) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION, errors);
     }

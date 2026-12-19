@@ -18,6 +18,7 @@ import lombok.NoArgsConstructor;
         uniqueConstraints = {
             @UniqueConstraint(name = "uk_source_url", columnNames = "url"),
             @UniqueConstraint(name = "uk_source_name", columnNames = "name"),
+            @UniqueConstraint(name = "uk_source_slug", columnNames = "slug"),
             @UniqueConstraint(name = "uk_source_collector_key", columnNames = "collector_key")
         })
 public class Source extends BaseEntity {
@@ -30,6 +31,10 @@ public class Source extends BaseEntity {
 
     @Column(length = 100, nullable = false)
     private String name;
+
+    // 기술 블로그 출처만 사용. 회사 파일 이름이 된다
+    @Column(length = 50)
+    private String slug;
 
     @Column(length = 500, nullable = false)
     private String url;
@@ -61,6 +66,7 @@ public class Source extends BaseEntity {
 
     public Source(
             String name,
+            String slug,
             String url,
             SourceFormat format,
             SourceDomain domain,
@@ -69,6 +75,7 @@ public class Source extends BaseEntity {
             String collectorKey,
             Integer summaryMaxLength) {
         this.name = name;
+        this.slug = slug;
         this.url = url;
         this.format = format;
         this.domain = domain;

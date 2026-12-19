@@ -112,6 +112,7 @@ class CollectSchedulerTest {
     private static Source source(long id, String collectCron) {
         Source source = new Source(
                 "출처 " + id,
+                null,
                 "https://example.com/" + id,
                 SourceFormat.RSS_2_0,
                 SourceDomain.NEWS,

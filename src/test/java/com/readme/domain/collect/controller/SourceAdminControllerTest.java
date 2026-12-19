@@ -385,6 +385,66 @@ class SourceAdminControllerTest {
                 .andExpect(jsonPath("$.message").value("이미 등록된 출처 이름입니다."));
     }
 
+    @Test
+    void 기술_블로그_출처에_slug가_없으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = domainJson("TECH_BLOG", "");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.slug").value("기술 블로그 출처에는 slug를 입력해 주세요."));
+    }
+
+    @Test
+    void slug에_대문자나_밑줄이_있으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = domainJson("TECH_BLOG", ", \"slug\": \"Toss_Blog\"");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.slug").value("slug는 영어 소문자와 숫자와 -만 입력해 주세요."));
+    }
+
+    @Test
+    void 뉴스_출처에_slug가_있으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = domainJson("NEWS", ", \"slug\": \"news-test\"");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.slug").value("기술 블로그 출처에만 slug를 넣을 수 있습니다."));
+    }
+
+    @Test
+    void Flyway로_넣은_토스와_같은_slug로_등록하면_409와_중복_오류를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        String body = domainJson("TECH_BLOG", ", \"slug\": \"toss\"");
+
+        // when
+        ResultActions result = createSource(accessToken, body);
+
+        // then
+        result.andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SOURCE_SLUG_DUPLICATED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("이미 등록된 slug입니다."));
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -408,6 +468,13 @@ class SourceAdminControllerTest {
                 {"name": "%s", "url": "https://news.example.com/%s/rss", "format": "%s",
                  "domain": "NEWS", "collectCron": "0 0 * * * *"%s}
                 """.formatted(newSourceName(), UUID.randomUUID(), format, extraFields);
+    }
+
+    private String domainJson(String domain, String extraFields) {
+        return """
+                {"name": "%s", "url": "https://blog.example.com/%s/rss", "format": "RSS_2_0",
+                 "domain": "%s", "collectCron": "0 0 * * * *"%s}
+                """.formatted(newSourceName(), UUID.randomUUID(), domain, extraFields);
     }
 
     private String urlJson(String url) {
