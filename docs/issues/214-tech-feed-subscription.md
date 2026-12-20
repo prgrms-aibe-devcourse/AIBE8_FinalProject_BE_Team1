@@ -13,7 +13,7 @@
 | API | `GET /api/tech-feeds/subscriptions` — 구독 한도(10)와 구독한 키워드를 구독한 순서대로 준다 |
 | API | `POST /api/tech-feeds/subscriptions` `{"word"}` — 키워드 구독. 새로 구독하면 201, 이미 구독했으면 200 |
 | API | `DELETE /api/tech-feeds/subscriptions/{keywordId}` — 구독 해제. 구독하지 않은 키워드여도 204 |
-| 새 테이블 | `V20261218_1113__create_tech_feed_subscription.sql` — `tech_feed_subscription`(member_id · keyword_id, 둘을 묶어 유니크) |
+| 새 테이블 | `V20261220_2224__create_tech_feed_subscription.sql` — `tech_feed_subscription`(member_id · keyword_id, 둘을 묶어 유니크) |
 | 새 엔티티 | `TechFeedSubscription` — 뉴스 구독과 따로 센다. 키워드는 keyword 도메인 데이터라 id만 둔다 |
 | 새 클래스 | `TechFeedSubscriptionService`, `TechFeedSubscriptionRepository`, `TechFeedSubscriptionController(Docs)` |
 
