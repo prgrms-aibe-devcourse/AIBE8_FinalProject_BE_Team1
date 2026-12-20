@@ -1,6 +1,6 @@
 # 백엔드 구조
 
-뉴스 서비스 README의 API 서버다 (Spring Boot 4.2, Java 25).
+뉴스 서비스 teum의 API 서버다 (Spring Boot 4.2, Java 25).
 
 공통 코드(`global/`)는 팀장이 만들고, 각 도메인 담당자는 자기 기능을 `domain/<패키지>/`에 만든다.
 
@@ -33,10 +33,11 @@ docker compose down    # 다 쓰고 끄기 (데이터는 남는다)
 
 - 파일 이름: `V<날짜>_<시각>__<할 일>.sql`. 날짜·시각은 파일을 만든 때(`yyyyMMdd_HHmm`), 할 일은 영어 소문자와 `_`. 밑줄은 버전 뒤에 **두 개**(`__`)다.
 - 순서 번호(V2, V3) 대신 날짜를 쓰는 이유: 두 사람이 동시에 파일을 만들어도 번호가 겹치지 않는다.
+- 이른 시각 파일이 나중에 병합돼도 된다 (`spring.flyway.out-of-order: true`, #216). 더 늦은 파일까지 실행한 DB에서도 빠진 파일만 골라 실행한다. 대신 실행 순서가 파일 이름 순서와 달라질 수 있으니, 아직 병합되지 않은 다른 브랜치의 테이블·칸에 기대는 SQL은 만들지 않는다.
 - **dev에 병합된 파일은 고치지 않는다.** 이미 실행된 파일이 바뀌면 Flyway가 기록과 다르다며 서버를 띄우지 않는다. 고칠 게 있으면 새 파일을 추가한다.
 - 처음 테이블 전체는 `V20261211_1615__init.sql`에 있다.
 
-Flyway를 넣기 전(`ddl-auto: update`)에 만든 로컬 DB는 한 번 지우고 다시 만든다. 지우지 않으면 서버가 ``Found non-empty schema(s) `readme` but no schema history table.``(기록표 없이 테이블만 있는 DB)로 뜨지 않는다.
+Flyway를 넣기 전(`ddl-auto: update`)에 만든 로컬 DB는 한 번 지우고 다시 만든다. 지우지 않으면 서버가 ``Found non-empty schema(s) `teum` but no schema history table.``(기록표 없이 테이블만 있는 DB)로 뜨지 않는다.
 
 ```bash
 docker compose down -v   # -v: MySQL 데이터까지 지운다
@@ -96,7 +97,7 @@ curl -H "Authorization: Bearer <관리자 accessToken>" localhost:8080/actuator/
 
 **로그 파일**
 
-- 콘솔 로그가 `logs/readme.log`에도 쌓인다 (`logging.file.name`). `logs/`는 `.gitignore`에 있어 커밋되지 않는다.
+- 콘솔 로그가 `logs/teum.log`에도 쌓인다 (`logging.file.name`). `logs/`는 `.gitignore`에 있어 커밋되지 않는다.
 - 파일이 10MB를 넘거나 날짜가 바뀌면 새 파일로 나뉘고, **14일**이 지난 파일은 지워진다 (`logging.logback.rollingpolicy.max-history`). 부하 테스트(12/28~) 로그를 발표(1/11)까지 남기려고 2주로 정했다.
 - 배포 서버의 로그 파일 위치는 AWS 배포 때 정한다.
 
@@ -129,4 +130,4 @@ docker compose up -d     # 테스트가 MySQL·Redis에 연결한다
 | `application-prod.yml` | 배포 서버. 값은 서버 환경변수(`DB_URL` 등)로 넣는다 |
 | `.env` / `.env.example` | 외부 API 키 같은 비밀 값. `.env`는 Git에 올리지 않고, 키 이름만 `.env.example`에 적는다 |
 | `db/migration/*.sql` | 테이블을 만들고 바꾸는 SQL. 서버가 켜질 때 Flyway가 실행한다 |
-| `docker-compose.yml` | 로컬 MySQL(3306)·Redis(6379). 계정은 `readme` / `readme` (내 컴퓨터 전용) |
+| `docker-compose.yml` | 로컬 MySQL(3306)·Redis(6379). 계정은 `teum` / `teum` (내 컴퓨터 전용) |

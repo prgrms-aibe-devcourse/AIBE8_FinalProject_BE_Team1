@@ -1,7 +1,7 @@
 # 모든 환경에서 같은 설정. 환경마다 다른 값은 application-local.yml / application-prod.yml에 둔다
 spring:
   application:
-    name: readme
+    name: teum
   security:
     oauth2:
       client:
@@ -20,13 +20,16 @@ spring:
     import: optional:file:.env[.properties]
   jpa:
     open-in-view: false
+  flyway:
+    # 먼저 만든(이른 시각) 마이그레이션이 나중에 병합돼도 멈추지 않고 실행한다 (여러 브랜치에서 동시에 만들기 때문)
+    out-of-order: true
   http:
     clients:
       # 외부 API(RestClient)가 응답하지 않을 때 수집 실행이 끝없이 묶이지 않게 한다
       connect-timeout: 5s
       read-timeout: 10s
 
-readme:
+teum:
   newsdata:
     language: ko
     # 우리 카테고리별 NewsData.io category 값. ETC는 요청하지 않는다
@@ -53,7 +56,7 @@ management:
 
 logging:
   file:
-    name: logs/readme.log
+    name: logs/teum.log
   logback:
     rollingpolicy:
       max-history: 14
