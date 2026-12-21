@@ -35,10 +35,11 @@ class OmokTimeoutSchedulerTest {
 
     private final OmokSessionRepository omokSessionRepository = new OmokSessionRepository();
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
+    private final GameRecordService gameRecordService = mock(GameRecordService.class);
     private final OmokMatchService omokMatchService =
             new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
-    private final GameRecordService gameRecordService = mock(GameRecordService.class);
-    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository, new OmokMapper());
+    private final OmokBattleService omokBattleService =
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService);
     private final OmokTimeoutScheduler scheduler = new OmokTimeoutScheduler(
             omokBattleService,
             new OmokBoardPublisher(
@@ -192,5 +193,18 @@ class OmokTimeoutSchedulerTest {
         ArgumentCaptor<OmokBoardResult> saved = ArgumentCaptor.forClass(OmokBoardResult.class);
         verify(gameRecordService, times(1)).save(saved.capture());
         assertThat(saved.getValue().game().status()).isEqualTo(GameStatus.WHITE_WIN);
+    }
+
+    @Test
+    void 끊긴_사람이_다시_접속하지_않으면_상대에게_연결_끊김승_판을_보낸다() throws IOException {
+        WebSocketSession white = connect(12L);
+        OmokGame game = match(7L, 12L);
+        omokBattleService.disconnect(7L);
+
+        scheduler.timeOutExpiredGames(
+                game.getDeadline().plus(OmokGame.RECONNECT_TIME).plusSeconds(1));
+
+        assertThat(lastOf(white)).contains("\"status\":\"WHITE_WIN\"", "\"disconnected\":true");
+        verify(gameRecordService).save(any());
     }
 }

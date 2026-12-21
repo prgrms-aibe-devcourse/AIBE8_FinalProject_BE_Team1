@@ -8,6 +8,7 @@ import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class OmokGameTest {
@@ -563,5 +564,96 @@ class OmokGameTest {
 
         assertErrorCode(() -> battle.acceptUndo(12L, START), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
         assertErrorCode(() -> battle.rejectUndo(12L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+    }
+
+    // ===== 대국 중 연결 끊김: 30초 안에 다시 접속하지 않으면 진다 (#178) =====
+
+    @Test
+    void 연결이_끊기면_30초_안에_다시_접속해야_한다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        battle.disconnect(7L, START);
+
+        assertThat(battle.getReconnectDeadlines()).containsExactly(Map.entry(Stone.BLACK, START.plusSeconds(30)));
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+        assertThat(battle.getVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void 다시_끊겨도_다시_접속할_시각을_늦추지_않는다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.disconnect(7L, START);
+
+        battle.disconnect(7L, START.plusSeconds(10));
+
+        assertThat(battle.getReconnectDeadlines()).containsEntry(Stone.BLACK, START.plusSeconds(30));
+        assertThat(battle.getVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void 다시_접속하면_기다리지_않는다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.disconnect(7L, START);
+
+        battle.reconnect(7L);
+
+        assertThat(battle.getReconnectDeadlines()).isEmpty();
+        assertThat(battle.getVersion()).isEqualTo(2);
+        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(60))).isFalse();
+    }
+
+    @Test
+    void 끊긴_적_없이_접속하면_판은_그대로다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        battle.reconnect(7L);
+
+        assertThat(battle.getVersion()).isZero();
+    }
+
+    @Test
+    void 다시_접속할_시각이_지나면_끊긴_사람이_진다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.disconnect(7L, START);
+
+        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(29))).isFalse();
+        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(30))).isTrue();
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(battle.isDisconnected()).isTrue();
+        assertThat(battle.getDeadline()).isNull();
+        assertThat(battle.getReconnectDeadlines()).isEmpty();
+        assertThat(battle.isReconnectExpired(START.plusSeconds(60))).isFalse();
+    }
+
+    @Test
+    void 둘_다_끊겨_시각이_지나면_먼저_끊긴_사람이_진다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.disconnect(12L, START);
+        battle.disconnect(7L, START.plusSeconds(5));
+
+        battle.leaveIfReconnectExpired(START.plusSeconds(40));
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
+    }
+
+    @Test
+    void 끊긴_동안에도_상대는_둘_수_있다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.place(Stone.BLACK, 7, 7, START);
+        battle.disconnect(7L, START);
+
+        battle.place(Stone.WHITE, 0, 0, START);
+
+        assertThat(battle.getMoves()).hasSize(2);
+        assertThat(battle.getReconnectDeadlines()).containsKey(Stone.BLACK);
+    }
+
+    @Test
+    void 끝난_대전_판에는_끊김을_적지_않는다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.resignBy(7L);
+
+        assertErrorCode(() -> battle.disconnect(12L, START), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
     }
 }

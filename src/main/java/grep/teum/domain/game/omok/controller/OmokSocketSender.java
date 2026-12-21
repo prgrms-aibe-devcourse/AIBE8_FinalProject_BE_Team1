@@ -2,8 +2,10 @@ package grep.teum.domain.game.omok.controller;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.OmokMatchResult;
+import grep.teum.domain.game.omok.dto.OmokResumeResult;
 import grep.teum.domain.game.omok.dto.response.OmokSocketBoardResponse;
 import grep.teum.domain.game.omok.dto.response.OmokSocketResponse;
+import grep.teum.domain.game.omok.dto.response.OmokSocketResumeResponse;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokGame;
@@ -44,6 +46,18 @@ public class OmokSocketSender {
     public void sendBoard(OmokBoardResult result) throws IOException {
         OmokSocketBoardResponse board = new OmokSocketBoardResponse("BOARD", result.game());
         sendToBoth(result.game().id(), result.blackMemberId(), result.whiteMemberId(), board, board);
+    }
+
+    // 다시 접속한 회원에게만 RESUMED 타입으로 전송
+    public void sendResumed(Long memberId, OmokResumeResult resume) throws IOException {
+        send(
+                memberId,
+                new OmokSocketResumeResponse(
+                        "RESUMED",
+                        resume.stone(),
+                        resume.black(),
+                        resume.white(),
+                        resume.board().game()));
     }
 
     // 흑에게 못 보내도 백에게는 보낸다. 실패는 두 사람 모두에게 보내 본 뒤 던진다

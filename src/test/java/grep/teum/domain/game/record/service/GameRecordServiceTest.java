@@ -14,6 +14,7 @@ import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,8 @@ class GameRecordServiceTest {
                 false,
                 0,
                 null,
+                false,
+                Map.of(),
                 false);
         return new OmokBoardResult(black, white, game);
     }

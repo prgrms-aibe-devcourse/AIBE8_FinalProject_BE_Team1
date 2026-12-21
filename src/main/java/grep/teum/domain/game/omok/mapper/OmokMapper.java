@@ -25,6 +25,8 @@ public class OmokMapper {
                 game.isTimedOut(),
                 game.getVersion(),
                 game.getUndoRequestedBy(),
-                game.isUndoRejected());
+                game.isUndoRejected(),
+                game.getReconnectDeadlines(),
+                game.isDisconnected());
     }
 }
