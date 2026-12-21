@@ -153,6 +153,37 @@ class OmokBattleServiceTest {
     }
 
     @Test
+    void 무르기를_요청하고_상대가_수락하면_수가_빠지고_요청한_사람_차례다() {
+        omokBattleService.move(7L, 7, 7);
+
+        OmokGameResponse requested = omokBattleService.requestUndo(7L).game();
+        OmokGameResponse accepted = omokBattleService.acceptUndo(12L).game();
+
+        assertThat(requested.undoRequestedBy()).isEqualTo(Stone.BLACK);
+        assertThat(accepted.moves()).isEmpty();
+        assertThat(accepted.turn()).isEqualTo(Stone.BLACK);
+        assertThat(accepted.undoRequestedBy()).isNull();
+    }
+
+    @Test
+    void 무르기를_거절하면_판은_그대로다() {
+        omokBattleService.move(7L, 7, 7);
+        omokBattleService.requestUndo(7L);
+
+        OmokGameResponse rejected = omokBattleService.rejectUndo(12L).game();
+
+        assertThat(rejected.moves()).hasSize(1);
+        assertThat(rejected.undoRequestedBy()).isNull();
+    }
+
+    @Test
+    void 대국_중이_아니면_무르기를_주고받을_수_없다() {
+        assertError(() -> omokBattleService.requestUndo(20L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+        assertError(() -> omokBattleService.acceptUndo(20L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+        assertError(() -> omokBattleService.rejectUndo(20L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+    }
+
+    @Test
     void 판이_끝나면_두_회원_모두_다시_매칭할_수_있다() {
         blackWins();
 

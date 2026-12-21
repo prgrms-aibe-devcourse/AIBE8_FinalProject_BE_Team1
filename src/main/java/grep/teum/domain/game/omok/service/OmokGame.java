@@ -48,6 +48,11 @@ public class OmokGame {
     private boolean timedOut;
     // 판이 바뀔 때마다 1씩 오른다. 판마다 0부터 센다. 화면은 같은 판에서 가진 것보다 번호가 작은 판을 버린다 (늦게 도착한 옛 판이 새 판을 덮지 않게)
     private long version;
+    // 무르기를 요청한 색. 요청이 없으면 null. 상대가 수락·거절하거나, 상대가 두거나 시간을 넘기면 없어진다
+    private Stone undoRequestedBy;
+    // 마지막 수에 대한 무르기가 거절됐는지. 한 수에 한 번만 요청한다. 돌이 놓여 마지막 수가 바뀌면 지운다.
+    // 화면도 이 값으로 [무르기] 버튼을 끈다
+    private boolean undoRejected;
 
     public OmokGame(String id) {
         this.id = id;
@@ -95,8 +100,10 @@ public class OmokGame {
             throw new BusinessException(ErrorCode.OMOK_ALREADY_PLACED_EXCEPTION);
         }
 
-        // 2) 돌 놓기
+        // 2) 돌 놓기. 무르기 요청을 받은 사람이 답 대신 두면 요청은 없어진다
         version++;
+        undoRequestedBy = null;
+        undoRejected = false;
         board.put(stone, row, col);
         moves.add(new Position(row, col));
 
@@ -130,6 +137,7 @@ public class OmokGame {
             return false;
         }
         version++;
+        undoRequestedBy = null;
         int count = timeouts.merge(turn, 1, Integer::sum);
         if (count >= MAX_TIMEOUTS) {
             status = GameStatus.winOf(turn.opposite());
@@ -143,9 +151,7 @@ public class OmokGame {
     }
 
     /**
-     * 마지막 한 수를 무른다. 이긴 수를 물러도 되고, 그러면 다시 진행 중이 된다.
-     *
-     * <p>실시간 대전에서는 상대가 허락했을 때만 부르도록 바꿔야 한다. (지금은 한 화면이라 바로 무름)
+     * 혼자 두기에서 마지막 한 수를 무른다. 이긴 수를 물러도 되고, 그러면 다시 진행 중이 된다.
      */
     public void undo() {
         requireSolo();
@@ -153,14 +159,69 @@ public class OmokGame {
             throw new BusinessException(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
         }
         version++;
-        Position last = moves.removeLast();
+        takeBackLastMove();
         // 판이 끝난 상태면 차례가 넘어가지 않았으므로, 진행 중일 때만 차례를 되돌린다
         if (status == GameStatus.PLAYING) {
             turn = turn.opposite();
         }
-        board.remove(last.row(), last.col());
         status = GameStatus.PLAYING;
         winLine = List.of();
+    }
+
+    /**
+     * 대전에서 무르기 요청. 마지막 수를 둔 사람만, 상대가 답하기 전까지 한 번 요청한다.
+     *
+     * <p>마지막 수를 둔 사람이 요청하므로 지금은 상대 차례다. 시간은 상대 마감대로 계속 흐른다. 답을 미루는 쪽(상대)의 시간이 줄어든다.
+     */
+    public void requestUndo(Long memberId) {
+        Stone stone = stoneOf(memberId);
+        if (status != GameStatus.PLAYING) {
+            throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
+        }
+        // 마지막 수가 내 돌이고 지금 상대 차례여야 한다. 상대가 시간을 넘겨 내 차례로 돌아왔으면 무를 수 없다
+        if (moves.isEmpty()
+                || turn == stone
+                || board.stoneAt(moves.getLast().row(), moves.getLast().col()) != stone) {
+            throw new BusinessException(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
+        }
+        // 답을 기다리는 중이거나, 이 수로 이미 요청했다가 거절됐으면 다시 요청할 수 없다 (거절 → 재요청으로 상대 시간을 줄이지 않게)
+        if (undoRequestedBy != null || undoRejected) {
+            throw new BusinessException(ErrorCode.OMOK_UNDO_ALREADY_REQUESTED_EXCEPTION);
+        }
+        version++;
+        undoRequestedBy = stone;
+    }
+
+    /**
+     * 대전에서 무르기 수락. 요청한 사람의 마지막 수를 빼고, 요청한 사람 차례로 되돌려 마감을 새로 정한다.
+     */
+    public void acceptUndo(Long memberId, Instant now) {
+        requireUndoRequestTo(stoneOf(memberId));
+        version++;
+        takeBackLastMove();
+        turn = undoRequestedBy;
+        undoRequestedBy = null;
+        deadline = now.plus(TURN_TIME);
+    }
+
+    // 대전에서 무르기 거절. 판은 그대로고 요청만 없어진다. 같은 수로는 다시 요청할 수 없다
+    public void rejectUndo(Long memberId) {
+        requireUndoRequestTo(stoneOf(memberId));
+        version++;
+        undoRequestedBy = null;
+        undoRejected = true;
+    }
+
+    // 상대가 나에게 보낸 무르기 요청이 있어야 답할 수 있다. 내가 보낸 요청에는 내가 답하지 못한다
+    private void requireUndoRequestTo(Stone stone) {
+        if (undoRequestedBy == null || undoRequestedBy == stone) {
+            throw new BusinessException(ErrorCode.OMOK_UNDO_NOT_REQUESTED_EXCEPTION);
+        }
+    }
+
+    private void takeBackLastMove() {
+        Position last = moves.removeLast();
+        board.remove(last.row(), last.col());
     }
 
     /**
@@ -184,6 +245,7 @@ public class OmokGame {
             throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
         }
         version++;
+        undoRequestedBy = null;
         status = GameStatus.winOf(stone.opposite());
         resigned = true;
     }

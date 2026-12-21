@@ -80,6 +80,14 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
             else if ("RESIGN".equals(request.type())) {
                 omokSocketSender.sendBoard(omokBattleService.resign(memberId));
             }
+            // 무르기 요청·수락·거절도 판이 바뀌므로 두 사람에게 판 전체를 보낸다 (요청은 판의 undoRequestedBy에 담긴다)
+            else if ("UNDO_REQUEST".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.requestUndo(memberId));
+            } else if ("UNDO_ACCEPT".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.acceptUndo(memberId));
+            } else if ("UNDO_REJECT".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.rejectUndo(memberId));
+            }
         } catch (BusinessException e) {
             // 규칙에 안 맞는 요청이면 보낸 사람에게 에러 메세지 전송
             // WebSocket은 글로벌 예외 핸들러를 사용하지 못하므로 에러 메세지를 만들어서 전송함

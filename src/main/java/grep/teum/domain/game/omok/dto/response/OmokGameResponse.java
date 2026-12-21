@@ -20,6 +20,8 @@ import java.util.List;
  * @param timedOut 같은 사람이 연속으로 시간을 넘겨 끝났는지 ("승리"와 "시간승" 구분)
  * @param version 판 버전. 판이 바뀔 때마다 1씩 오른다. 같은 판(id) 안에서만 비교한다. 새 판은 0부터 다시 센다.
  *     화면은 같은 판에서 가진 것보다 작은 번호의 판을 버린다
+ * @param undoRequestedBy 무르기를 요청한 색. 요청이 없으면 null. 요청받은 사람 화면에 수락·거절을 띄운다
+ * @param undoRejected 마지막 수에 대한 무르기가 이미 거절됐는지. true면 그 수로는 다시 요청할 수 없다 (새 수를 두면 false)
  */
 public record OmokGameResponse(
         String id,
@@ -33,4 +35,6 @@ public record OmokGameResponse(
         boolean resigned,
         Instant deadline,
         boolean timedOut,
-        long version) {}
+        long version,
+        Stone undoRequestedBy,
+        boolean undoRejected) {}
