@@ -203,4 +203,36 @@ class OmokWebSocketHandlerTest {
 
         assertThat(sentTo(seven)).contains("\"code\":\"OMOK_NOT_PLAYING_EXCEPTION\"");
     }
+
+    @Test
+    void 무르기_요청과_수락이_두_사람에게_판으로_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.handleTextMessage(seven, move(7, 7));
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"UNDO_REQUEST\"}"));
+        String requested = allSentTo(twelve).getLast();
+        handler.handleTextMessage(twelve, new TextMessage("{\"type\":\"UNDO_ACCEPT\"}"));
+
+        assertThat(requested).contains("\"undoRequestedBy\":\"BLACK\"");
+        String accepted = allSentTo(seven).getLast();
+        assertThat(accepted).isEqualTo(allSentTo(twelve).getLast());
+        assertThat(accepted).contains("\"moves\":[]", "\"turn\":\"BLACK\"", "\"undoRequestedBy\":null");
+    }
+
+    @Test
+    void 무르기를_거절하면_두_사람에게_요청이_없어진_판이_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.handleTextMessage(seven, move(7, 7));
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"UNDO_REQUEST\"}"));
+
+        handler.handleTextMessage(twelve, new TextMessage("{\"type\":\"UNDO_REJECT\"}"));
+
+        assertThat(allSentTo(seven).getLast()).contains("\"undoRequestedBy\":null", "\"turn\":\"WHITE\"");
+    }
 }

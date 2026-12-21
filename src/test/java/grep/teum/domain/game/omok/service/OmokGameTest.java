@@ -461,4 +461,154 @@ class OmokGameTest {
                 .isEqualTo(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
         assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
     }
+
+    private static void assertErrorCode(Runnable action, ErrorCode errorCode) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(errorCode);
+    }
+
+    // 흑이 (7,7)에 둬서 백 차례인 대전 판
+    private OmokGame battleAfterBlackMove() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.place(Stone.BLACK, 7, 7, after(1));
+        return battle;
+    }
+
+    @Test
+    void 마지막_수를_둔_사람이_무르기를_요청하면_판에_요청이_담기고_차례는_그대로다() {
+        OmokGame battle = battleAfterBlackMove();
+
+        battle.requestUndo(7L);
+
+        assertThat(battle.getUndoRequestedBy()).isEqualTo(Stone.BLACK);
+        assertThat(battle.getTurn()).isEqualTo(Stone.WHITE);
+        assertThat(battle.getMoves()).hasSize(1);
+        assertThat(battle.getDeadline()).isEqualTo(after(31));
+        assertThat(battle.getVersion()).isEqualTo(2);
+    }
+
+    @Test
+    void 무르기를_수락하면_요청한_사람의_수가_빠지고_그_사람_차례로_마감이_새로_정해진다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        battle.acceptUndo(12L, after(10));
+
+        assertThat(battle.getMoves()).isEmpty();
+        assertThat(battle.getBoard().snapshot()[7][7]).isNull();
+        assertThat(battle.getTurn()).isEqualTo(Stone.BLACK);
+        assertThat(battle.getDeadline()).isEqualTo(after(40));
+        assertThat(battle.getUndoRequestedBy()).isNull();
+        assertThat(battle.getVersion()).isEqualTo(3);
+    }
+
+    @Test
+    void 무르기를_거절하면_판은_그대로고_요청만_없어진다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        battle.rejectUndo(12L);
+
+        assertThat(battle.getMoves()).hasSize(1);
+        assertThat(battle.getTurn()).isEqualTo(Stone.WHITE);
+        assertThat(battle.getUndoRequestedBy()).isNull();
+        assertThat(battle.getVersion()).isEqualTo(3);
+    }
+
+    @Test
+    void 내_차례에는_무르기를_요청할_수_없다() {
+        OmokGame battle = battleAfterBlackMove();
+
+        // 마지막 수는 흑의 것이라 백은 무를 수가 없다
+        assertErrorCode(() -> battle.requestUndo(12L), ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
+        assertThat(battle.getVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void 상대가_시간을_넘겨_내_차례로_돌아오면_무르기를_요청할_수_없다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.timeOutIfExpired(after(31));
+
+        assertErrorCode(() -> battle.requestUndo(7L), ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
+    }
+
+    @Test
+    void 내가_시간을_넘겨_상대_차례가_됐어도_마지막_수가_상대_돌이면_무를_수_없다() {
+        // 흑 둠 → 백 둠 → 흑 시간 초과: 지금 백 차례지만 마지막 돌은 백의 것이다
+        OmokGame battle = battleAfterBlackMove();
+        battle.place(Stone.WHITE, 0, 0, after(2));
+        battle.timeOutIfExpired(after(32));
+
+        assertErrorCode(() -> battle.requestUndo(7L), ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
+        assertThat(battle.getMoves()).hasSize(2);
+    }
+
+    @Test
+    void 둔_수가_없으면_무르기를_요청할_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        assertErrorCode(() -> battle.requestUndo(12L), ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
+    }
+
+    @Test
+    void 답을_받기_전에_또_요청할_수_없다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        assertErrorCode(() -> battle.requestUndo(7L), ErrorCode.OMOK_UNDO_ALREADY_REQUESTED_EXCEPTION);
+    }
+
+    @Test
+    void 받은_요청이_없으면_수락하거나_거절할_수_없다() {
+        OmokGame battle = battleAfterBlackMove();
+
+        assertErrorCode(() -> battle.acceptUndo(12L, after(2)), ErrorCode.OMOK_UNDO_NOT_REQUESTED_EXCEPTION);
+        assertErrorCode(() -> battle.rejectUndo(12L), ErrorCode.OMOK_UNDO_NOT_REQUESTED_EXCEPTION);
+    }
+
+    @Test
+    void 자기가_보낸_요청은_자기가_수락할_수_없다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        assertErrorCode(() -> battle.acceptUndo(7L, after(2)), ErrorCode.OMOK_UNDO_NOT_REQUESTED_EXCEPTION);
+        assertThat(battle.getMoves()).hasSize(1);
+    }
+
+    @Test
+    void 요청받은_사람이_답_대신_두면_요청이_없어진다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        battle.place(Stone.WHITE, 0, 0, after(5));
+
+        assertThat(battle.getUndoRequestedBy()).isNull();
+        assertErrorCode(() -> battle.acceptUndo(12L, after(6)), ErrorCode.OMOK_UNDO_NOT_REQUESTED_EXCEPTION);
+    }
+
+    @Test
+    void 요청받은_사람이_시간을_넘기면_요청이_없어지고_무르지_않은_채_요청한_사람_차례가_된다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        battle.timeOutIfExpired(after(31));
+
+        assertThat(battle.getUndoRequestedBy()).isNull();
+        assertThat(battle.getMoves()).hasSize(1);
+        assertThat(battle.getTurn()).isEqualTo(Stone.BLACK);
+    }
+
+    @Test
+    void 끝난_대전_판에서는_무르기를_요청할_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        for (int col = 0; col < 4; col++) {
+            battle.place(Stone.BLACK, 7, col, START);
+            battle.place(Stone.WHITE, 0, col, START);
+        }
+        battle.place(Stone.BLACK, 7, 4, START);
+
+        assertErrorCode(() -> battle.requestUndo(7L), ErrorCode.OMOK_GAME_OVER_EXCEPTION);
+    }
 }

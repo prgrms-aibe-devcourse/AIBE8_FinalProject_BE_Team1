@@ -10,6 +10,7 @@ import grep.teum.global.exception.ErrorCode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,27 +22,41 @@ public class OmokBattleService {
     private final OmokMapper omokMapper;
 
     public OmokBoardResult move(Long memberId, Integer row, Integer col) {
-        OmokGame game = findPlayingGame(memberId);
-
-        // row, col 값이 유효한지 확인
-        if (row == null || col == null) {
-            throw new BusinessException(ErrorCode.OMOK_OUT_OF_BOARD_EXCEPTION);
-        }
-
-        // 회원의 돌을 확인하고 해당 색의 돌을 두기. 보낼 판도 잠근 채로 만든다
-        synchronized (game) {
+        return changeGame(memberId, game -> {
+            // row, col 값이 유효한지 확인
+            if (row == null || col == null) {
+                throw new BusinessException(ErrorCode.OMOK_OUT_OF_BOARD_EXCEPTION);
+            }
             Stone stone = game.stoneOf(memberId);
             game.place(stone, row, col, Instant.now());
-            endIfOver(game);
-            return toResult(game);
-        }
+        });
     }
 
     // 보낸 사람이 지고 상대가 이긴다. 끝났으므로 두 사람의 대국 중 기록을 지운다
     public OmokBoardResult resign(Long memberId) {
+        return changeGame(memberId, game -> game.resignBy(memberId));
+    }
+
+    // 마지막 수를 둔 사람이 상대에게 무르기를 요청한다. 판에 요청이 담겨 두 사람에게 간다
+    public OmokBoardResult requestUndo(Long memberId) {
+        return changeGame(memberId, game -> game.requestUndo(memberId));
+    }
+
+    // 요청받은 사람이 수락하면 요청한 사람의 마지막 수를 빼고 그 사람 차례로 되돌린다
+    public OmokBoardResult acceptUndo(Long memberId) {
+        return changeGame(memberId, game -> game.acceptUndo(memberId, Instant.now()));
+    }
+
+    public OmokBoardResult rejectUndo(Long memberId) {
+        return changeGame(memberId, game -> game.rejectUndo(memberId));
+    }
+
+    // 회원의 진행 중 판을 잠그고 바꾼 뒤, 끝났으면 기록을 지우고 보낼 판을 잠근 채로 만든다.
+    // 돌 두기·기권·무르기·시간 초과가 모두 같은 판 잠금을 써서 서로 끼어들지 못한다
+    private OmokBoardResult changeGame(Long memberId, Consumer<OmokGame> change) {
         OmokGame game = findPlayingGame(memberId);
         synchronized (game) {
-            game.resignBy(memberId);
+            change.accept(game);
             endIfOver(game);
             return toResult(game);
         }

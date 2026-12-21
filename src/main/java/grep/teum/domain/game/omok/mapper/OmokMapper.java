@@ -23,6 +23,7 @@ public class OmokMapper {
                 game.isResigned(),
                 game.getDeadline(),
                 game.isTimedOut(),
-                game.getVersion());
+                game.getVersion(),
+                game.getUndoRequestedBy());
     }
 }
