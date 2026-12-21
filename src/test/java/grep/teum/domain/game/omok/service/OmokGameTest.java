@@ -417,4 +417,48 @@ class OmokGameTest {
 
         assertThat(game.getVersion()).isEqualTo(3);
     }
+
+    @Test
+    void 대전에서_기권하면_상대가_이기고_마감이_없어진다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        battle.resignBy(7L);
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(battle.isResigned()).isTrue();
+        assertThat(battle.getDeadline()).isNull();
+        assertThat(battle.getVersion()).isEqualTo(1);
+        // 끝난 판이라 시간이 지나도 결과가 그대로다
+        assertThat(battle.timeOutIfExpired(after(3600))).isFalse();
+    }
+
+    @Test
+    void 대전에서_상대_차례에도_기권할_수_있다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        battle.resignBy(12L);
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
+    }
+
+    @Test
+    void 대전_판의_참가자가_아니면_기권할_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        assertNotPlayer(() -> battle.resignBy(20L));
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+        assertThat(battle.getVersion()).isZero();
+    }
+
+    @Test
+    void 끝난_대전_판에서는_기권할_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.resignBy(7L);
+
+        assertThatThrownBy(() -> battle.resignBy(12L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
+    }
 }

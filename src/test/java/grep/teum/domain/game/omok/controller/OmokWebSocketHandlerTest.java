@@ -180,4 +180,27 @@ class OmokWebSocketHandlerTest {
         // 화면은 이 마감 시각으로 남은 시간을 센다 (#177)
         assertThat(toBlack).containsPattern("\"deadline\":\"[^\"]+Z\"").contains("\"timedOut\":false");
     }
+
+    @Test
+    void 기권하면_두_사람_모두_끝난_판을_받는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        String toBlack = allSentTo(seven).getLast();
+        assertThat(toBlack).isEqualTo(allSentTo(twelve).getLast()).startsWith("{\"type\":\"BOARD\",\"game\":{");
+        assertThat(toBlack).contains("\"status\":\"WHITE_WIN\"", "\"resigned\":true", "\"deadline\":null");
+    }
+
+    @Test
+    void 대국_중이_아닌데_기권하면_보낸_사람에게_ERROR가_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        assertThat(sentTo(seven)).contains("\"code\":\"OMOK_NOT_PLAYING_EXCEPTION\"");
+    }
 }

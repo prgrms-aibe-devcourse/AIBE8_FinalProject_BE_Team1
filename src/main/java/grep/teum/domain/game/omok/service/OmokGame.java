@@ -164,10 +164,22 @@ public class OmokGame {
     }
 
     /**
-     * 기권. 기권한 쪽의 상대가 이긴다.
+     * 혼자 두기에서 기권. 기권한 쪽의 상대가 이긴다.
      */
     public void resign(Stone stone) {
         requireSolo();
+        endByResign(stone);
+    }
+
+    /**
+     * 대전에서 기권. 회원 번호로 색을 찾고, 그 색의 상대가 이긴다. 끝난 판이라 마감도 없앤다.
+     */
+    public void resignBy(Long memberId) {
+        endByResign(stoneOf(memberId));
+        deadline = null;
+    }
+
+    private void endByResign(Stone stone) {
         if (status != GameStatus.PLAYING) {
             throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
         }

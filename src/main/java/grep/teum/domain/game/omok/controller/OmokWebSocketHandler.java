@@ -76,6 +76,10 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
             else if ("MOVE".equals(request.type())) {
                 omokSocketSender.sendBoard(omokBattleService.move(memberId, request.row(), request.col()));
             }
+            // RESIGN 타입 메세지라면 보낸 사람이 지고 두 사람에게 끝난 판 전체 보내기
+            else if ("RESIGN".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.resign(memberId));
+            }
         } catch (BusinessException e) {
             // 규칙에 안 맞는 요청이면 보낸 사람에게 에러 메세지 전송
             // WebSocket은 글로벌 예외 핸들러를 사용하지 못하므로 에러 메세지를 만들어서 전송함
