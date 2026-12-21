@@ -4,12 +4,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import grep.teum.global.security.JwtProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,8 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class NewsControllerTest {
 
+    private static final Long MEMBER_ID = 990_252L;
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtProvider jwtProvider;
 
     @Test
     void 로그인하지_않아도_기사_목록을_받는다() throws Exception {
@@ -70,5 +77,22 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$[0].name").value("AI"))
                 .andExpect(jsonPath("$[0].fileName").value("ai"))
                 .andExpect(jsonPath("$[?(@.category == 'DEV')].name").value("개발/기술"));
+    }
+
+    @Test
+    void 로그인하지_않으면_구독한_기사_목록은_401() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 로그인하면_구독한_기사_목록을_커서_응답으로_받는다() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, "USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isArray())
+                .andExpect(jsonPath("$.hasNext").isBoolean())
+                .andExpect(jsonPath("$.nextCursor").hasJsonPath());
     }
 }
