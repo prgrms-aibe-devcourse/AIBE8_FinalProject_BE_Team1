@@ -36,8 +36,8 @@ class OmokWebSocketHandlerTest {
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
             omokSessionRepository,
             omokMatchService,
-            new OmokBattleService(omokGameRepository),
-            new OmokMapper(),
+            new OmokBattleService(omokGameRepository, new OmokMapper()),
+            new OmokSocketSender(omokSessionRepository, jsonMapper),
             jsonMapper);
 
     // 문지기가 memberId를 적어 둔 연결을 흉내 내고, 연결 목록에 넣는다
@@ -97,9 +97,15 @@ class OmokWebSocketHandlerTest {
         handler.handleTextMessage(twelve, MATCH);
 
         String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
-        assertThat(sentTo(seven)).isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\"}");
+        // 판을 만든 시각부터 흑의 첫 수 마감을 센다. 화면은 MATCHED의 deadline으로 첫 30초를 센다 (#177)
+        String deadline = jsonMapper.writeValueAsString(
+                omokGameRepository.findById(gameId).orElseThrow().getDeadline());
+        assertThat(sentTo(seven))
+                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\",\"deadline\":"
+                        + deadline + "}");
         assertThat(sentTo(twelve))
-                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\"}");
+                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\",\"deadline\":"
+                        + deadline + "}");
     }
 
     // ===== 연결 끊김: 대기 중에 나가면 줄에서 빠진다 (#193) =====
@@ -170,6 +176,69 @@ class OmokWebSocketHandlerTest {
         String toBlack = allSentTo(seven).getLast();
         String toWhite = allSentTo(twelve).getLast();
         assertThat(toBlack).isEqualTo(toWhite).startsWith("{\"type\":\"BOARD\",\"game\":{");
-        assertThat(toBlack).contains("\"turn\":\"WHITE\"", "\"lastMove\":{\"row\":7,\"col\":7}");
+        assertThat(toBlack)
+                .contains("\"size\":15", "\"turn\":\"WHITE\"", "\"lastMove\":{\"row\":7,\"col\":7}", "\"version\":1");
+        // 화면은 이 마감 시각으로 남은 시간을 센다 (#177)
+        assertThat(toBlack).containsPattern("\"deadline\":\"[^\"]+Z\"").contains("\"timedOut\":false");
+    }
+
+    @Test
+    void 기권하면_두_사람_모두_끝난_판을_받는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        String toBlack = allSentTo(seven).getLast();
+        assertThat(toBlack).isEqualTo(allSentTo(twelve).getLast()).startsWith("{\"type\":\"BOARD\",\"game\":{");
+        assertThat(toBlack).contains("\"status\":\"WHITE_WIN\"", "\"resigned\":true", "\"deadline\":null");
+    }
+
+    @Test
+    void 대국_중이_아닌데_기권하면_보낸_사람에게_ERROR가_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        assertThat(sentTo(seven)).contains("\"code\":\"OMOK_NOT_PLAYING_EXCEPTION\"");
+    }
+
+    @Test
+    void 무르기_요청과_수락이_두_사람에게_판으로_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.handleTextMessage(seven, move(7, 7));
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"UNDO_REQUEST\"}"));
+        String requested = allSentTo(twelve).getLast();
+        handler.handleTextMessage(twelve, new TextMessage("{\"type\":\"UNDO_ACCEPT\"}"));
+
+        assertThat(requested).contains("\"undoRequestedBy\":\"BLACK\"");
+        String accepted = allSentTo(seven).getLast();
+        assertThat(accepted).isEqualTo(allSentTo(twelve).getLast());
+        assertThat(accepted).contains("\"moves\":[]", "\"turn\":\"BLACK\"", "\"undoRequestedBy\":null");
+    }
+
+    @Test
+    void 무르기를_거절하면_두_사람에게_요청이_없어진_판이_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.handleTextMessage(seven, move(7, 7));
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"UNDO_REQUEST\"}"));
+
+        handler.handleTextMessage(twelve, new TextMessage("{\"type\":\"UNDO_REJECT\"}"));
+
+        assertThat(allSentTo(seven).getLast())
+                .contains("\"undoRequestedBy\":null", "\"turn\":\"WHITE\"", "\"undoRejected\":true");
+
+        // 새 수가 놓이면 거절 표시가 지워진다
+        handler.handleTextMessage(twelve, move(0, 0));
+        assertThat(allSentTo(seven).getLast()).contains("\"undoRejected\":false");
     }
 }

@@ -1,18 +1,13 @@
 package grep.teum.domain.game.omok.controller;
 
 import grep.teum.domain.game.omok.dto.request.OmokSocketRequest;
-import grep.teum.domain.game.omok.dto.response.OmokSocketBoardResponse;
 import grep.teum.domain.game.omok.dto.response.OmokSocketErrorResponse;
-import grep.teum.domain.game.omok.dto.response.OmokSocketResponse;
-import grep.teum.domain.game.omok.enums.Stone;
-import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
-import java.io.IOException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +30,7 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
     private final OmokSessionRepository omokSessionRepository;
     private final OmokMatchService omokMatchService;
     private final OmokBattleService omokBattleService;
-    private final OmokMapper omokMapper;
+    private final OmokSocketSender omokSocketSender;
     private final JsonMapper jsonMapper;
 
     @Override
@@ -74,40 +69,31 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
 
                 // 게임이 만들어졌다면 두 사람에게 알리기 (기다리는 중이라면 아무 동작 안하기 때문)
                 if (game.isPresent()) {
-                    sendMatched(game.get());
+                    omokSocketSender.sendMatched(game.get());
                 }
             }
             // MOVE 타입 메세지라면 돌을 두고 두 사람에게 판 전체 보내기
             else if ("MOVE".equals(request.type())) {
-                OmokGame game = omokBattleService.move(memberId, request.row(), request.col());
-                sendBoard(game);
+                omokSocketSender.sendBoard(omokBattleService.move(memberId, request.row(), request.col()));
+            }
+            // RESIGN 타입 메세지라면 보낸 사람이 지고 두 사람에게 끝난 판 전체 보내기
+            else if ("RESIGN".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.resign(memberId));
+            }
+            // 무르기 요청·수락·거절도 판이 바뀌므로 두 사람에게 판 전체를 보낸다 (요청은 판의 undoRequestedBy에 담긴다)
+            else if ("UNDO_REQUEST".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.requestUndo(memberId));
+            } else if ("UNDO_ACCEPT".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.acceptUndo(memberId));
+            } else if ("UNDO_REJECT".equals(request.type())) {
+                omokSocketSender.sendBoard(omokBattleService.rejectUndo(memberId));
             }
         } catch (BusinessException e) {
             // 규칙에 안 맞는 요청이면 보낸 사람에게 에러 메세지 전송
             // WebSocket은 글로벌 예외 핸들러를 사용하지 못하므로 에러 메세지를 만들어서 전송함
             ErrorCode errorCode = e.getErrorCode();
-            send(memberId, new OmokSocketErrorResponse("ERROR", errorCode.name(), errorCode.getMessage()));
-        }
-    }
-
-    // 흑, 백 두 사람에게 MATCHED 타입으로 전송
-    private void sendMatched(OmokGame game) throws IOException {
-        send(game.getBlackMemberId(), new OmokSocketResponse("MATCHED", game.getId(), Stone.BLACK));
-        send(game.getWhiteMemberId(), new OmokSocketResponse("MATCHED", game.getId(), Stone.WHITE));
-    }
-
-    // 흑, 백 두 사람에게 같은 판 전체를 BOARD 타입으로 전송
-    private void sendBoard(OmokGame game) throws IOException {
-        OmokSocketBoardResponse board = new OmokSocketBoardResponse("BOARD", omokMapper.toResponse(game));
-        send(game.getBlackMemberId(), board);
-        send(game.getWhiteMemberId(), board);
-    }
-
-    // 회원 번호로 세션을 찾아서 편지 보내기
-    private void send(Long memberId, Object message) throws IOException {
-        Optional<WebSocketSession> session = omokSessionRepository.findByMemberId(memberId);
-        if (session.isPresent()) {
-            session.get().sendMessage(new TextMessage(jsonMapper.writeValueAsString(message)));
+            omokSocketSender.send(
+                    memberId, new OmokSocketErrorResponse("ERROR", errorCode.name(), errorCode.getMessage()));
         }
     }
 }

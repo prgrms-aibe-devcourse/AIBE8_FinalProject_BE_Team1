@@ -29,6 +29,11 @@ public class OmokBoard {
         return cells[row][col] == null;
     }
 
+    // 그 칸의 돌 색. 빈칸이면 null
+    public Stone stoneAt(int row, int col) {
+        return cells[row][col];
+    }
+
     public void put(Stone stone, int row, int col) {
         cells[row][col] = stone;
         stoneCount++;

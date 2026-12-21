@@ -29,6 +29,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class NewsDataCollector implements ApiCollector {
 
+    public static final String COLLECTOR_KEY = "NEWSDATA";
+
     private final NewsDataProperties newsDataProperties;
     private final KeywordService keywordService;
     private final NewsDataClient newsDataClient;
@@ -43,7 +45,7 @@ public class NewsDataCollector implements ApiCollector {
 
     @Override
     public String collectorKey() {
-        return "NEWSDATA";
+        return COLLECTOR_KEY;
     }
 
     @Override
@@ -57,13 +59,14 @@ public class NewsDataCollector implements ApiCollector {
             return toCollectResult(results);
         } finally {
             newsListCache.evict(Block.NEWS);
+            newsListCache.evict(Block.REALTIME);
         }
     }
 
     List<NewsDataCategoryResult> collectCategories(ApiCollectContext context) {
         NewsDataCreditBudget budget = new NewsDataCreditBudget();
         List<NewsDataCategoryResult> results = new ArrayList<>();
-        LocalDateTime fromDate = fetchWindow.fromDate(Optional.empty());
+        LocalDateTime fromDate = fetchWindow.fromDate();
 
         for (Category category : Category.values()) {
             Optional<String> newsDataCategory = newsDataProperties.newsDataCategoryOf(category);
