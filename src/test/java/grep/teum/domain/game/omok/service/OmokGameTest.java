@@ -601,6 +601,16 @@ class OmokGameTest {
     }
 
     @Test
+    void 무르기를_요청한_뒤_기권하면_요청이_없어진다() {
+        OmokGame battle = battleAfterBlackMove();
+        battle.requestUndo(7L);
+
+        battle.resignBy(12L);
+
+        assertThat(battle.getUndoRequestedBy()).isNull();
+    }
+
+    @Test
     void 끝난_대전_판에서는_무르기를_요청할_수_없다() {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
         for (int col = 0; col < 4; col++) {
