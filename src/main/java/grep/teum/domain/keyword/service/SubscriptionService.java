@@ -67,4 +67,10 @@ public class SubscriptionService {
                 keywordMapper.toSubscriptionItemList(subscriptionRepository.findAllByMemberIdOrderByIdAsc(memberId));
         return new MySubscriptionsResponse(LIMIT, subscriptions);
     }
+
+    public List<Long> findSubscribedKeywordIds(Long memberId) {
+        return subscriptionRepository.findAllByMemberIdOrderByIdAsc(memberId).stream()
+                .map(subscription -> subscription.getKeyword().getId())
+                .toList();
+    }
 }
