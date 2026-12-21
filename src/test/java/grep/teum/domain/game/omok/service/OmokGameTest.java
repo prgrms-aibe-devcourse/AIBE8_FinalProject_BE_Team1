@@ -8,9 +8,12 @@ import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class OmokGameTest {
+
+    private static final Instant START = Instant.parse("2026-12-21T12:00:00Z");
 
     private final OmokGame game = new OmokGame("test");
 
@@ -168,7 +171,7 @@ class OmokGameTest {
 
     @Test
     void 판의_참가자가_아니면_색을_물어도_예외() {
-        OmokGame battle = new OmokGame("battle", 7L, 12L);
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
 
         assertThatThrownBy(() -> battle.stoneOf(20L))
                 .isInstanceOf(BusinessException.class)
@@ -186,7 +189,7 @@ class OmokGameTest {
 
     @Test
     void 흑_회원은_흑_백_회원은_백이다() {
-        OmokGame battle = new OmokGame("battle", 7L, 12L);
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
 
         assertThat(battle.stoneOf(7L)).isEqualTo(Stone.BLACK);
         assertThat(battle.stoneOf(12L)).isEqualTo(Stone.WHITE);
@@ -195,8 +198,189 @@ class OmokGameTest {
     @Test
     void 회원_번호가_128_이상이어도_값으로_비교한다() {
         // Long은 -128~127만 같은 객체를 재사용한다. ==로 비교했다면 여기서 실패한다
-        OmokGame battle = new OmokGame("battle", Long.valueOf(1000), Long.valueOf(2000));
+        OmokGame battle = new OmokGame("battle", Long.valueOf(1000), Long.valueOf(2000), START);
 
         assertThat(battle.stoneOf(Long.valueOf(1000))).isEqualTo(Stone.BLACK);
+    }
+
+    // 판을 만든 지 seconds초 뒤
+    private static Instant after(long seconds) {
+        return START.plusSeconds(seconds);
+    }
+
+    @Test
+    void 대전_판은_만든_시각부터_30초가_흑의_마감이다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        assertThat(battle.getDeadline()).isEqualTo(after(30));
+    }
+
+    @Test
+    void 혼자_두기_판은_마감이_없어서_시간이_지나도_그대로다() {
+        assertThat(game.getDeadline()).isNull();
+        assertThat(game.timeOutIfExpired(after(3600))).isFalse();
+        assertThat(game.getTurn()).isEqualTo(Stone.BLACK);
+    }
+
+    @Test
+    void 마감_전이면_아무것도_바뀌지_않는다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        assertThat(battle.timeOutIfExpired(after(29))).isFalse();
+        assertThat(battle.getTurn()).isEqualTo(Stone.BLACK);
+    }
+
+    @Test
+    void 마감이_지나면_돌_없이_차례만_넘어가고_상대의_마감이_새로_정해진다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        assertThat(battle.timeOutIfExpired(after(31))).isTrue();
+
+        assertThat(battle.getTurn()).isEqualTo(Stone.WHITE);
+        assertThat(battle.getMoves()).isEmpty();
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+        assertThat(battle.getDeadline()).isEqualTo(after(61));
+    }
+
+    @Test
+    void 돌을_두면_다음_사람의_마감이_둔_시각부터_30초다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        battle.place(Stone.BLACK, 7, 7, after(10));
+
+        assertThat(battle.getDeadline()).isEqualTo(after(40));
+        // 흑의 옛 마감(30초)이 지나도 백의 마감 전이면 그대로다
+        assertThat(battle.timeOutIfExpired(after(31))).isFalse();
+    }
+
+    @Test
+    void 같은_사람이_3번_연속_시간을_넘기면_상대가_이긴다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        // 흑 넘김 → 백 둠 → 흑 넘김 → 백 둠 → 흑 넘김
+        battle.timeOutIfExpired(after(30));
+        battle.place(Stone.WHITE, 0, 0, after(31));
+        battle.timeOutIfExpired(after(61));
+        battle.place(Stone.WHITE, 0, 1, after(62));
+        battle.timeOutIfExpired(after(92));
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(battle.isTimedOut()).isTrue();
+        assertThat(battle.getDeadline()).isNull();
+        // 끝난 뒤에는 시간이 더 지나도 결과가 그대로다
+        assertThat(battle.timeOutIfExpired(after(3600))).isFalse();
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
+    }
+
+    @Test
+    void 두_사람이_번갈아_넘긴_것은_연속이_아니라_3번이어도_계속된다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        // 흑 넘김 → 백 넘김 → 흑 넘김: 흑 2번, 백 1번
+        battle.timeOutIfExpired(after(30));
+        battle.timeOutIfExpired(after(60));
+        battle.timeOutIfExpired(after(90));
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+        assertThat(battle.getTurn()).isEqualTo(Stone.WHITE);
+    }
+
+    @Test
+    void 사이에_한_수라도_두면_연속_횟수가_처음부터다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        // 흑 넘김 → 백 둠 → 흑 넘김 → 백 둠 → 흑 둠 → 백 둠 → 흑 넘김: 흑은 연속 1번
+        battle.timeOutIfExpired(after(30));
+        battle.place(Stone.WHITE, 0, 0, after(31));
+        battle.timeOutIfExpired(after(61));
+        battle.place(Stone.WHITE, 0, 1, after(62));
+        battle.place(Stone.BLACK, 7, 7, after(63));
+        battle.place(Stone.WHITE, 0, 2, after(64));
+        battle.timeOutIfExpired(after(94));
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+        assertThat(battle.isTimedOut()).isFalse();
+    }
+
+    @Test
+    void 마감이_지났어도_시간_초과로_처리되기_전에_두면_받아들이고_연속_횟수가_처음부터다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        // 흑 넘김 → 백 둠 → 흑 넘김 → 백 둠: 흑은 연속 2번, 다음 흑 마감은 92초
+        battle.timeOutIfExpired(after(30));
+        battle.place(Stone.WHITE, 0, 0, after(31));
+        battle.timeOutIfExpired(after(61));
+        battle.place(Stone.WHITE, 0, 1, after(62));
+
+        // 92초 마감이 지났지만 감시자가 아직 보기 전인 95초에 흑이 둔다
+        battle.place(Stone.BLACK, 7, 7, after(95));
+
+        assertThat(battle.getBoard().snapshot()[7][7]).isEqualTo(Stone.BLACK);
+        assertThat(battle.getDeadline()).isEqualTo(after(125));
+        // 흑의 연속 횟수가 0이 됐으므로, 이번에 흑이 넘겨도 1번째라 판이 이어진다
+        battle.place(Stone.WHITE, 0, 2, after(96));
+        battle.timeOutIfExpired(after(126));
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+    }
+
+    @Test
+    void 돌을_둬서_이기면_마감이_없어진다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        for (int col = 0; col < 4; col++) {
+            battle.place(Stone.BLACK, 7, col, START);
+            battle.place(Stone.WHITE, 0, col, START);
+        }
+
+        battle.place(Stone.BLACK, 7, 4, START);
+
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
+        assertThat(battle.getDeadline()).isNull();
+        assertThat(battle.timeOutIfExpired(after(3600))).isFalse();
+    }
+
+    private static void assertNotPlayer(Runnable action) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
+    }
+
+    @Test
+    void 대전_판에는_시각_없이_둘_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+
+        assertNotPlayer(() -> battle.place(Stone.BLACK, 7, 7));
+        assertThat(battle.getMoves()).isEmpty();
+    }
+
+    @Test
+    void 대전_판은_무르거나_기권할_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.place(Stone.BLACK, 7, 7, START);
+
+        assertNotPlayer(battle::undo);
+        assertNotPlayer(() -> battle.resign(Stone.WHITE));
+        assertThat(battle.getMoves()).hasSize(1);
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+    }
+
+    @Test
+    void 마감이_남은_대전_판을_시각_없는_돌로_끝낼_수_없어서_시간_초과가_결과를_뒤집지_않는다() {
+        // 흑이 4개를 이어 둔 대전 판. 시각 없는 돌 두기로 5목을 만들면 마감이 남은 채 끝날 수 있었다
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        for (int col = 0; col < 4; col++) {
+            battle.place(Stone.BLACK, 7, col, START);
+            battle.place(Stone.WHITE, 0, col, START);
+        }
+
+        assertNotPlayer(() -> battle.place(Stone.BLACK, 7, 4));
+
+        // 판은 그대로 진행 중이고, 흑이 3번 넘기면 그때 백이 이긴다
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
+        battle.timeOutIfExpired(after(30));
+        battle.place(Stone.WHITE, 1, 0, after(31));
+        battle.timeOutIfExpired(after(61));
+        battle.place(Stone.WHITE, 1, 1, after(62));
+        battle.timeOutIfExpired(after(92));
+        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
     }
 }
