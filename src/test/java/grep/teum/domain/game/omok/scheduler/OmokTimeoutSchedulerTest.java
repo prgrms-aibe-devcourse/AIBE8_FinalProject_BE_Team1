@@ -17,6 +17,7 @@ import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
+import grep.teum.domain.game.record.service.GameRecordService;
 import java.io.IOException;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,9 @@ class OmokTimeoutSchedulerTest {
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchService omokMatchService =
             new OmokMatchService(omokGameRepository, new OmokMatchRepository());
-    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository, new OmokMapper());
+    private final GameRecordService gameRecordService = mock(GameRecordService.class);
+    private final OmokBattleService omokBattleService =
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService);
     private final OmokTimeoutScheduler scheduler = new OmokTimeoutScheduler(
             omokBattleService,
             new OmokSocketSender(omokSessionRepository, JsonMapper.builder().build()));

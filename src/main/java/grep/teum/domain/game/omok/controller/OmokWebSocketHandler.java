@@ -6,6 +6,7 @@ import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
+import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.util.Optional;
@@ -31,6 +32,7 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
     private final OmokMatchService omokMatchService;
     private final OmokBattleService omokBattleService;
     private final OmokSocketSender omokSocketSender;
+    private final GameRecordService gameRecordService;
     private final JsonMapper jsonMapper;
 
     @Override
@@ -67,9 +69,12 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
             if ("MATCH".equals(request.type())) {
                 Optional<OmokGame> game = omokMatchService.match(memberId);
 
-                // 게임이 만들어졌다면 두 사람에게 알리기 (기다리는 중이라면 아무 동작 안하기 때문)
+                // 게임이 만들어졌다면 두 사람의 닉네임·전적과 함께 알리기 (기다리는 중이라면 아무 동작 안하기 때문)
                 if (game.isPresent()) {
-                    omokSocketSender.sendMatched(game.get());
+                    omokSocketSender.sendMatched(
+                            game.get(),
+                            gameRecordService.getPlayer(game.get().getBlackMemberId()),
+                            gameRecordService.getPlayer(game.get().getWhiteMemberId()));
                 }
             }
             // MOVE 타입 메세지라면 돌을 두고 두 사람에게 판 전체 보내기

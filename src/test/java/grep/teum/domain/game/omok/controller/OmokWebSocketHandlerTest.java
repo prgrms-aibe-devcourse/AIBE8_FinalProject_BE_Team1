@@ -14,6 +14,8 @@ import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokMatchService;
+import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
+import grep.teum.domain.game.record.service.GameRecordService;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,11 +35,13 @@ class OmokWebSocketHandlerTest {
     private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
     private final OmokMatchService omokMatchService = new OmokMatchService(omokGameRepository, omokMatchRepository);
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final GameRecordService gameRecordService = mock(GameRecordService.class);
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
             omokSessionRepository,
             omokMatchService,
-            new OmokBattleService(omokGameRepository, new OmokMapper()),
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService),
             new OmokSocketSender(omokSessionRepository, jsonMapper),
+            gameRecordService,
             jsonMapper);
 
     // 문지기가 memberId를 적어 둔 연결을 흉내 내고, 연결 목록에 넣는다
@@ -92,6 +96,8 @@ class OmokWebSocketHandlerTest {
     void 두_명이_누르면_먼저_누른_사람은_흑_나중_사람은_백으로_MATCHED를_받는다() throws Exception {
         WebSocketSession seven = connect(7L);
         WebSocketSession twelve = connect(12L);
+        when(gameRecordService.getPlayer(7L)).thenReturn(new GamePlayerResponse("일곱", 3, 1, 0));
+        when(gameRecordService.getPlayer(12L)).thenReturn(new GamePlayerResponse(null, 0, 0, 1));
 
         handler.handleTextMessage(seven, MATCH);
         handler.handleTextMessage(twelve, MATCH);
@@ -100,12 +106,15 @@ class OmokWebSocketHandlerTest {
         // 판을 만든 시각부터 흑의 첫 수 마감을 센다. 화면은 MATCHED의 deadline으로 첫 30초를 센다 (#177)
         String deadline = jsonMapper.writeValueAsString(
                 omokGameRepository.findById(gameId).orElseThrow().getDeadline());
+        // 두 사람 모두 같은 대국자 정보를 받는다. 탈퇴한 회원은 nickname이 null (#271)
+        String players = ",\"black\":{\"nickname\":\"일곱\",\"wins\":3,\"losses\":1,\"draws\":0},"
+                + "\"white\":{\"nickname\":null,\"wins\":0,\"losses\":0,\"draws\":1}}";
         assertThat(sentTo(seven))
                 .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\",\"deadline\":"
-                        + deadline + "}");
+                        + deadline + players);
         assertThat(sentTo(twelve))
                 .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\",\"deadline\":"
-                        + deadline + "}");
+                        + deadline + players);
     }
 
     // ===== 연결 끊김: 대기 중에 나가면 줄에서 빠진다 (#193) =====
