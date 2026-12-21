@@ -1,5 +1,6 @@
 package grep.teum.domain.news.service;
 
+import grep.teum.domain.collect.service.CollectLogService;
 import grep.teum.domain.news.dto.NewsCursor;
 import grep.teum.domain.news.dto.NewsListRow;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
@@ -9,6 +10,7 @@ import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsFeed;
 import grep.teum.domain.news.mapper.NewsMapper;
 import grep.teum.domain.news.repository.NewsArticleRepository;
+import grep.teum.domain.news.service.newsdata.NewsDataCollector;
 import grep.teum.global.response.CursorResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -27,10 +29,12 @@ public class NewsListService {
     private static final int PAGE_SIZE = 20;
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final Duration BASELINE_FALLBACK = Duration.ofDays(3);
+    private static final Duration REALTIME_DELAY = Duration.ofHours(12);
 
     private final NewsArticleRepository newsArticleRepository;
     private final NewsMapper newsMapper;
     private final NewsListCache newsListCache;
+    private final CollectLogService collectLogService;
 
     public List<NewsCategoryResponse> getCategories() {
         return newsMapper.toCategoryResponseList(List.of(Category.values()));
@@ -76,6 +80,9 @@ public class NewsListService {
     }
 
     private LocalDateTime realtimeBaseline() {
-        return LocalDateTime.now(SEOUL).minus(BASELINE_FALLBACK);
+        return collectLogService
+                .findLastSuccessStartedAt(NewsDataCollector.COLLECTOR_KEY)
+                .map(lastSuccess -> lastSuccess.minus(REALTIME_DELAY))
+                .orElseGet(() -> LocalDateTime.now(SEOUL).minus(BASELINE_FALLBACK));
     }
 }
