@@ -1,6 +1,7 @@
 package grep.teum.domain.news.service;
 
 import grep.teum.domain.collect.service.CollectLogService;
+import grep.teum.domain.keyword.service.SubscriptionService;
 import grep.teum.domain.news.dto.NewsCursor;
 import grep.teum.domain.news.dto.NewsListRow;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
@@ -36,6 +37,7 @@ public class NewsListService {
     private final NewsMapper newsMapper;
     private final NewsListCache newsListCache;
     private final CollectLogService collectLogService;
+    private final SubscriptionService subscriptionService;
 
     public List<NewsCategoryResponse> getCategories() {
         return newsMapper.toCategoryResponseList(List.of(Category.values()));
@@ -46,6 +48,19 @@ public class NewsListService {
             return newsListCache.getOrLoad(category, block, () -> load(category, block, NewsCursor.first()));
         }
         return load(category, block, NewsCursor.decode(cursorValue));
+    }
+
+    public CursorResponse<NewsResponse> getSubscribedNews(Long memberId, String cursorValue) {
+        List<Long> keywordIds = subscriptionService.findSubscribedKeywordIds(memberId);
+        if (keywordIds.isEmpty()) {
+            return CursorResponse.empty();
+        }
+
+        NewsCursor cursor = NewsCursor.decode(cursorValue);
+        List<NewsListRow> rows = newsArticleRepository.findSubscribed(
+                keywordIds, cursor.publishedAt(), cursor.articleId(), Limit.of(PAGE_SIZE + 1));
+
+        return toCursorResponse(rows, last -> new NewsCursor(0, last.publishedAt(), last.articleId()).encode());
     }
 
     private CursorResponse<NewsResponse> load(Category category, Block block, NewsCursor cursor) {
