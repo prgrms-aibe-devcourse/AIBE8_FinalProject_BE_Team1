@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.Position;
 import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
@@ -112,6 +113,14 @@ class OmokBattleServiceTest {
         OmokGameResponse game = blackWins().game();
 
         assertThat(game.status()).isEqualTo(GameStatus.BLACK_WIN);
+        // 화면이 이긴 다섯 돌에 테두리를 그린다 (7행 0~4열)
+        assertThat(game.winLine())
+                .containsExactlyInAnyOrder(
+                        new Position(7, 0),
+                        new Position(7, 1),
+                        new Position(7, 2),
+                        new Position(7, 3),
+                        new Position(7, 4));
         assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
         assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
     }
