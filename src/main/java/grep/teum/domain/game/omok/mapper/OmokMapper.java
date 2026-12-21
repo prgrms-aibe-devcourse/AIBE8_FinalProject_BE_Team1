@@ -22,6 +22,7 @@ public class OmokMapper {
                 game.getWinLine(),
                 game.isResigned(),
                 game.getDeadline(),
-                game.isTimedOut());
+                game.isTimedOut(),
+                game.getVersion());
     }
 }

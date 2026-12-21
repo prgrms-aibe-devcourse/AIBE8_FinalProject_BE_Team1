@@ -46,6 +46,8 @@ public class OmokGame {
     private final Map<Stone, Integer> timeouts = new EnumMap<>(Stone.class);
 
     private boolean timedOut;
+    // 판이 바뀔 때마다 1씩 오른다. 판마다 0부터 센다. 화면은 같은 판에서 가진 것보다 번호가 작은 판을 버린다 (늦게 도착한 옛 판이 새 판을 덮지 않게)
+    private long version;
 
     public OmokGame(String id) {
         this.id = id;
@@ -94,6 +96,7 @@ public class OmokGame {
         }
 
         // 2) 돌 놓기
+        version++;
         board.put(stone, row, col);
         moves.add(new Position(row, col));
 
@@ -126,6 +129,7 @@ public class OmokGame {
         if (!isExpired(now)) {
             return false;
         }
+        version++;
         int count = timeouts.merge(turn, 1, Integer::sum);
         if (count >= MAX_TIMEOUTS) {
             status = GameStatus.winOf(turn.opposite());
@@ -148,6 +152,7 @@ public class OmokGame {
         if (moves.isEmpty() || resigned) {
             throw new BusinessException(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
         }
+        version++;
         Position last = moves.removeLast();
         // 판이 끝난 상태면 차례가 넘어가지 않았으므로, 진행 중일 때만 차례를 되돌린다
         if (status == GameStatus.PLAYING) {
@@ -166,6 +171,7 @@ public class OmokGame {
         if (status != GameStatus.PLAYING) {
             throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
         }
+        version++;
         status = GameStatus.winOf(stone.opposite());
         resigned = true;
     }
