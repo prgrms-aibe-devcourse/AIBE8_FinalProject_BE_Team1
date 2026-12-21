@@ -130,6 +130,29 @@ class OmokBattleServiceTest {
     }
 
     @Test
+    void 기권하면_상대가_이기고_두_회원의_대국_중_기록이_지워진다() {
+        OmokGameResponse game = omokBattleService.resign(7L).game();
+
+        assertThat(game.status()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(game.resigned()).isTrue();
+        assertThat(game.deadline()).isNull();
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+    }
+
+    @Test
+    void 대국_중이_아니면_기권할_수_없다() {
+        assertError(() -> omokBattleService.resign(20L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+    }
+
+    @Test
+    void 기권으로_끝난_뒤_또_기권하면_대국_중이_아니다() {
+        omokBattleService.resign(7L);
+
+        assertError(() -> omokBattleService.resign(12L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+    }
+
+    @Test
     void 판이_끝나면_두_회원_모두_다시_매칭할_수_있다() {
         blackWins();
 

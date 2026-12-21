@@ -21,15 +21,7 @@ public class OmokBattleService {
     private final OmokMapper omokMapper;
 
     public OmokBoardResult move(Long memberId, Integer row, Integer col) {
-        // 회원 번호로 판 ID 조회 없으면 예외
-        String gameId = omokGameRepository
-                .findGameIdByMemberId(memberId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.OMOK_NOT_PLAYING_EXCEPTION));
-
-        // 판 번호로 게임 조회 없으면 예외
-        OmokGame game = omokGameRepository
-                .findById(gameId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.OMOK_GAME_NOT_FOUND_EXCEPTION));
+        OmokGame game = findPlayingGame(memberId);
 
         // row, col 값이 유효한지 확인
         if (row == null || col == null) {
@@ -40,6 +32,16 @@ public class OmokBattleService {
         synchronized (game) {
             Stone stone = game.stoneOf(memberId);
             game.place(stone, row, col, Instant.now());
+            endIfOver(game);
+            return toResult(game);
+        }
+    }
+
+    // 보낸 사람이 지고 상대가 이긴다. 끝났으므로 두 사람의 대국 중 기록을 지운다
+    public OmokBoardResult resign(Long memberId) {
+        OmokGame game = findPlayingGame(memberId);
+        synchronized (game) {
+            game.resignBy(memberId);
             endIfOver(game);
             return toResult(game);
         }
@@ -66,6 +68,16 @@ public class OmokBattleService {
             }
         }
         return changed;
+    }
+
+    // 회원이 지금 두고 있는 판. 대국 중이 아니면(끝난 판 포함) 예외
+    private OmokGame findPlayingGame(Long memberId) {
+        String gameId = omokGameRepository
+                .findGameIdByMemberId(memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OMOK_NOT_PLAYING_EXCEPTION));
+        return omokGameRepository
+                .findById(gameId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.OMOK_GAME_NOT_FOUND_EXCEPTION));
     }
 
     // 판 모양은 잠근 채로 불러야 한다. 잠금 밖에서 만들면 다른 스레드가 바꾸는 중인 판을 읽는다
