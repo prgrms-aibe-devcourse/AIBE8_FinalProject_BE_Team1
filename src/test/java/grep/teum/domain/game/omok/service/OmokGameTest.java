@@ -383,4 +383,38 @@ class OmokGameTest {
         battle.timeOutIfExpired(after(92));
         assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
     }
+
+    @Test
+    void 돌을_두거나_시간을_넘길_때마다_판_버전이_1씩_오른다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        assertThat(battle.getVersion()).isZero();
+
+        battle.place(Stone.BLACK, 7, 7, after(1));
+        assertThat(battle.getVersion()).isEqualTo(1);
+
+        battle.timeOutIfExpired(after(31));
+        assertThat(battle.getVersion()).isEqualTo(2);
+    }
+
+    @Test
+    void 판이_바뀌지_않으면_판_버전도_그대로다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.place(Stone.BLACK, 7, 7, after(1));
+
+        // 마감 전 확인, 상대 차례에 두기, 돌이 있는 자리에 두기
+        battle.timeOutIfExpired(after(2));
+        assertThatThrownBy(() -> battle.place(Stone.BLACK, 0, 0, after(3))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> battle.place(Stone.WHITE, 7, 7, after(3))).isInstanceOf(BusinessException.class);
+
+        assertThat(battle.getVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void 무르기와_기권도_판을_바꾸므로_판_버전이_오른다() {
+        game.place(Stone.BLACK, 7, 7);
+        game.undo();
+        game.resign(Stone.BLACK);
+
+        assertThat(game.getVersion()).isEqualTo(3);
+    }
 }

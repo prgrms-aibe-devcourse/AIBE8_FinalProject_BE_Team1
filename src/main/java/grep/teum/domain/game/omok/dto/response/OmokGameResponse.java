@@ -18,6 +18,8 @@ import java.util.List;
  * @param resigned 기권으로 끝났는지 ("승리"와 "기권승" 구분)
  * @param deadline 지금 차례인 사람이 이 시각까지 둬야 한다. 화면은 이 시각으로 남은 시간을 센다. 혼자 두기 판과 끝난 판은 null
  * @param timedOut 같은 사람이 연속으로 시간을 넘겨 끝났는지 ("승리"와 "시간승" 구분)
+ * @param version 판 버전. 판이 바뀔 때마다 1씩 오른다. 같은 판(id) 안에서만 비교한다. 새 판은 0부터 다시 센다.
+ *     화면은 같은 판에서 가진 것보다 작은 번호의 판을 버린다
  */
 public record OmokGameResponse(
         String id,
@@ -30,4 +32,5 @@ public record OmokGameResponse(
         List<Position> winLine,
         boolean resigned,
         Instant deadline,
-        boolean timedOut) {}
+        boolean timedOut,
+        long version) {}

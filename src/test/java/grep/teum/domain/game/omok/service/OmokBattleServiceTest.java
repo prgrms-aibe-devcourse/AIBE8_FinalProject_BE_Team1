@@ -117,6 +117,19 @@ class OmokBattleServiceTest {
     }
 
     @Test
+    void 다시_매칭된_새_판은_판_버전을_처음부터_센다() {
+        OmokBoardResult ended = blackWins();
+        assertThat(ended.game().version()).isEqualTo(9);
+
+        omokMatchService.match(7L);
+        omokMatchService.match(12L);
+        OmokGameResponse next = omokBattleService.move(7L, 7, 7).game();
+
+        assertThat(next.id()).isNotEqualTo(ended.game().id());
+        assertThat(next.version()).isEqualTo(1);
+    }
+
+    @Test
     void 판이_끝나면_두_회원_모두_다시_매칭할_수_있다() {
         blackWins();
 

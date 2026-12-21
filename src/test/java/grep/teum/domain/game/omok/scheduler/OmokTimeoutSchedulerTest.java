@@ -67,7 +67,7 @@ class OmokTimeoutSchedulerTest {
         assertThat(lastSentTo(black))
                 .isEqualTo(lastSentTo(white))
                 .startsWith("{\"type\":\"BOARD\",")
-                .contains("\"turn\":\"WHITE\"");
+                .contains("\"turn\":\"WHITE\"", "\"version\":1");
     }
 
     @Test

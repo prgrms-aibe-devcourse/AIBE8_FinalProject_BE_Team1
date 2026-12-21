@@ -176,7 +176,7 @@ class OmokWebSocketHandlerTest {
         String toBlack = allSentTo(seven).getLast();
         String toWhite = allSentTo(twelve).getLast();
         assertThat(toBlack).isEqualTo(toWhite).startsWith("{\"type\":\"BOARD\",\"game\":{");
-        assertThat(toBlack).contains("\"turn\":\"WHITE\"", "\"lastMove\":{\"row\":7,\"col\":7}");
+        assertThat(toBlack).contains("\"turn\":\"WHITE\"", "\"lastMove\":{\"row\":7,\"col\":7}", "\"version\":1");
         // 화면은 이 마감 시각으로 남은 시간을 센다 (#177)
         assertThat(toBlack).containsPattern("\"deadline\":\"[^\"]+Z\"").contains("\"timedOut\":false");
     }
