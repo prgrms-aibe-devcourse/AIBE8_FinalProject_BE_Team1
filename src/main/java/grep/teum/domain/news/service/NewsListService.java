@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -49,12 +50,16 @@ public class NewsListService {
 
     private CursorResponse<NewsResponse> load(Category category, Block block, NewsCursor cursor) {
         List<NewsListRow> rows = findRows(category, block, cursor);
+        return toCursorResponse(rows, last -> nextCursor(block, last));
+    }
 
+    private CursorResponse<NewsResponse> toCursorResponse(
+            List<NewsListRow> rows, Function<NewsListRow, String> nextCursorOf) {
         boolean hasNext = rows.size() > PAGE_SIZE;
         List<NewsListRow> page = hasNext ? rows.subList(0, PAGE_SIZE) : rows;
 
         List<NewsResponse> items = newsMapper.toResponseList(page);
-        String nextCursor = hasNext ? nextCursor(block, page.getLast()) : null;
+        String nextCursor = hasNext ? nextCursorOf.apply(page.getLast()) : null;
         return CursorResponse.of(items, nextCursor, hasNext);
     }
 
