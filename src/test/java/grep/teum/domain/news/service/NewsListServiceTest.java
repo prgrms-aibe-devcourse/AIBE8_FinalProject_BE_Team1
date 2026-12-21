@@ -1,12 +1,15 @@
 package grep.teum.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
 
+import grep.teum.domain.collect.service.CollectLogService;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsFeed;
+import grep.teum.domain.news.service.newsdata.NewsDataCollector;
 import grep.teum.global.response.CursorResponse;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -15,6 +18,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +29,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -49,6 +54,9 @@ class NewsListServiceTest {
     @Autowired
     private JsonMapper jsonMapper;
 
+    @MockitoBean
+    private CollectLogService collectLogService;
+
     private LocalDateTime realtimeBase;
 
     @BeforeEach
@@ -60,6 +68,7 @@ class NewsListServiceTest {
         realtimeBase = LocalDateTime.now(ZoneId.of("Asia/Seoul"))
                 .truncatedTo(ChronoUnit.SECONDS)
                 .minusHours(1);
+        noNewsDataSuccess();
     }
 
     @Test
@@ -185,6 +194,41 @@ class NewsListServiceTest {
     }
 
     @Test
+    void NewsData_성공_기록이_없으면_실시간_블록에_3일_안의_기사가_모두_나온다() {
+        long newest = realtime(NewsFeed.ETODAY, realtimeBase);
+        long dayAgo = realtime(NewsFeed.ETODAY, realtimeBase.minusDays(1));
+        long twoDaysAgo = realtime(NewsFeed.ETODAY, realtimeBase.minusDays(2));
+
+        CursorResponse<NewsResponse> response = newsListService.getNews(Category.AI, Block.REALTIME, null);
+
+        assertThat(ids(response)).containsExactly(newest, dayAgo, twoDaysAgo);
+    }
+
+    @Test
+    void NewsData_성공_기록이_있으면_실시간_블록에_그_시각_12시간_전_이후_기사만_나온다() {
+        LocalDateTime lastSuccess = realtimeBase;
+        newsDataSucceededAt(lastSuccess);
+        long afterBaseline =
+                realtime(NewsFeed.ETODAY, lastSuccess.minusHours(12).plusMinutes(1));
+        realtime(NewsFeed.ETODAY, lastSuccess.minusHours(12).minusMinutes(1));
+        realtime(NewsFeed.TECHCRUNCH, lastSuccess.minusDays(2));
+
+        CursorResponse<NewsResponse> response = newsListService.getNews(Category.AI, Block.REALTIME, null);
+
+        assertThat(ids(response)).containsExactly(afterBaseline);
+    }
+
+    @Test
+    void 뉴스_블록은_NewsData_성공_기록과_상관없이_오래된_기사도_나온다() {
+        newsDataSucceededAt(realtimeBase);
+        long oldNews = news(NEWS_BASE, Category.AI);
+
+        CursorResponse<NewsResponse> response = newsListService.getNews(Category.AI, Block.NEWS, null);
+
+        assertThat(ids(response)).containsExactly(oldNews);
+    }
+
+    @Test
     void 기사가_없으면_빈_목록이고_다음_페이지가_없다() {
         CursorResponse<NewsResponse> response = newsListService.getNews(Category.AI, Block.NEWS, null);
 
@@ -261,6 +305,16 @@ class NewsListServiceTest {
                 .extracting(NewsCategoryResponse::category)
                 .containsExactly(
                         Category.AI, Category.DEV, Category.SECURITY, Category.BIGTECH, Category.STARTUP, Category.ETC);
+    }
+
+    private void noNewsDataSuccess() {
+        given(collectLogService.findLastSuccessStartedAt(NewsDataCollector.COLLECTOR_KEY))
+                .willReturn(Optional.empty());
+    }
+
+    private void newsDataSucceededAt(LocalDateTime startedAt) {
+        given(collectLogService.findLastSuccessStartedAt(NewsDataCollector.COLLECTOR_KEY))
+                .willReturn(Optional.of(startedAt));
     }
 
     private List<Long> newsArticles(int count) {
