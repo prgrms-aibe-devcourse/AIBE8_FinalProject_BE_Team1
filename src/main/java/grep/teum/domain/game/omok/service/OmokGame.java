@@ -11,11 +11,12 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.AccessLevel;
 import lombok.Getter;
 
 /**
- * 오목 대전 한 판. 차례·승패·둔 순서·한 수 마감·무르기 요청을 관리한다.
+ * 오목 대전 한 판. 차례·승패·둔 순서·한 수 마감·무르기 요청·연결 끊김을 관리한다.
  *
  * <p>누가 두는지는 회원 번호로 받고, 색은 판이 아는 흑·백 회원 번호로 정한다 ({@link #stoneOf(Long)}).
  */
@@ -26,6 +27,8 @@ public class OmokGame {
     public static final Duration TURN_TIME = Duration.ofSeconds(30);
     // 같은 사람이 이만큼 연속으로 시간을 넘기면 진다
     public static final int MAX_TIMEOUTS = 3;
+    // 대국 중에 연결이 끊긴 사람을 이만큼 기다린다. 그 안에 다시 접속하지 않으면 진다
+    public static final Duration RECONNECT_TIME = Duration.ofSeconds(30);
 
     private final String id;
     private final OmokBoard board = new OmokBoard();
@@ -52,6 +55,11 @@ public class OmokGame {
     // 마지막 수에 대한 무르기가 거절됐는지. 한 수에 한 번만 요청한다. 돌이 놓여 마지막 수가 바뀌면 지운다.
     // 화면도 이 값으로 [무르기] 버튼을 끈다
     private boolean undoRejected;
+    // 연결이 끊긴 색마다 이 시각까지 다시 접속해야 한다. 연결된 색은 없다
+    @Getter(AccessLevel.NONE)
+    private final Map<Stone, Instant> reconnectDeadlines = new EnumMap<>(Stone.class);
+    // 연결이 끊긴 사람이 다시 접속하지 않아 끝났는지
+    private boolean disconnected;
 
     // 만든 시각부터 흑의 첫 수 시간을 센다
     public OmokGame(String id, Long blackMemberId, Long whiteMemberId, Instant now) {
@@ -72,9 +80,7 @@ public class OmokGame {
 
     private void placeStone(Stone stone, int row, int col) {
         // 1) 둘 수 있는지 확인
-        if (status != GameStatus.PLAYING) {
-            throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
-        }
+        requirePlaying();
         if (stone != turn) {
             throw new BusinessException(ErrorCode.OMOK_NOT_YOUR_TURN_EXCEPTION);
         }
@@ -142,9 +148,7 @@ public class OmokGame {
      */
     public void requestUndo(Long memberId) {
         Stone stone = stoneOf(memberId);
-        if (status != GameStatus.PLAYING) {
-            throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
-        }
+        requirePlaying();
         // 마지막 수가 내 돌이고 지금 상대 차례여야 한다. 상대가 시간을 넘겨 내 차례로 돌아왔으면 무를 수 없다
         if (moves.isEmpty()
                 || turn == stone
@@ -163,7 +167,9 @@ public class OmokGame {
      * 대전에서 무르기 수락. 요청한 사람의 마지막 수를 빼고, 요청한 사람 차례로 되돌려 마감을 새로 정한다.
      */
     public void acceptUndo(Long memberId, Instant now) {
-        requireUndoRequestTo(stoneOf(memberId));
+        Stone stone = stoneOf(memberId);
+        requirePlaying();
+        requireUndoRequestTo(stone);
         version++;
         takeBackLastMove();
         turn = undoRequestedBy;
@@ -173,10 +179,19 @@ public class OmokGame {
 
     // 대전에서 무르기 거절. 판은 그대로고 요청만 없어진다. 같은 수로는 다시 요청할 수 없다
     public void rejectUndo(Long memberId) {
-        requireUndoRequestTo(stoneOf(memberId));
+        Stone stone = stoneOf(memberId);
+        requirePlaying();
+        requireUndoRequestTo(stone);
         version++;
         undoRequestedBy = null;
         undoRejected = true;
+    }
+
+    // 끝난 판은 바꾸지 않는다. 판을 기다리는 사이 다른 요청·시간 초과로 끝난 경우도 대국 중 기록이 없는 경우와 같은 코드로 거절한다
+    private void requirePlaying() {
+        if (status != GameStatus.PLAYING) {
+            throw new BusinessException(ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+        }
     }
 
     // 상대가 나에게 보낸 무르기 요청이 있어야 답할 수 있다. 내가 보낸 요청에는 내가 답하지 못한다
@@ -200,13 +215,70 @@ public class OmokGame {
     }
 
     private void endByResign(Stone stone) {
-        if (status != GameStatus.PLAYING) {
-            throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
-        }
+        requirePlaying();
         version++;
         undoRequestedBy = null;
         status = GameStatus.winOf(stone.opposite());
         resigned = true;
+    }
+
+    /**
+     * 대국 중 연결 끊김. 상대는 계속 둘 수 있고, 끊긴 사람의 한 수 시간도 그대로 흐른다.
+     * 이미 기다리는 중이면 다시 접속할 시각을 늦추지 않는다.
+     */
+    public void disconnect(Long memberId, Instant now) {
+        Stone stone = stoneOf(memberId);
+        requirePlaying();
+        if (reconnectDeadlines.putIfAbsent(stone, now.plus(RECONNECT_TIME)) == null) {
+            version++;
+        }
+    }
+
+    // 끊겼던 사람이 다시 접속했다. 끊긴 적 없으면(같은 회원의 새 탭) 판은 그대로다
+    public void reconnect(Long memberId) {
+        Stone stone = stoneOf(memberId);
+        requirePlaying();
+        if (reconnectDeadlines.remove(stone) != null) {
+            version++;
+        }
+    }
+
+    public boolean isReconnectExpired(Instant now) {
+        return findReconnectExpired(now).isPresent();
+    }
+
+    /**
+     * 다시 접속할 시각이 지난 사람이 진다.
+     *
+     * @return 그래서 판이 끝났으면 true
+     */
+    public boolean leaveIfReconnectExpired(Instant now) {
+        Optional<Stone> left = findReconnectExpired(now);
+        if (left.isEmpty()) {
+            return false;
+        }
+        version++;
+        undoRequestedBy = null;
+        status = GameStatus.winOf(left.get().opposite());
+        disconnected = true;
+        deadline = null;
+        return true;
+    }
+
+    // 다시 접속할 시각이 지난 색. 둘 다 지났으면 먼저 끊긴 색이다. 끝난 판은 더 기다리지 않는다
+    private Optional<Stone> findReconnectExpired(Instant now) {
+        if (status != GameStatus.PLAYING) {
+            return Optional.empty();
+        }
+        return reconnectDeadlines.entrySet().stream()
+                .filter(entry -> !now.isBefore(entry.getValue()))
+                .min(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey);
+    }
+
+    // 끝난 판은 기다리는 사람이 없다
+    public Map<Stone, Instant> getReconnectDeadlines() {
+        return status == GameStatus.PLAYING ? Map.copyOf(reconnectDeadlines) : Map.of();
     }
 
     public Position getLastMove() {

@@ -1,5 +1,6 @@
 package grep.teum.domain.game.omok.controller;
 
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.OmokMatchResult;
 import grep.teum.domain.game.omok.dto.request.OmokSocketRequest;
 import grep.teum.domain.game.omok.dto.response.OmokSocketErrorResponse;
@@ -33,24 +34,52 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
     private final OmokSocketSender omokSocketSender;
     private final OmokBoardPublisher omokBoardPublisher;
     private final JsonMapper jsonMapper;
+    // 연결 목록 바꾸기와 판의 끊김 표시를 한 번에 한 접속·끊김만 하도록 잠근다.
+    // 잠그지 않으면 옛 연결이 끊기며 "남은 연결 없음"을 본 뒤, 새 연결이 다시 접속하고 나서야 끊김을 적어 접속한 사람이 진다
+    private final Object connectionLock = new Object();
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
         log.info("접속 세션 ID : {}", session.getId());
         Long memberId = (Long) session.getAttributes().get("memberId");
         log.info("접속한 회원 ID : {}", memberId);
-        omokSessionRepository.save(memberId, session);
+        Optional<OmokBoardResult> resumed;
+        synchronized (connectionLock) {
+            omokSessionRepository.save(memberId, session);
+            resumed = omokBattleService.reconnect(memberId);
+        }
+
+        // 대국 중이면 두 사람에게 다시 접속한 판을, 접속한 사람에게 이어서 둘 판과 색·대국자를 보낸다.
+        // 판을 먼저 보낸다. 대국자를 찾다(DB) 실패해도 상대는 기다림이 끝난 것을 안다
+        if (resumed.isPresent()) {
+            omokBoardPublisher.publish(resumed.get());
+            omokSocketSender.sendResumed(memberId, omokBattleService.resumeOf(memberId, resumed.get()));
+        }
     }
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
         log.info("종료 세션 ID : {}, status : {}", session.getId(), status);
         Long memberId = (Long) session.getAttributes().get("memberId");
-        omokSessionRepository.deleteByMemberId(memberId, session);
+        Optional<OmokBoardResult> disconnected = Optional.empty();
+        boolean noConnectionLeft;
+        synchronized (connectionLock) {
+            omokSessionRepository.deleteByMemberId(memberId, session);
+            // 이 회원의 연결이 하나도 안 남았을 때만
+            noConnectionLeft = omokSessionRepository.findByMemberId(memberId).isEmpty();
+            if (noConnectionLeft) {
+                disconnected = omokBattleService.disconnect(memberId);
+            }
+        }
 
-        // 이 회원의 연결이 하나도 안 남았을 때만
-        if (omokSessionRepository.findByMemberId(memberId).isEmpty()) {
+        // 대기 취소는 매칭 잠금을 쓴다. 매칭이 DB를 기다리는 동안 다른 회원의 접속·끊김까지 기다리지 않게 잠금 밖에서
+        if (noConnectionLeft) {
             omokMatchService.cancel(memberId);
+        }
+
+        // 대국 중이었으면 상대에게 기다리는 판을 보낸다 (끊긴 사람은 연결이 없어 받지 않는다)
+        if (disconnected.isPresent()) {
+            omokBoardPublisher.publish(disconnected.get());
         }
     }
 

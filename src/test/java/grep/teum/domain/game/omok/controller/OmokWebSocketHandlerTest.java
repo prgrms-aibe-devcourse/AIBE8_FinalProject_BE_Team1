@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +28,9 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -49,7 +54,7 @@ class OmokWebSocketHandlerTest {
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
             omokSessionRepository,
             omokMatchService,
-            new OmokBattleService(omokGameRepository, new OmokMapper()),
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService),
             omokSocketSender,
             new OmokBoardPublisher(omokSocketSender, gameRecordService),
             jsonMapper);
@@ -385,5 +390,157 @@ class OmokWebSocketHandlerTest {
                 .satisfies(e -> assertThat(e.getSuppressed())
                         .singleElement()
                         .satisfies(saveFailure -> assertThat(saveFailure).hasRootCauseMessage("DB 연결 끊김")));
+    }
+
+    // ===== 대국 중 연결 끊김: 상대에게 알리고, 다시 접속하면 이어서 둔다 (#178) =====
+
+    @Test
+    void 대국_중에_연결이_끊기면_상대에게_기다리는_판이_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        handler.afterConnectionClosed(seven, CloseStatus.GOING_AWAY);
+
+        assertThat(allSentTo(twelve).getLast())
+                .startsWith("{\"type\":\"BOARD\",")
+                .containsPattern("\"reconnectDeadlines\":\\{\"BLACK\":\"[^\"]+Z\"}")
+                .contains("\"status\":\"PLAYING\"", "\"disconnected\":false");
+    }
+
+    @Test
+    void 다시_접속하면_내_색과_판_전체를_받고_상대는_기다림이_끝난_판을_받는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.handleTextMessage(seven, move(7, 7));
+        handler.afterConnectionClosed(seven, CloseStatus.GOING_AWAY);
+        when(gameRecordService.getPlayer(7L)).thenReturn(new GamePlayerResponse("일곱", 3, 1, 0));
+        when(gameRecordService.getPlayer(12L)).thenReturn(new GamePlayerResponse("열둘", 0, 0, 1));
+
+        WebSocketSession sevenAgain = connect(7L);
+
+        // 판(BOARD)을 먼저, 색·대국자가 담긴 RESUMED를 나중에 받는다
+        assertThat(allSentTo(sevenAgain)).hasSize(2);
+        assertThat(allSentTo(sevenAgain).getLast())
+                .startsWith("{\"type\":\"RESUMED\",\"stone\":\"BLACK\","
+                        + "\"black\":{\"nickname\":\"일곱\",\"wins\":3,\"losses\":1,\"draws\":0},"
+                        + "\"white\":{\"nickname\":\"열둘\",\"wins\":0,\"losses\":0,\"draws\":1},\"game\":{")
+                .contains("\"moves\":[{\"row\":7,\"col\":7}]", "\"reconnectDeadlines\":{}");
+        assertThat(allSentTo(twelve).getLast())
+                .startsWith("{\"type\":\"BOARD\",")
+                .contains("\"reconnectDeadlines\":{}", "\"version\":3");
+    }
+
+    @Test
+    void 대국_중에_옛_탭이_늦게_끊겨도_새_탭이_있으면_끊긴_것이_아니다() throws Exception {
+        WebSocketSession tabA = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(tabA, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        connectAgain(tabA);
+        int sentToTwelve = allSentTo(twelve).size();
+
+        handler.afterConnectionClosed(tabA, CloseStatus.GOING_AWAY);
+
+        String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
+        assertThat(omokGameRepository.findById(gameId).orElseThrow().getReconnectDeadlines())
+                .isEmpty();
+        assertThat(allSentTo(twelve)).hasSize(sentToTwelve);
+    }
+
+    // 다른 스레드에서 돌린다. 그 스레드에서 난 예외는 failures에 모아 테스트가 확인한다
+    private static Thread runInThread(ThrowingRunnable action, Queue<Throwable> failures) {
+        Thread thread = new Thread(() -> {
+            try {
+                action.run();
+            } catch (Throwable e) {
+                failures.add(e);
+            }
+        });
+        thread.start();
+        return thread;
+    }
+
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    @Test
+    void 끊김을_적기_전에_다시_접속해도_다시_접속한_사람이_지지_않는다() throws Exception {
+        // 7번의 옛 연결이 끊기며 "남은 연결 없음"을 본 직후, 끊김을 적기 전에 멈추게 한다
+        OmokBattleService pausingBattleService =
+                spy(new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService));
+        CountDownLatch closeChecked = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        doAnswer(invocation -> {
+                    closeChecked.countDown();
+                    resume.await();
+                    return invocation.callRealMethod();
+                })
+                .when(pausingBattleService)
+                .disconnect(7L);
+        OmokWebSocketHandler pausingHandler = new OmokWebSocketHandler(
+                omokSessionRepository,
+                omokMatchService,
+                pausingBattleService,
+                omokSocketSender,
+                new OmokBoardPublisher(omokSocketSender, gameRecordService),
+                jsonMapper);
+        WebSocketSession oldSession = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(oldSession, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        WebSocketSession newSession = mock(WebSocketSession.class);
+        when(newSession.getAttributes()).thenReturn(new HashMap<>(Map.of("memberId", 7L)));
+        Queue<Throwable> failures = new ConcurrentLinkedQueue<>();
+
+        Thread closing =
+                runInThread(() -> pausingHandler.afterConnectionClosed(oldSession, CloseStatus.GOING_AWAY), failures);
+        closeChecked.await();
+        // 끊김을 적기 전에 새 연결이 들어온다. 잠금이 있으면 끊김 처리가 끝날 때까지 막히고(BLOCKED),
+        // 없으면 접속을 다 마친(TERMINATED) 뒤에 끊김이 적힌다
+        Thread connecting = runInThread(() -> pausingHandler.afterConnectionEstablished(newSession), failures);
+        while (connecting.getState() != Thread.State.BLOCKED && connecting.getState() != Thread.State.TERMINATED) {
+            Thread.onSpinWait();
+        }
+        resume.countDown();
+        closing.join();
+        connecting.join();
+
+        assertThat(failures).isEmpty();
+        String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
+        assertThat(omokGameRepository.findById(gameId).orElseThrow().getReconnectDeadlines())
+                .isEmpty();
+    }
+
+    @Test
+    void 대국자를_찾다_실패해도_상대는_기다림이_끝난_판을_받는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.afterConnectionClosed(seven, CloseStatus.GOING_AWAY);
+        when(gameRecordService.getPlayer(7L)).thenThrow(new IllegalStateException("DB 연결 끊김"));
+
+        assertThatThrownBy(() -> connect(7L)).hasMessage("DB 연결 끊김");
+
+        assertThat(allSentTo(twelve).getLast()).contains("\"reconnectDeadlines\":{}");
+    }
+
+    @Test
+    void 끊긴_사이_판이_끝났으면_다시_접속해도_아무_편지도_없다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.afterConnectionClosed(seven, CloseStatus.GOING_AWAY);
+        handler.handleTextMessage(twelve, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        WebSocketSession sevenAgain = connect(7L);
+
+        verify(sevenAgain, never()).sendMessage(any());
     }
 }
