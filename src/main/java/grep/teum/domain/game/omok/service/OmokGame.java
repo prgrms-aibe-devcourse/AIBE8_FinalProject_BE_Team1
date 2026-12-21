@@ -15,10 +15,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 
 /**
- * 오목 한 판. 차례·승패·둔 순서를 관리한다.
+ * 오목 대전 한 판. 차례·승패·둔 순서·한 수 마감·무르기 요청을 관리한다.
  *
- * <p>누가 두는지(stone)는 밖에서 받는다. 지금은 한 화면에서 번갈아 두니 화면이 차례 색을 보내고,
- * 실시간 대전을 붙이면 "이 접속자는 흑" 처럼 서버가 정한 색을 넣으면 된다.
+ * <p>누가 두는지는 회원 번호로 받고, 색은 판이 아는 흑·백 회원 번호로 정한다 ({@link #stoneOf(Long)}).
  */
 @Getter
 public class OmokGame {
@@ -39,7 +38,7 @@ public class OmokGame {
     private GameStatus status = GameStatus.PLAYING;
     private List<Position> winLine = List.of();
     private boolean resigned;
-    // 이 시각까지 지금 차례인 사람이 둬야 한다. 혼자 두기 판과 끝난 판은 null
+    // 이 시각까지 지금 차례인 사람이 둬야 한다. 끝난 판은 null
     private Instant deadline;
     // 색마다 연속으로 시간을 넘긴 횟수. 그 색이 돌을 두면 0으로 돌아간다
     @Getter(AccessLevel.NONE)
@@ -54,13 +53,7 @@ public class OmokGame {
     // 화면도 이 값으로 [무르기] 버튼을 끈다
     private boolean undoRejected;
 
-    public OmokGame(String id) {
-        this.id = id;
-        this.blackMemberId = null;
-        this.whiteMemberId = null;
-    }
-
-    // 대전 판. 만든 시각부터 흑의 첫 수 시간을 센다
+    // 만든 시각부터 흑의 첫 수 시간을 센다
     public OmokGame(String id, Long blackMemberId, Long whiteMemberId, Instant now) {
         this.id = id;
         this.blackMemberId = blackMemberId;
@@ -69,15 +62,7 @@ public class OmokGame {
     }
 
     /**
-     * 혼자 두기에서 돌 두기. 대전 판은 마감을 함께 바꿔야 해서 시각을 받는 {@link #place(Stone, int, int, Instant)}로만 둔다.
-     */
-    public void place(Stone stone, int row, int col) {
-        requireSolo();
-        placeStone(stone, row, col);
-    }
-
-    /**
-     * 대전에서 돌 두기. 둔 사람의 연속 시간 초과를 지우고, 판이 이어지면 다음 사람의 마감을 새로 정한다.
+     * 돌 두기. 둔 사람의 연속 시간 초과를 지우고, 판이 이어지면 다음 사람의 마감을 새로 정한다.
      */
     public void place(Stone stone, int row, int col, Instant now) {
         placeStone(stone, row, col);
@@ -151,24 +136,6 @@ public class OmokGame {
     }
 
     /**
-     * 혼자 두기에서 마지막 한 수를 무른다. 이긴 수를 물러도 되고, 그러면 다시 진행 중이 된다.
-     */
-    public void undo() {
-        requireSolo();
-        if (moves.isEmpty() || resigned) {
-            throw new BusinessException(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
-        }
-        version++;
-        takeBackLastMove();
-        // 판이 끝난 상태면 차례가 넘어가지 않았으므로, 진행 중일 때만 차례를 되돌린다
-        if (status == GameStatus.PLAYING) {
-            turn = turn.opposite();
-        }
-        status = GameStatus.PLAYING;
-        winLine = List.of();
-    }
-
-    /**
      * 대전에서 무르기 요청. 마지막 수를 둔 사람만, 상대가 답하기 전까지 한 번 요청한다.
      *
      * <p>마지막 수를 둔 사람이 요청하므로 지금은 상대 차례다. 시간은 상대 마감대로 계속 흐른다. 답을 미루는 쪽(상대)의 시간이 줄어든다.
@@ -225,15 +192,7 @@ public class OmokGame {
     }
 
     /**
-     * 혼자 두기에서 기권. 기권한 쪽의 상대가 이긴다.
-     */
-    public void resign(Stone stone) {
-        requireSolo();
-        endByResign(stone);
-    }
-
-    /**
-     * 대전에서 기권. 회원 번호로 색을 찾고, 그 색의 상대가 이긴다. 끝난 판이라 마감도 없앤다.
+     * 기권. 회원 번호로 색을 찾고, 그 색의 상대가 이긴다. 끝난 판이라 마감도 없앤다.
      */
     public void resignBy(Long memberId) {
         endByResign(stoneOf(memberId));
@@ -248,13 +207,6 @@ public class OmokGame {
         undoRequestedBy = null;
         status = GameStatus.winOf(stone.opposite());
         resigned = true;
-    }
-
-    // 무르기·기권·시각 없는 돌 두기는 혼자 두기 판에서만 한다. 대전 판은 흑·백 회원이 정해져 있다
-    private void requireSolo() {
-        if (blackMemberId != null) {
-            throw new BusinessException(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
-        }
     }
 
     public Position getLastMove() {

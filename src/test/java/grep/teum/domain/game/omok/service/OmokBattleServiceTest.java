@@ -222,10 +222,9 @@ class OmokBattleServiceTest {
     }
 
     @Test
-    void 혼자_두기_판과_끝난_판은_건드리지_않는다() {
+    void 끝난_판은_건드리지_않는다() {
         OmokGame game = playingGame();
         Instant later = afterDeadline(game).plusSeconds(3600);
-        omokGameRepository.save(new OmokGame("solo"));
         blackWins();
 
         assertThat(omokBattleService.timeOutExpiredGames(later)).isEmpty();

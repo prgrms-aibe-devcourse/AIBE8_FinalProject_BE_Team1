@@ -3,7 +3,6 @@ package grep.teum.domain.game.omok.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import grep.teum.domain.game.omok.dto.Position;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.global.exception.BusinessException;
@@ -15,16 +14,16 @@ class OmokGameTest {
 
     private static final Instant START = Instant.parse("2026-12-21T12:00:00Z");
 
-    private final OmokGame game = new OmokGame("test");
+    private final OmokGame game = new OmokGame("test", 7L, 12L, START);
 
     @Test
     void 가로로_다섯_개를_이으면_이긴다() {
         // 흑은 7행에 가로로, 백은 0행에 아무렇게나
         for (int i = 0; i < 4; i++) {
-            game.place(Stone.BLACK, 7, i);
-            game.place(Stone.WHITE, 0, i);
+            game.place(Stone.BLACK, 7, i, START);
+            game.place(Stone.WHITE, 0, i, START);
         }
-        game.place(Stone.BLACK, 7, 4);
+        game.place(Stone.BLACK, 7, 4, START);
 
         assertThat(game.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
         assertThat(game.getWinLine()).hasSize(5);
@@ -33,10 +32,10 @@ class OmokGameTest {
     @Test
     void 대각선으로_다섯_개를_이어도_이긴다() {
         for (int i = 0; i < 4; i++) {
-            game.place(Stone.BLACK, i, 4 - i + 5);
-            game.place(Stone.WHITE, 14, i);
+            game.place(Stone.BLACK, i, 4 - i + 5, START);
+            game.place(Stone.WHITE, 14, i, START);
         }
-        game.place(Stone.BLACK, 4, 5);
+        game.place(Stone.BLACK, 4, 5, START);
 
         assertThat(game.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
     }
@@ -46,10 +45,10 @@ class OmokGameTest {
         // ●●_●● 에서 가운데를 채우는 경우: 양쪽 방향을 같이 세야 잡힌다
         int[] cols = {0, 1, 3, 4};
         for (int col : cols) {
-            game.place(Stone.BLACK, 5, col);
-            game.place(Stone.WHITE, 10, col);
+            game.place(Stone.BLACK, 5, col, START);
+            game.place(Stone.WHITE, 10, col, START);
         }
-        game.place(Stone.BLACK, 5, 2);
+        game.place(Stone.BLACK, 5, 2, START);
 
         assertThat(game.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
     }
@@ -57,8 +56,8 @@ class OmokGameTest {
     @Test
     void 네_개만_이으면_계속_진행한다() {
         for (int i = 0; i < 4; i++) {
-            game.place(Stone.BLACK, 7, i);
-            game.place(Stone.WHITE, 0, i);
+            game.place(Stone.BLACK, 7, i, START);
+            game.place(Stone.WHITE, 0, i, START);
         }
 
         assertThat(game.getStatus()).isEqualTo(GameStatus.PLAYING);
@@ -69,12 +68,12 @@ class OmokGameTest {
     void 육목은_이기지_않는다() {
         int[] cols = {0, 1, 2, 4, 5};
         for (int col : cols) {
-            game.place(Stone.BLACK, 3, col);
-            game.place(Stone.WHITE, 12, col * 2);
+            game.place(Stone.BLACK, 3, col, START);
+            game.place(Stone.WHITE, 12, col * 2, START);
         }
 
         // ●●●_●● 의 가운데를 채우면 6개가 이어진다
-        game.place(Stone.BLACK, 3, 3);
+        game.place(Stone.BLACK, 3, 3, START);
 
         assertThat(game.getStatus()).isEqualTo(GameStatus.PLAYING);
         assertThat(game.getWinLine()).isEmpty();
@@ -83,7 +82,7 @@ class OmokGameTest {
 
     @Test
     void 차례가_아니면_둘_수_없다() {
-        assertThatThrownBy(() -> game.place(Stone.WHITE, 7, 7))
+        assertThatThrownBy(() -> game.place(Stone.WHITE, 7, 7, START))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OMOK_NOT_YOUR_TURN_EXCEPTION);
@@ -91,9 +90,9 @@ class OmokGameTest {
 
     @Test
     void 돌이_있는_자리에는_둘_수_없다() {
-        game.place(Stone.BLACK, 7, 7);
+        game.place(Stone.BLACK, 7, 7, START);
 
-        assertThatThrownBy(() -> game.place(Stone.WHITE, 7, 7))
+        assertThatThrownBy(() -> game.place(Stone.WHITE, 7, 7, START))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OMOK_ALREADY_PLACED_EXCEPTION);
@@ -101,7 +100,7 @@ class OmokGameTest {
 
     @Test
     void 판_밖에는_둘_수_없다() {
-        assertThatThrownBy(() -> game.place(Stone.BLACK, 15, 0))
+        assertThatThrownBy(() -> game.place(Stone.BLACK, 15, 0, START))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OMOK_OUT_OF_BOARD_EXCEPTION);
@@ -110,61 +109,15 @@ class OmokGameTest {
     @Test
     void 끝난_판에는_더_둘_수_없다() {
         for (int i = 0; i < 4; i++) {
-            game.place(Stone.BLACK, 7, i);
-            game.place(Stone.WHITE, 0, i);
+            game.place(Stone.BLACK, 7, i, START);
+            game.place(Stone.WHITE, 0, i, START);
         }
-        game.place(Stone.BLACK, 7, 4);
+        game.place(Stone.BLACK, 7, 4, START);
 
-        assertThatThrownBy(() -> game.place(Stone.WHITE, 1, 1))
+        assertThatThrownBy(() -> game.place(Stone.WHITE, 1, 1, START))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
-    }
-
-    @Test
-    void 무르면_돌이_빠지고_차례가_돌아온다() {
-        game.place(Stone.BLACK, 7, 7);
-        game.place(Stone.WHITE, 7, 8);
-
-        game.undo();
-
-        assertThat(game.getBoard().isEmpty(7, 8)).isTrue();
-        assertThat(game.getTurn()).isEqualTo(Stone.WHITE);
-        assertThat(game.getMoves()).containsExactly(new Position(7, 7));
-    }
-
-    @Test
-    void 이긴_수를_무르면_다시_진행되고_같은_사람_차례다() {
-        for (int i = 0; i < 4; i++) {
-            game.place(Stone.BLACK, 7, i);
-            game.place(Stone.WHITE, 0, i);
-        }
-        game.place(Stone.BLACK, 7, 4);
-
-        game.undo();
-
-        assertThat(game.getStatus()).isEqualTo(GameStatus.PLAYING);
-        assertThat(game.getWinLine()).isEmpty();
-        assertThat(game.getTurn()).isEqualTo(Stone.BLACK);
-    }
-
-    @Test
-    void 둔_수가_없으면_무를_수_없다() {
-        assertThatThrownBy(game::undo)
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
-    }
-
-    @Test
-    void 기권하면_상대가_이긴다() {
-        game.place(Stone.BLACK, 7, 7);
-
-        game.resign(Stone.WHITE);
-
-        assertThat(game.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
-        assertThat(game.isResigned()).isTrue();
-        assertThatThrownBy(game::undo).isInstanceOf(BusinessException.class);
     }
 
     // ===== 대전: 회원 번호로 돌 색 찾기 (#176) =====
@@ -174,14 +127,6 @@ class OmokGameTest {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
 
         assertThatThrownBy(() -> battle.stoneOf(20L))
-                .isInstanceOf(BusinessException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
-    }
-
-    @Test
-    void 혼자_두기_판은_흑백_번호가_없어서_누구든_참가자가_아니다() {
-        assertThatThrownBy(() -> game.stoneOf(7L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
@@ -213,13 +158,6 @@ class OmokGameTest {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
 
         assertThat(battle.getDeadline()).isEqualTo(after(30));
-    }
-
-    @Test
-    void 혼자_두기_판은_마감이_없어서_시간이_지나도_그대로다() {
-        assertThat(game.getDeadline()).isNull();
-        assertThat(game.timeOutIfExpired(after(3600))).isFalse();
-        assertThat(game.getTurn()).isEqualTo(Stone.BLACK);
     }
 
     @Test
@@ -345,46 +283,6 @@ class OmokGameTest {
     }
 
     @Test
-    void 대전_판에는_시각_없이_둘_수_없다() {
-        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
-
-        assertNotPlayer(() -> battle.place(Stone.BLACK, 7, 7));
-        assertThat(battle.getMoves()).isEmpty();
-    }
-
-    @Test
-    void 대전_판은_무르거나_기권할_수_없다() {
-        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
-        battle.place(Stone.BLACK, 7, 7, START);
-
-        assertNotPlayer(battle::undo);
-        assertNotPlayer(() -> battle.resign(Stone.WHITE));
-        assertThat(battle.getMoves()).hasSize(1);
-        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
-    }
-
-    @Test
-    void 마감이_남은_대전_판을_시각_없는_돌로_끝낼_수_없어서_시간_초과가_결과를_뒤집지_않는다() {
-        // 흑이 4개를 이어 둔 대전 판. 시각 없는 돌 두기로 5목을 만들면 마감이 남은 채 끝날 수 있었다
-        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
-        for (int col = 0; col < 4; col++) {
-            battle.place(Stone.BLACK, 7, col, START);
-            battle.place(Stone.WHITE, 0, col, START);
-        }
-
-        assertNotPlayer(() -> battle.place(Stone.BLACK, 7, 4));
-
-        // 판은 그대로 진행 중이고, 흑이 3번 넘기면 그때 백이 이긴다
-        assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
-        battle.timeOutIfExpired(after(30));
-        battle.place(Stone.WHITE, 1, 0, after(31));
-        battle.timeOutIfExpired(after(61));
-        battle.place(Stone.WHITE, 1, 1, after(62));
-        battle.timeOutIfExpired(after(92));
-        assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
-    }
-
-    @Test
     void 돌을_두거나_시간을_넘길_때마다_판_버전이_1씩_오른다() {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
         assertThat(battle.getVersion()).isZero();
@@ -407,15 +305,6 @@ class OmokGameTest {
         assertThatThrownBy(() -> battle.place(Stone.WHITE, 7, 7, after(3))).isInstanceOf(BusinessException.class);
 
         assertThat(battle.getVersion()).isEqualTo(1);
-    }
-
-    @Test
-    void 무르기와_기권도_판을_바꾸므로_판_버전이_오른다() {
-        game.place(Stone.BLACK, 7, 7);
-        game.undo();
-        game.resign(Stone.BLACK);
-
-        assertThat(game.getVersion()).isEqualTo(3);
     }
 
     @Test
