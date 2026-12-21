@@ -8,8 +8,7 @@
 운영진
 admin
 administrator
-readme
-리드미
+teum
 system
 시스템
 

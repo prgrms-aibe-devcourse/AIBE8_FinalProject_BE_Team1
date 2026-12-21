@@ -1,5 +1,5 @@
 # 빌드는 밖(내 컴퓨터 또는 GitHub Actions)에서 하고, 이미지는 만들어진 jar만 실행한다
-# 만들기: ./gradlew clean bootJar -x test && docker build -t readme-backend .
+# 만들기: ./gradlew clean bootJar -x test && docker build -t teum-backend .
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 # bootJar가 함께 만드는 -plain.jar(실행 안 되는 jar)는 이 패턴에 걸리지 않는다
