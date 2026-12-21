@@ -1,8 +1,20 @@
 package grep.teum.domain.news.repository;
 
 import grep.teum.domain.news.entity.NewsTag;
+import java.time.LocalDateTime;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface NewsTagRepository extends JpaRepository<NewsTag, Long> {}
+public interface NewsTagRepository extends JpaRepository<NewsTag, Long> {
+
+    @Modifying
+    @Query("""
+            delete from NewsTag nt
+            where nt.article.articleId in (
+                select na.articleId from NewsArticle na where na.publishedAt < :cutoff)
+            """)
+    int deleteAllPublishedBefore(LocalDateTime cutoff);
+}
