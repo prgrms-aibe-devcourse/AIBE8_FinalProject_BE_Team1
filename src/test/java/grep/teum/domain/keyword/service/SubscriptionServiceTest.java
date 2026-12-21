@@ -34,7 +34,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class SubscriptionServiceTest {
 
     private static final Long MEMBER_ID = 990_001L;
-    private static final List<Long> TEST_MEMBER_IDS = List.of(MEMBER_ID);
+    private static final Long OTHER_MEMBER_ID = 990_002L;
+    private static final List<Long> TEST_MEMBER_IDS = List.of(MEMBER_ID, OTHER_MEMBER_ID);
     private static final int LIMIT = 10;
     private static final int TIMEOUT_SECONDS = 10;
     private static final int RACE_REPETITIONS = 20;
@@ -231,6 +232,23 @@ class SubscriptionServiceTest {
                 .containsExactlyInAnyOrder("created=true", "created=false");
         assertThat(subscriptionRows()).isEqualTo(LIMIT);
         assertThat(subscribedCount()).isEqualTo(LIMIT);
+    }
+
+    @Test
+    void 구독한_키워드_id는_그_회원의_것만_구독한_순서대로_나온다() {
+        subscriptionService.subscribe(MEMBER_ID, keywords.get(1).getDisplayWord());
+        subscriptionService.subscribe(OTHER_MEMBER_ID, keywords.get(2).getDisplayWord());
+        subscriptionService.subscribe(MEMBER_ID, keywords.get(0).getDisplayWord());
+
+        assertThat(subscriptionService.findSubscribedKeywordIds(MEMBER_ID))
+                .containsExactly(keywords.get(1).getId(), keywords.get(0).getId());
+        assertThat(subscriptionService.findSubscribedKeywordIds(OTHER_MEMBER_ID))
+                .containsExactly(keywords.get(2).getId());
+    }
+
+    @Test
+    void 구독이_없으면_구독한_키워드_id는_빈_목록이다() {
+        assertThat(subscriptionService.findSubscribedKeywordIds(MEMBER_ID)).isEmpty();
     }
 
     private List<Object> subscribeConcurrently(List<String> words) throws Exception {
