@@ -12,6 +12,7 @@
 | --- | --- |
 | 메시지 | 화면 → 서버 `{"type":"UNDO_REQUEST"}` · `{"type":"UNDO_ACCEPT"}` · `{"type":"UNDO_REJECT"}` |
 | 메시지 | 서버 → 흑·백 둘 다 `BOARD`. 요청 중이면 `game.undoRequestedBy`에 요청한 색, 아니면 `null` |
+| 메시지 | `game.undoRejected` — 마지막 수에 대한 무르기가 이미 거절됐는지. `true`면 화면은 [무르기]를 끈다 (새 수가 놓이면 `false`) |
 | 새 메서드 | `OmokGame.requestUndo()` · `acceptUndo()` · `rejectUndo()` |
 | 새 메서드 | `OmokBoard.stoneAt(row, col)` — 그 칸의 돌 색 |
 | 바뀐 것 | `OmokBattleService` — 무르기 3개 추가. 돌 두기·기권·무르기가 `changeGame()` 하나로 "판 찾기 → 잠금 → 바꾸기 → 끝났으면 기록 삭제 → 스냅숏"을 같이 쓴다 |

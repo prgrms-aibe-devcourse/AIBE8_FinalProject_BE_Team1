@@ -233,6 +233,11 @@ class OmokWebSocketHandlerTest {
 
         handler.handleTextMessage(twelve, new TextMessage("{\"type\":\"UNDO_REJECT\"}"));
 
-        assertThat(allSentTo(seven).getLast()).contains("\"undoRequestedBy\":null", "\"turn\":\"WHITE\"");
+        assertThat(allSentTo(seven).getLast())
+                .contains("\"undoRequestedBy\":null", "\"turn\":\"WHITE\"", "\"undoRejected\":true");
+
+        // 새 수가 놓이면 거절 표시가 지워진다
+        handler.handleTextMessage(twelve, move(0, 0));
+        assertThat(allSentTo(seven).getLast()).contains("\"undoRejected\":false");
     }
 }

@@ -50,8 +50,8 @@ public class OmokGame {
     private long version;
     // 무르기를 요청한 색. 요청이 없으면 null. 상대가 수락·거절하거나, 상대가 두거나 시간을 넘기면 없어진다
     private Stone undoRequestedBy;
-    // 마지막 수에 대한 무르기가 거절됐는지. 한 수에 한 번만 요청한다. 돌이 놓여 마지막 수가 바뀌면 지운다
-    @Getter(AccessLevel.NONE)
+    // 마지막 수에 대한 무르기가 거절됐는지. 한 수에 한 번만 요청한다. 돌이 놓여 마지막 수가 바뀌면 지운다.
+    // 화면도 이 값으로 [무르기] 버튼을 끈다
     private boolean undoRejected;
 
     public OmokGame(String id) {
