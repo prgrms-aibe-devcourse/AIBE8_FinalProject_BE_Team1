@@ -73,6 +73,10 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
                     omokSocketSender.sendMatched(match.get());
                 }
             }
+            // CANCEL 타입 메세지라면 대기 줄에서 빼기. 대기 중이 아니면(이미 매칭됨 포함) 아무 일도 하지 않는다
+            else if ("CANCEL".equals(request.type())) {
+                omokMatchService.cancel(memberId);
+            }
             // MOVE 타입 메세지라면 돌을 두고 두 사람에게 판 전체 보내기
             else if ("MOVE".equals(request.type())) {
                 omokBoardPublisher.publish(omokBattleService.move(memberId, request.row(), request.col()));
