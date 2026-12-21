@@ -137,6 +137,48 @@ class OmokWebSocketHandlerTest {
         verify(twelve, never()).sendMessage(any());
     }
 
+    private static final TextMessage CANCEL = new TextMessage("{\"type\":\"CANCEL\"}");
+
+    @Test
+    void 대기_중에_취소하면_줄에서_빠지고_다음_사람은_혼자_기다린다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        handler.handleTextMessage(seven, MATCH);
+
+        handler.handleTextMessage(seven, CANCEL);
+
+        assertThat(omokMatchRepository.isWaiting(7L)).isFalse();
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(twelve, MATCH);
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+        verify(seven, never()).sendMessage(any());
+        verify(twelve, never()).sendMessage(any());
+    }
+
+    @Test
+    void 취소한_뒤_다시_누르면_다시_기다린다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(seven, CANCEL);
+
+        handler.handleTextMessage(seven, MATCH);
+
+        assertThat(omokMatchRepository.isWaiting(7L)).isTrue();
+    }
+
+    @Test
+    void 대기_중이_아닐_때_취소하면_아무_일도_없다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        // 이미 매칭된 뒤 늦게 온 취소: 판은 그대로, 에러 편지도 없다
+        handler.handleTextMessage(seven, CANCEL);
+
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).isPresent();
+        assertThat(allSentTo(seven)).hasSize(1);
+    }
+
     // ===== 돌 두기: 두 사람에게 같은 판, 규칙 위반은 보낸 사람에게만 ERROR (#176) =====
 
     private static TextMessage move(int row, int col) {
