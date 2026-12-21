@@ -1,15 +1,18 @@
 package grep.teum.domain.game.omok.service;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.OmokResumeResult;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
+import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,7 @@ public class OmokBattleService {
 
     private final OmokGameRepository omokGameRepository;
     private final OmokMapper omokMapper;
+    private final GameRecordService gameRecordService;
 
     public OmokBoardResult move(Long memberId, Integer row, Integer col) {
         return changeGame(memberId, game -> {
@@ -62,21 +66,60 @@ public class OmokBattleService {
         }
     }
 
+    // 마지막 연결이 끊긴 회원이 대국 중이면 다시 접속하기를 기다린다. 상대에게 보낼 판. 대국 중이 아니면 빈 값
+    public Optional<OmokBoardResult> disconnect(Long memberId) {
+        return changePlayingGame(memberId, game -> game.disconnect(memberId, Instant.now()));
+    }
+
+    // 접속한 회원이 대국 중이면 기다리기를 멈춘다. 두 사람에게 보낼 판. 대국 중이 아니면 빈 값
+    public Optional<OmokBoardResult> reconnect(Long memberId) {
+        return changePlayingGame(memberId, game -> game.reconnect(memberId));
+    }
+
+    // 다시 접속한 회원에게 이어서 둘 판과 내 색, 두 대국자의 닉네임·전적. DB를 읽으므로 판 잠금 밖에서 부른다
+    public OmokResumeResult resumeOf(Long memberId, OmokBoardResult board) {
+        Stone stone = memberId.equals(board.blackMemberId()) ? Stone.BLACK : Stone.WHITE;
+        return new OmokResumeResult(
+                stone,
+                board,
+                gameRecordService.getPlayer(board.blackMemberId()),
+                gameRecordService.getPlayer(board.whiteMemberId()));
+    }
+
+    // 접속·끊김은 대국 중이 아니어도 일어나서 예외 대신 빈 값을 준다.
+    // 찾은 뒤 잠그기 전에 판이 끝났으면 끝낸 쪽이 이미 두 사람에게 보냈다
+    private Optional<OmokBoardResult> changePlayingGame(Long memberId, Consumer<OmokGame> change) {
+        Optional<OmokGame> found =
+                omokGameRepository.findGameIdByMemberId(memberId).flatMap(omokGameRepository::findById);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        OmokGame game = found.get();
+        synchronized (game) {
+            if (game.getStatus() != GameStatus.PLAYING) {
+                return Optional.empty();
+            }
+            change.accept(game);
+            return Optional.of(toResult(game));
+        }
+    }
+
     /**
-     * 마감이 지난 판마다 지금 차례인 사람의 시간 초과로 처리한다.
+     * 마감이 지난 판을 처리한다. 다시 접속할 시각이 지났으면 끊긴 사람이 지고, 한 수 마감이 지났으면 지금 차례인 사람의 시간 초과다.
      *
-     * @return 시간 초과로 바뀐 판. 두 사람에게 새 판을 보내야 한다
+     * @return 그래서 바뀐 판. 두 사람에게 새 판을 보내야 한다
      */
     public List<OmokBoardResult> timeOutExpiredGames(Instant now) {
         List<OmokBoardResult> changed = new ArrayList<>();
         for (OmokGame game : omokGameRepository.findAll()) {
             // 마감이 남은 판은 잠그지 않고 넘어간다
-            if (!game.isExpired(now)) {
+            if (!game.isExpired(now) && !game.isReconnectExpired(now)) {
                 continue;
             }
             synchronized (game) {
-                // 위에서 확인한 뒤 잠그기 전에 돌을 뒀으면 마감이 늘어나 있다. 잠근 채로 다시 확인한다
-                if (game.timeOutIfExpired(now)) {
+                // 위에서 확인한 뒤 잠그기 전에 돌을 뒀거나 다시 접속했으면 마감이 바뀌어 있다. 잠근 채로 다시 확인한다.
+                // 끊긴 사람의 한 수 마감도 같이 지났으면 시간 초과가 아니라 연결 끊김으로 진다
+                if (game.leaveIfReconnectExpired(now) || game.timeOutIfExpired(now)) {
                     endIfOver(game);
                     changed.add(toResult(game));
                 }
@@ -100,7 +143,8 @@ public class OmokBattleService {
         return new OmokBoardResult(game.getBlackMemberId(), game.getWhiteMemberId(), omokMapper.toResponse(game));
     }
 
-    // 판이 끝났으면 흑, 백 회원의 대국 중 기록 지우기
+    // 판이 끝났으면 흑, 백 회원의 대국 중 기록을 지운다. 끝난 판은 대국 중 기록이 없어 다시 바뀌지 않는다.
+    // 그래서 판을 끝낸 결과는 한 번만 나오고, OmokBoardPublisher가 잠금 밖에서 전적에 남긴다
     private void endIfOver(OmokGame game) {
         if (game.getStatus() != GameStatus.PLAYING) {
             omokGameRepository.deleteMember(game.getBlackMemberId());

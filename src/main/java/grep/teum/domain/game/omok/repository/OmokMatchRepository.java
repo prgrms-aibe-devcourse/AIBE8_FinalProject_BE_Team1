@@ -26,6 +26,11 @@ public class OmokMatchRepository {
         return waiting.size();
     }
 
+    // 맨 앞에서 기다리는 회원. 줄에서 빼지 않는다
+    public Long peekWaitingMember() {
+        return waiting.peek();
+    }
+
     public Long getWaitingMember() {
         return waiting.poll();
     }

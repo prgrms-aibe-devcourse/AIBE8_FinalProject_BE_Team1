@@ -5,6 +5,7 @@ import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 판 전체 상태. 화면은 이것만 받아서 처음부터 다시 그린다.
@@ -22,6 +23,8 @@ import java.util.List;
  *     화면은 같은 판에서 가진 것보다 작은 번호의 판을 버린다
  * @param undoRequestedBy 무르기를 요청한 색. 요청이 없으면 null. 요청받은 사람 화면에 수락·거절을 띄운다
  * @param undoRejected 마지막 수에 대한 무르기가 이미 거절됐는지. true면 그 수로는 다시 요청할 수 없다 (새 수를 두면 false)
+ * @param reconnectDeadlines 연결이 끊긴 색 → 이 시각까지 다시 접속하지 않으면 진다. 끊긴 사람이 없거나 끝난 판은 빈 객체
+ * @param disconnected 연결이 끊긴 사람이 다시 접속하지 않아 끝났는지 ("승리"와 "연결 끊김승" 구분)
  */
 public record OmokGameResponse(
         String id,
@@ -37,4 +40,6 @@ public record OmokGameResponse(
         boolean timedOut,
         long version,
         Stone undoRequestedBy,
-        boolean undoRejected) {}
+        boolean undoRejected,
+        Map<Stone, Instant> reconnectDeadlines,
+        boolean disconnected) {}
