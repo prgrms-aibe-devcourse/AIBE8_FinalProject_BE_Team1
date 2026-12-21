@@ -50,6 +50,9 @@ public class OmokGame {
     private long version;
     // 무르기를 요청한 색. 요청이 없으면 null. 상대가 수락·거절하거나, 상대가 두거나 시간을 넘기면 없어진다
     private Stone undoRequestedBy;
+    // 마지막 수에 대한 무르기가 거절됐는지. 한 수에 한 번만 요청한다. 돌이 놓여 마지막 수가 바뀌면 지운다
+    @Getter(AccessLevel.NONE)
+    private boolean undoRejected;
 
     public OmokGame(String id) {
         this.id = id;
@@ -100,6 +103,7 @@ public class OmokGame {
         // 2) 돌 놓기. 무르기 요청을 받은 사람이 답 대신 두면 요청은 없어진다
         version++;
         undoRequestedBy = null;
+        undoRejected = false;
         board.put(stone, row, col);
         moves.add(new Position(row, col));
 
@@ -180,7 +184,8 @@ public class OmokGame {
                 || board.stoneAt(moves.getLast().row(), moves.getLast().col()) != stone) {
             throw new BusinessException(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
         }
-        if (undoRequestedBy != null) {
+        // 답을 기다리는 중이거나, 이 수로 이미 요청했다가 거절됐으면 다시 요청할 수 없다 (거절 → 재요청으로 상대 시간을 줄이지 않게)
+        if (undoRequestedBy != null || undoRejected) {
             throw new BusinessException(ErrorCode.OMOK_UNDO_ALREADY_REQUESTED_EXCEPTION);
         }
         version++;
@@ -199,11 +204,12 @@ public class OmokGame {
         deadline = now.plus(TURN_TIME);
     }
 
-    // 대전에서 무르기 거절. 판은 그대로고 요청만 없어진다
+    // 대전에서 무르기 거절. 판은 그대로고 요청만 없어진다. 같은 수로는 다시 요청할 수 없다
     public void rejectUndo(Long memberId) {
         requireUndoRequestTo(stoneOf(memberId));
         version++;
         undoRequestedBy = null;
+        undoRejected = true;
     }
 
     // 상대가 나에게 보낸 무르기 요청이 있어야 답할 수 있다. 내가 보낸 요청에는 내가 답하지 못한다
