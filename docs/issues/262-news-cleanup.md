@@ -73,5 +73,6 @@ newsListCache.evict(Block.NEWS);
 ## 한계·다음 이슈
 
 - 켜진 뉴스 출처만 받아서, 나중에 꺼진 출처의 옛 article은 지워지지 않는다. news_article, 태그, 카테고리는 출처와 상관없이 지워지므로 그 article은 뉴스 목록에 안 나오는 글로 남는다. 지금은 뉴스 출처 셋이 모두 켜져 있다.
+- `news_article.published_at` 단독 인덱스가 없어서, `published_at < cutoff` 조건은 news_article 전체를 훑는다. `idx_news_article_list`(block, is_representative, published_at)는 published_at이 세 번째 칸이라 이 조건만으로는 쓰이지 않는다. 3일치만 남는 테이블이라 작아서 두었다.
 - 사건(news_event) 정리는 하지 않는다. 대표 재선정과 빈 사건 삭제는 사건 묶기 때 넣는다. 지금은 사건 묶기가 없어 모든 기사가 대표다.
 - 04:00 스케줄러가 실제로 도는 것은 확인하지 않았다. 서비스 테스트와 스케줄러 목 테스트, 시작 로그까지만 확인했다.
