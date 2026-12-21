@@ -20,6 +20,8 @@ public class OmokMapper {
                 game.getLastMove(),
                 List.copyOf(game.getMoves()),
                 game.getWinLine(),
-                game.isResigned());
+                game.isResigned(),
+                game.getDeadline(),
+                game.isTimedOut());
     }
 }

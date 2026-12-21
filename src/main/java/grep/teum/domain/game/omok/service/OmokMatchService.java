@@ -4,6 +4,7 @@ import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -47,7 +48,7 @@ public class OmokMatchService {
 
             // 판 번호 생성해 새로운 판 만들기
             String gameId = UUID.randomUUID().toString().substring(0, 8);
-            OmokGame game = new OmokGame(gameId, blackMemberId, whiteMemberId);
+            OmokGame game = new OmokGame(gameId, blackMemberId, whiteMemberId, Instant.now());
 
             // 판 저장
             omokGameRepository.save(game);

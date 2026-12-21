@@ -3,6 +3,7 @@ package grep.teum.domain.game.omok.dto.response;
 import grep.teum.domain.game.omok.dto.Position;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -15,6 +16,8 @@ import java.util.List;
  * @param moves 둔 순서. 첫 번째가 1수(흑)
  * @param winLine 이긴 줄의 돌 위치. 진행 중이거나 기권으로 끝났으면 빈 목록
  * @param resigned 기권으로 끝났는지 ("승리"와 "기권승" 구분)
+ * @param deadline 지금 차례인 사람이 이 시각까지 둬야 한다. 화면은 이 시각으로 남은 시간을 센다. 혼자 두기 판과 끝난 판은 null
+ * @param timedOut 같은 사람이 연속으로 시간을 넘겨 끝났는지 ("승리"와 "시간승" 구분)
  */
 public record OmokGameResponse(
         String id,
@@ -25,4 +28,6 @@ public record OmokGameResponse(
         Position lastMove,
         List<Position> moves,
         List<Position> winLine,
-        boolean resigned) {}
+        boolean resigned,
+        Instant deadline,
+        boolean timedOut) {}
