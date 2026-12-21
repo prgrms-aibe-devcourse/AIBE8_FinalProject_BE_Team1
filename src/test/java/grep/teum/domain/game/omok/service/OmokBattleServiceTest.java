@@ -2,11 +2,7 @@ package grep.teum.domain.game.omok.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.Position;
@@ -23,16 +19,13 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class OmokBattleServiceTest {
 
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, new OmokMatchRepository());
-    private final GameRecordService gameRecordService = mock(GameRecordService.class);
-    private final OmokBattleService omokBattleService =
-            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService);
+            new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
+    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository, new OmokMapper());
 
     // 7번(흑)과 12번(백)이 매칭된 판에서 시작한다
     @BeforeEach
@@ -163,47 +156,31 @@ class OmokBattleServiceTest {
         assertError(() -> omokBattleService.resign(20L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
     }
 
-    // ===== 전적: 끝난 판만 한 번 남긴다 (#271) =====
+    // ===== 판을 끝낸 결과는 한 번만 나온다. 받은 쪽이 그 결과로 전적을 남긴다 (#271) =====
 
     @Test
-    void 두는_중에는_전적에_남기지_않는다() {
-        omokBattleService.move(7L, 7, 7);
-        omokBattleService.requestUndo(7L);
-        omokBattleService.rejectUndo(12L);
-
-        verify(gameRecordService, never()).save(any());
+    void 두는_중에_바뀐_판은_진행_중이다() {
+        assertThat(omokBattleService.move(7L, 7, 7).game().status()).isEqualTo(GameStatus.PLAYING);
+        assertThat(omokBattleService.requestUndo(7L).game().status()).isEqualTo(GameStatus.PLAYING);
+        assertThat(omokBattleService.rejectUndo(12L).game().status()).isEqualTo(GameStatus.PLAYING);
     }
 
     @Test
-    void 다섯_개를_이어_끝나면_끝난_판을_전적에_한_번_남긴다() {
-        blackWins();
-
-        ArgumentCaptor<OmokGame> saved = ArgumentCaptor.forClass(OmokGame.class);
-        verify(gameRecordService, times(1)).save(saved.capture());
-        assertThat(saved.getValue().getStatus()).isEqualTo(GameStatus.BLACK_WIN);
-    }
-
-    @Test
-    void 기권으로_끝난_뒤_또_기권해도_전적은_한_번만_남는다() {
-        omokBattleService.resign(7L);
-        assertError(() -> omokBattleService.resign(12L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
-
-        verify(gameRecordService, times(1)).save(any());
-    }
-
-    @Test
-    void 시간_초과로_끝나도_전적에_남긴다() {
+    void 시간_초과로_끝난_판은_한_번만_나온다() {
         OmokGame game = playingGame();
         for (int i = 0; i < 2; i++) {
             omokBattleService.timeOutExpiredGames(afterDeadline(game));
             omokBattleService.move(12L, 0, i);
         }
-        Instant later = afterDeadline(game).plusSeconds(3600);
-        omokBattleService.timeOutExpiredGames(afterDeadline(game));
-        // 끝난 뒤 스케줄러가 또 돌아도 다시 남기지 않는다
-        omokBattleService.timeOutExpiredGames(later);
+        // 끝난 판은 마감이 null이라 미리 정해 둔다
+        Instant expired = afterDeadline(game);
 
-        verify(gameRecordService, times(1)).save(game);
+        assertThat(omokBattleService.timeOutExpiredGames(expired))
+                .singleElement()
+                .satisfies(result -> assertThat(result.game().status()).isEqualTo(GameStatus.WHITE_WIN));
+        // 끝난 뒤 스케줄러가 또 돌아도 같은 판이 다시 나오지 않는다
+        assertThat(omokBattleService.timeOutExpiredGames(expired.plusSeconds(3600)))
+                .isEmpty();
     }
 
     @Test

@@ -1,12 +1,11 @@
 package grep.teum.domain.game.omok.controller;
 
+import grep.teum.domain.game.omok.dto.OmokMatchResult;
 import grep.teum.domain.game.omok.dto.request.OmokSocketRequest;
 import grep.teum.domain.game.omok.dto.response.OmokSocketErrorResponse;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
-import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
-import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.util.Optional;
@@ -32,7 +31,7 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
     private final OmokMatchService omokMatchService;
     private final OmokBattleService omokBattleService;
     private final OmokSocketSender omokSocketSender;
-    private final GameRecordService gameRecordService;
+    private final OmokBoardPublisher omokBoardPublisher;
     private final JsonMapper jsonMapper;
 
     @Override
@@ -67,31 +66,28 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
 
             // MATCH 타입 메세지라면 match 메서드 호출
             if ("MATCH".equals(request.type())) {
-                Optional<OmokGame> game = omokMatchService.match(memberId);
+                Optional<OmokMatchResult> match = omokMatchService.match(memberId);
 
                 // 게임이 만들어졌다면 두 사람의 닉네임·전적과 함께 알리기 (기다리는 중이라면 아무 동작 안하기 때문)
-                if (game.isPresent()) {
-                    omokSocketSender.sendMatched(
-                            game.get(),
-                            gameRecordService.getPlayer(game.get().getBlackMemberId()),
-                            gameRecordService.getPlayer(game.get().getWhiteMemberId()));
+                if (match.isPresent()) {
+                    omokSocketSender.sendMatched(match.get());
                 }
             }
             // MOVE 타입 메세지라면 돌을 두고 두 사람에게 판 전체 보내기
             else if ("MOVE".equals(request.type())) {
-                omokSocketSender.sendBoard(omokBattleService.move(memberId, request.row(), request.col()));
+                omokBoardPublisher.publish(omokBattleService.move(memberId, request.row(), request.col()));
             }
             // RESIGN 타입 메세지라면 보낸 사람이 지고 두 사람에게 끝난 판 전체 보내기
             else if ("RESIGN".equals(request.type())) {
-                omokSocketSender.sendBoard(omokBattleService.resign(memberId));
+                omokBoardPublisher.publish(omokBattleService.resign(memberId));
             }
             // 무르기 요청·수락·거절도 판이 바뀌므로 두 사람에게 판 전체를 보낸다 (요청은 판의 undoRequestedBy에 담긴다)
             else if ("UNDO_REQUEST".equals(request.type())) {
-                omokSocketSender.sendBoard(omokBattleService.requestUndo(memberId));
+                omokBoardPublisher.publish(omokBattleService.requestUndo(memberId));
             } else if ("UNDO_ACCEPT".equals(request.type())) {
-                omokSocketSender.sendBoard(omokBattleService.acceptUndo(memberId));
+                omokBoardPublisher.publish(omokBattleService.acceptUndo(memberId));
             } else if ("UNDO_REJECT".equals(request.type())) {
-                omokSocketSender.sendBoard(omokBattleService.rejectUndo(memberId));
+                omokBoardPublisher.publish(omokBattleService.rejectUndo(memberId));
             }
         } catch (BusinessException e) {
             // 규칙에 안 맞는 요청이면 보낸 사람에게 에러 메세지 전송

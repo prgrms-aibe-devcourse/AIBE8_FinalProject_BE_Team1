@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.domain.member.entity.Member;
@@ -52,7 +54,7 @@ class GameRecordControllerTest {
                 .getId();
         OmokGame game = new OmokGame("rec-api-1", me, rival, Instant.now());
         game.resignBy(rival);
-        gameRecordService.save(game);
+        gameRecordService.save(new OmokBoardResult(me, rival, new OmokMapper().toResponse(game)));
 
         mockMvc.perform(get(URL).header(
                                 HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(me, "USER")))

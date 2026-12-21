@@ -1,16 +1,19 @@
 package grep.teum.domain.game.record.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import grep.teum.domain.game.omok.service.OmokGame;
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
+import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse.RecentGame;
 import grep.teum.domain.game.record.enums.GameResult;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
-import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,11 +44,30 @@ class GameRecordServiceTest {
                 .getId();
     }
 
-    // 흑이 기권해서 백이 이긴 판 / 백이 기권해서 흑이 이긴 판을 저장한다
+    // 결과만 정한 판. 전적은 판 번호, 두 회원, 결과, 수 개수만 본다
+    private static OmokBoardResult result(Long black, Long white, GameStatus status) {
+        OmokGameResponse game = new OmokGameResponse(
+                UUID.randomUUID().toString(),
+                15,
+                null,
+                null,
+                status,
+                null,
+                List.of(),
+                List.of(),
+                false,
+                null,
+                false,
+                0,
+                null,
+                false);
+        return new OmokBoardResult(black, white, game);
+    }
+
+    // loser가 진 판을 저장한다
     private void saveGame(Long black, Long white, Long loser) {
-        OmokGame game = new OmokGame(UUID.randomUUID().toString(), black, white, Instant.now());
-        game.resignBy(loser);
-        gameRecordService.save(game);
+        GameStatus status = loser.equals(black) ? GameStatus.WHITE_WIN : GameStatus.BLACK_WIN;
+        gameRecordService.save(result(black, white, status));
     }
 
     @Test
@@ -89,5 +111,33 @@ class GameRecordServiceTest {
 
         assertThat(record.recentGames().getFirst().opponentNickname()).isNull();
         assertThat(gameRecordService.getPlayer(rival).nickname()).isNull();
+    }
+
+    @Test
+    void 두는_중인_판은_남기지_않는다() {
+        assertThatThrownBy(() -> gameRecordService.save(result(me, rival, GameStatus.PLAYING)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(gameRecordService.getMyRecord(me).recentGames()).isEmpty();
+    }
+
+    @Test
+    void 무승부는_두_사람_모두_무로_세고_최근_대국에도_무로_준다() {
+        gameRecordService.save(result(me, rival, GameStatus.DRAW));
+
+        assertThat(gameRecordService.getPlayer(me)).isEqualTo(new GamePlayerResponse("전적나", 0, 0, 1));
+        assertThat(gameRecordService.getPlayer(rival)).isEqualTo(new GamePlayerResponse("전적상대", 0, 0, 1));
+        assertThat(gameRecordService.getMyRecord(rival).recentGames().getFirst().result())
+                .isEqualTo(GameResult.DRAW);
+    }
+
+    @Test
+    void 백으로_이긴_판은_최근_대국에_승으로_준다() {
+        saveGame(rival, me, rival); // 백으로 승
+
+        assertThat(gameRecordService.getMyRecord(me).recentGames().getFirst().result())
+                .isEqualTo(GameResult.WIN);
+        assertThat(gameRecordService.getMyRecord(rival).recentGames().getFirst().result())
+                .isEqualTo(GameResult.LOSS);
     }
 }

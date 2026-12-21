@@ -1,7 +1,8 @@
 package grep.teum.domain.game.record.entity;
 
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
 import grep.teum.domain.game.omok.enums.GameStatus;
-import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -44,13 +45,17 @@ public class GameRecord extends BaseEntity {
     @Column(name = "move_count", nullable = false)
     private int moveCount;
 
-    // 끝난 판에서 만든다
-    public GameRecord(OmokGame game) {
-        this.gameId = game.getId();
-        this.blackMemberId = game.getBlackMemberId();
-        this.whiteMemberId = game.getWhiteMemberId();
-        this.status = game.getStatus();
-        this.moveCount = game.getMoves().size();
+    // 끝난 판에서 만든다. 두는 중인 판은 승·패·무 어디에도 세지 않으므로 받지 않는다
+    public GameRecord(OmokBoardResult result) {
+        OmokGameResponse game = result.game();
+        if (game.status() == GameStatus.PLAYING) {
+            throw new IllegalArgumentException("끝나지 않은 판은 전적에 남기지 않는다. 판 번호 : " + game.id());
+        }
+        this.gameId = game.id();
+        this.blackMemberId = result.blackMemberId();
+        this.whiteMemberId = result.whiteMemberId();
+        this.status = game.status();
+        this.moveCount = game.moves().size();
     }
 
     public Long opponentOf(Long memberId) {

@@ -1,6 +1,7 @@
 package grep.teum.domain.game.omok.controller;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.OmokMatchResult;
 import grep.teum.domain.game.omok.dto.response.OmokSocketBoardResponse;
 import grep.teum.domain.game.omok.dto.response.OmokSocketResponse;
 import grep.teum.domain.game.omok.enums.Stone;
@@ -27,7 +28,10 @@ public class OmokSocketSender {
 
     // 흑, 백 두 사람에게 MATCHED 타입으로 전송. 화면은 deadline으로 흑의 첫 수 시간을 센다.
     // 두 사람 모두 같은 대국자 정보(black, white)를 받고, stone으로 자기 색을 안다
-    public void sendMatched(OmokGame game, GamePlayerResponse black, GamePlayerResponse white) throws IOException {
+    public void sendMatched(OmokMatchResult match) throws IOException {
+        OmokGame game = match.game();
+        GamePlayerResponse black = match.black();
+        GamePlayerResponse white = match.white();
         sendToBoth(
                 game.getId(),
                 game.getBlackMemberId(),

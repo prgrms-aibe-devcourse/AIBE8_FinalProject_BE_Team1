@@ -1,13 +1,19 @@
 package grep.teum.domain.game.omok.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
@@ -16,11 +22,13 @@ import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokMatchService;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.service.GameRecordService;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -33,15 +41,17 @@ class OmokWebSocketHandlerTest {
     private final OmokSessionRepository omokSessionRepository = new OmokSessionRepository();
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
-    private final OmokMatchService omokMatchService = new OmokMatchService(omokGameRepository, omokMatchRepository);
-    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final GameRecordService gameRecordService = mock(GameRecordService.class);
+    private final OmokMatchService omokMatchService =
+            new OmokMatchService(omokGameRepository, omokMatchRepository, gameRecordService);
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final OmokSocketSender omokSocketSender = new OmokSocketSender(omokSessionRepository, jsonMapper);
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
             omokSessionRepository,
             omokMatchService,
-            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService),
-            new OmokSocketSender(omokSessionRepository, jsonMapper),
-            gameRecordService,
+            new OmokBattleService(omokGameRepository, new OmokMapper()),
+            omokSocketSender,
+            new OmokBoardPublisher(omokSocketSender, gameRecordService),
             jsonMapper);
 
     // 문지기가 memberId를 적어 둔 연결을 흉내 내고, 연결 목록에 넣는다
@@ -143,6 +153,22 @@ class OmokWebSocketHandlerTest {
         // 끊긴 7번과 판이 만들어지지 않는다
         assertThat(omokMatchRepository.isWaiting(7L)).isFalse();
         assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+        verify(twelve, never()).sendMessage(any());
+    }
+
+    // ===== 전적을 찾지 못하면 판이 없으니 아무에게도 MATCHED가 가지 않는다 (#271) =====
+
+    @Test
+    void 전적을_찾지_못하면_누구에게도_MATCHED가_가지_않는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        when(gameRecordService.getPlayer(12L)).thenThrow(new IllegalStateException("DB 연결 끊김"));
+
+        assertThatThrownBy(() -> handler.handleTextMessage(twelve, MATCH)).hasMessage("DB 연결 끊김");
+
+        assertThat(omokGameRepository.findAll()).isEmpty();
+        verify(seven, never()).sendMessage(any());
         verify(twelve, never()).sendMessage(any());
     }
 
@@ -249,5 +275,73 @@ class OmokWebSocketHandlerTest {
         // 새 수가 놓이면 거절 표시가 지워진다
         handler.handleTextMessage(twelve, move(0, 0));
         assertThat(allSentTo(seven).getLast()).contains("\"undoRejected\":false");
+    }
+
+    // ===== 전적: 끝난 판을 판 잠금 밖에서 남기고, 남기지 못해도 판은 보낸다 (#271) =====
+
+    @Test
+    void 두는_중에는_전적에_남기지_않고_끝난_판만_한_번_남긴다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        handler.handleTextMessage(seven, move(7, 7));
+        verify(gameRecordService, never()).save(any());
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        ArgumentCaptor<OmokBoardResult> saved = ArgumentCaptor.forClass(OmokBoardResult.class);
+        verify(gameRecordService, times(1)).save(saved.capture());
+        assertThat(saved.getValue().game().status()).isEqualTo(GameStatus.WHITE_WIN);
+    }
+
+    @Test
+    void 끝난_판은_전적을_먼저_남기고_보낸다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}"));
+
+        // 화면이 끝난 판을 받자마자 전적을 다시 불러도 들어가 있다
+        InOrder order = inOrder(gameRecordService, seven);
+        order.verify(gameRecordService).save(any());
+        order.verify(seven).sendMessage(any());
+    }
+
+    @Test
+    void 전적을_남기지_못해도_두_사람에게_끝난_판을_보내고_실패를_던진다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        doThrow(new IllegalStateException("DB 연결 끊김")).when(gameRecordService).save(any());
+
+        // 로그만 보고 남기지 못한 판을 다시 남길 수 있게 전적 한 줄의 값을 모두 담는다
+        String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
+        assertThatThrownBy(() -> handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}")))
+                .hasMessage("[판 번호 " + gameId + ", 흑 7, 백 12, WHITE_WIN, 0수] 판을 전적에 남기지 못했다")
+                .hasRootCauseMessage("DB 연결 끊김");
+
+        assertThat(allSentTo(seven).getLast())
+                .isEqualTo(allSentTo(twelve).getLast())
+                .contains("\"status\":\"WHITE_WIN\"");
+    }
+
+    @Test
+    void 전적도_판도_못_보내면_보내기_실패에_전적_실패를_함께_담는다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handler.handleTextMessage(seven, MATCH);
+        handler.handleTextMessage(twelve, MATCH);
+        doThrow(new IllegalStateException("DB 연결 끊김")).when(gameRecordService).save(any());
+        doThrow(new IOException("끊긴 연결")).when(seven).sendMessage(any());
+
+        assertThatThrownBy(() -> handler.handleTextMessage(seven, new TextMessage("{\"type\":\"RESIGN\"}")))
+                .isInstanceOf(IOException.class)
+                .satisfies(e -> assertThat(e.getSuppressed())
+                        .singleElement()
+                        .satisfies(saveFailure -> assertThat(saveFailure).hasRootCauseMessage("DB 연결 끊김")));
     }
 }

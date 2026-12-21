@@ -5,7 +5,6 @@ import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
-import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.Instant;
@@ -21,7 +20,6 @@ public class OmokBattleService {
 
     private final OmokGameRepository omokGameRepository;
     private final OmokMapper omokMapper;
-    private final GameRecordService gameRecordService;
 
     public OmokBoardResult move(Long memberId, Integer row, Integer col) {
         return changeGame(memberId, game -> {
@@ -102,13 +100,12 @@ public class OmokBattleService {
         return new OmokBoardResult(game.getBlackMemberId(), game.getWhiteMemberId(), omokMapper.toResponse(game));
     }
 
-    // 판이 끝났으면 흑, 백 회원의 대국 중 기록을 지우고 전적에 남긴다.
-    // 끝난 판은 대국 중 기록이 없어 다시 바뀌지 않으므로 판마다 한 번만 남는다
+    // 판이 끝났으면 흑, 백 회원의 대국 중 기록을 지운다. 끝난 판은 대국 중 기록이 없어 다시 바뀌지 않는다.
+    // 그래서 판을 끝낸 결과는 한 번만 나오고, OmokBoardPublisher가 잠금 밖에서 전적에 남긴다
     private void endIfOver(OmokGame game) {
         if (game.getStatus() != GameStatus.PLAYING) {
             omokGameRepository.deleteMember(game.getBlackMemberId());
             omokGameRepository.deleteMember(game.getWhiteMemberId());
-            gameRecordService.save(game);
         }
     }
 }

@@ -1,6 +1,6 @@
 package grep.teum.domain.game.record.service;
 
-import grep.teum.domain.game.omok.service.OmokGame;
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.record.dto.GameRecordCount;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
@@ -27,10 +27,10 @@ public class GameRecordService {
     private final GameRecordMapper gameRecordMapper;
     private final MemberService memberService;
 
-    // 끝난 판을 한 줄 남긴다. OmokBattleService가 판이 끝날 때 한 번 부른다
+    // 끝난 판을 한 줄 남긴다. 판을 끝낸 결과는 판마다 한 번만 나온다 (OmokBoardResult.isOver)
     @Transactional
-    public void save(OmokGame game) {
-        gameRecordRepository.save(new GameRecord(game));
+    public void save(OmokBoardResult result) {
+        gameRecordRepository.save(new GameRecord(result));
     }
 
     // 대국자 한 사람의 닉네임과 전적 (MATCHED에 담는다)
