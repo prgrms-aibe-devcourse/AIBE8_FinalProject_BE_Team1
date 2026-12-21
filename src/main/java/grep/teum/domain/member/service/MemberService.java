@@ -12,8 +12,10 @@ import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.security.RefreshTokenStore;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,13 @@ public class MemberService {
                 .findById(memberId)
                 .filter(member -> !member.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND_EXCEPTION));
+    }
+
+    // 다른 도메인이 여러 회원의 닉네임을 한 번에 찾을 때 쓴다. 탈퇴했거나 없는 회원은 맵에 넣지 않는다
+    public Map<Long, String> findNicknames(Collection<Long> memberIds) {
+        return memberRepository.findAllById(memberIds).stream()
+                .filter(member -> !member.isDeleted() && member.getNickname() != null)
+                .collect(Collectors.toMap(Member::getId, Member::getNickname));
     }
 
     // 탈퇴 후 2주가 안 지난 회원도 아직 이메일·닉네임을 갖고 있으므로 쓸 수 없다고 답한다

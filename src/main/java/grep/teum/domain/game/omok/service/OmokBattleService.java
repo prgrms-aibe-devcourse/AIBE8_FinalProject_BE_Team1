@@ -100,7 +100,8 @@ public class OmokBattleService {
         return new OmokBoardResult(game.getBlackMemberId(), game.getWhiteMemberId(), omokMapper.toResponse(game));
     }
 
-    // 판이 끝났으면 흑, 백 회원의 대국 중 기록 지우기
+    // 판이 끝났으면 흑, 백 회원의 대국 중 기록을 지운다. 끝난 판은 대국 중 기록이 없어 다시 바뀌지 않는다.
+    // 그래서 판을 끝낸 결과는 한 번만 나오고, OmokBoardPublisher가 잠금 밖에서 전적에 남긴다
     private void endIfOver(OmokGame game) {
         if (game.getStatus() != GameStatus.PLAYING) {
             omokGameRepository.deleteMember(game.getBlackMemberId());
