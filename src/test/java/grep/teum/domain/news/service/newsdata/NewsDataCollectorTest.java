@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.dto.CollectResult;
 import grep.teum.domain.collect.service.ArticleService;
+import grep.teum.domain.collect.service.CollectLogService;
 import grep.teum.domain.keyword.service.KeywordService;
 import grep.teum.domain.news.dto.NewsDataArticle;
 import grep.teum.domain.news.dto.NewsDataCategoryResult;
@@ -70,8 +71,9 @@ class NewsDataCollectorTest {
     private final NewsDataArticleSaver articleSaver = mock(NewsDataArticleSaver.class);
     private final ArticleService articleService = mock(ArticleService.class);
     private final NewsListCache newsListCache = mock(NewsListCache.class);
-    private final NewsDataFetchWindow fetchWindow =
-            new NewsDataFetchWindow(Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
+    private final CollectLogService collectLogService = mock(CollectLogService.class);
+    private final NewsDataFetchWindow fetchWindow = new NewsDataFetchWindow(
+            collectLogService, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     private final NewsDataCollector collector = new NewsDataCollector(
             PROPERTIES,
             keywordService,
@@ -91,6 +93,8 @@ class NewsDataCollectorTest {
         given(quotaGate.acquire(CONTEXT)).willReturn(Optional.empty());
         given(newsDataClient.fetchNews(any(), any())).willReturn(lastPage(1));
         given(articleSaver.save(any(), any())).willReturn(true);
+        given(collectLogService.findLastSuccessStartedAt(NewsDataCollector.COLLECTOR_KEY))
+                .willReturn(Optional.empty());
     }
 
     @Test
@@ -216,7 +220,7 @@ class NewsDataCollectorTest {
     }
 
     @Test
-    void 모든_카테고리_조건에_회차_시작_때_계산한_from_date를_넣는다() {
+    void 성공_기록이_없으면_모든_카테고리_조건에_지금부터_24시간_전을_from_date로_넣는다() {
         collector.collectCategories(CONTEXT);
 
         verify(newsDataClient, times(5))
@@ -447,25 +451,27 @@ class NewsDataCollectorTest {
     }
 
     @Test
-    void 정상_종료면_저장이_0건이어도_뉴스_블록_캐시를_한_번_지운다() {
+    void 정상_종료면_저장이_0건이어도_뉴스와_실시간_블록_캐시를_한_번씩_지운다() {
         otherCategoriesEmpty();
 
         CollectResult result = collector.collect(CONTEXT);
 
         assertThat(result).isEqualTo(new CollectResult(0, 0, 0));
         verify(newsListCache, times(1)).evict(Block.NEWS);
+        verify(newsListCache, times(1)).evict(Block.REALTIME);
     }
 
     @Test
-    void 정상_종료면_저장이_있어도_뉴스_블록_캐시를_한_번만_지운다() {
+    void 정상_종료면_저장이_있어도_뉴스와_실시간_블록_캐시를_한_번씩만_지운다() {
         CollectResult result = collector.collect(CONTEXT);
 
         assertThat(result).isEqualTo(new CollectResult(5, 0, 0));
         verify(newsListCache, times(1)).evict(Block.NEWS);
+        verify(newsListCache, times(1)).evict(Block.REALTIME);
     }
 
     @Test
-    void 앞_카테고리에서_저장한_뒤_접근_거부로_실패해도_캐시를_한_번_지우고_예외는_그대로_나간다() {
+    void 앞_카테고리에서_저장한_뒤_접근_거부로_실패해도_두_블록_캐시를_한_번씩_지우고_예외는_그대로_나간다() {
         given(newsDataClient.fetchNews(queryFor("dev"), any()))
                 .willThrow(new BusinessException(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION));
 
@@ -475,15 +481,17 @@ class NewsDataCollectorTest {
                 .isEqualTo(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION);
         verify(articleSaver, times(1)).save(any(), any());
         verify(newsListCache, times(1)).evict(Block.NEWS);
+        verify(newsListCache, times(1)).evict(Block.REALTIME);
     }
 
     @Test
-    void 저장_중_예상하지_못한_예외가_나도_캐시를_한_번_지우고_그_예외가_그대로_나간다() {
+    void 저장_중_예상하지_못한_예외가_나도_두_블록_캐시를_한_번씩_지우고_그_예외가_그대로_나간다() {
         IllegalStateException failure = new IllegalStateException("DB 연결 실패");
         given(articleSaver.save(any(), any())).willThrow(failure);
 
         assertThatThrownBy(() -> collector.collect(CONTEXT)).isSameAs(failure);
         verify(newsListCache, times(1)).evict(Block.NEWS);
+        verify(newsListCache, times(1)).evict(Block.REALTIME);
     }
 
     private void otherCategoriesEmpty() {
