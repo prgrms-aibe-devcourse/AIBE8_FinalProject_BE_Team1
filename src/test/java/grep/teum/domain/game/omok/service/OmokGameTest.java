@@ -117,7 +117,7 @@ class OmokGameTest {
         assertThatThrownBy(() -> game.place(Stone.WHITE, 1, 1, START))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
+                .isEqualTo(ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
     }
 
     // ===== 대전: 회원 번호로 돌 색 찾기 (#176) =====
@@ -347,7 +347,7 @@ class OmokGameTest {
         assertThatThrownBy(() -> battle.resignBy(12L))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
+                .isEqualTo(ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
         assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
     }
 
@@ -551,6 +551,17 @@ class OmokGameTest {
         }
         battle.place(Stone.BLACK, 7, 4, START);
 
-        assertErrorCode(() -> battle.requestUndo(7L), ErrorCode.OMOK_GAME_OVER_EXCEPTION);
+        assertErrorCode(() -> battle.requestUndo(7L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+    }
+
+    @Test
+    void 끝난_대전_판에서는_무르기에_답할_수_없다() {
+        OmokGame battle = new OmokGame("battle", 7L, 12L, START);
+        battle.place(Stone.BLACK, 7, 7, START);
+        battle.requestUndo(7L);
+        battle.resignBy(7L);
+
+        assertErrorCode(() -> battle.acceptUndo(12L, START), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
+        assertErrorCode(() -> battle.rejectUndo(12L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
     }
 }
