@@ -1,6 +1,7 @@
 package grep.teum.domain.game.omok.repository;
 
 import grep.teum.domain.game.omok.service.OmokGame;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,6 +30,11 @@ public class OmokGameRepository {
     // 판 번호로 게임 찾기 메서드
     public Optional<OmokGame> findById(String id) {
         return Optional.ofNullable(games.get(id));
+    }
+
+    // 지금 메모리에 있는 판 전부. 목록을 복사해 주므로 도는 동안 판이 늘거나 줄어도 괜찮다
+    public List<OmokGame> findAll() {
+        return List.copyOf(games.values());
     }
 
     // 회원 번호에 해당하는 판 번호 저장

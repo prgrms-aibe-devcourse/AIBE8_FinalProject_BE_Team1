@@ -3,12 +3,17 @@ package grep.teum.domain.game.omok.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
+import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +22,7 @@ class OmokBattleServiceTest {
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchService omokMatchService =
             new OmokMatchService(omokGameRepository, new OmokMatchRepository());
-    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository);
+    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository, new OmokMapper());
 
     // 7번(흑)과 12번(백)이 매칭된 판에서 시작한다
     @BeforeEach
@@ -27,7 +32,7 @@ class OmokBattleServiceTest {
     }
 
     // 흑은 7행, 백은 0행에 번갈아 둬서 흑이 다섯 개를 잇는다
-    private OmokGame blackWins() {
+    private OmokBoardResult blackWins() {
         for (int col = 0; col < 4; col++) {
             omokBattleService.move(7L, 7, col);
             omokBattleService.move(12L, 0, col);
@@ -71,17 +76,42 @@ class OmokBattleServiceTest {
 
     @Test
     void 보낸_사람의_색으로_두고_차례가_넘어간다() {
-        OmokGame game = omokBattleService.move(7L, 7, 7);
+        OmokGameResponse game = omokBattleService.move(7L, 7, 7).game();
 
-        assertThat(game.getBoard().snapshot()[7][7]).isEqualTo(Stone.BLACK);
-        assertThat(game.getTurn()).isEqualTo(Stone.WHITE);
+        assertThat(game.board()[7][7]).isEqualTo(Stone.BLACK);
+        assertThat(game.turn()).isEqualTo(Stone.WHITE);
+    }
+
+    @Test
+    void 돌을_두면_지금_시각부터_30초가_다음_마감이다() {
+        Instant before = Instant.now();
+
+        OmokGameResponse game = omokBattleService.move(7L, 7, 7).game();
+
+        Instant after = Instant.now();
+        assertThat(game.deadline()).isBetween(before.plus(OmokGame.TURN_TIME), after.plus(OmokGame.TURN_TIME));
+    }
+
+    @Test
+    void 마감이_지났어도_시간_초과로_처리되기_전이면_둘_수_있다() {
+        // 60초 전에 만든 판: 흑의 마감(30초 전)이 지났지만 감시자가 아직 보지 않았다
+        OmokGame late = new OmokGame("late", 30L, 31L, Instant.now().minusSeconds(60));
+        omokGameRepository.save(late);
+        omokGameRepository.saveGameIdByMember(30L, "late");
+        omokGameRepository.saveGameIdByMember(31L, "late");
+        Instant before = Instant.now();
+
+        OmokGameResponse game = omokBattleService.move(30L, 7, 7).game();
+
+        assertThat(game.board()[7][7]).isEqualTo(Stone.BLACK);
+        assertThat(game.deadline()).isAfterOrEqualTo(before.plus(OmokGame.TURN_TIME));
     }
 
     @Test
     void 다섯_개를_이으면_이기고_두_회원의_대국_중_기록이_지워진다() {
-        OmokGame game = blackWins();
+        OmokGameResponse game = blackWins().game();
 
-        assertThat(game.getStatus()).isEqualTo(GameStatus.BLACK_WIN);
+        assertThat(game.status()).isEqualTo(GameStatus.BLACK_WIN);
         assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
         assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
     }
@@ -93,5 +123,61 @@ class OmokBattleServiceTest {
         omokMatchService.match(7L);
 
         assertThat(omokMatchService.match(12L)).isPresent();
+    }
+
+    // 매칭된 판의 마감이 지난 시각
+    private Instant afterDeadline(OmokGame game) {
+        return game.getDeadline().plusSeconds(1);
+    }
+
+    private OmokGame playingGame() {
+        String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
+        return omokGameRepository.findById(gameId).orElseThrow();
+    }
+
+    @Test
+    void 마감이_남은_판은_바뀌지_않는다() {
+        assertThat(omokBattleService.timeOutExpiredGames(Instant.now())).isEmpty();
+    }
+
+    @Test
+    void 마감이_지난_판은_차례가_넘어가고_바뀐_판으로_돌려준다() {
+        OmokGame game = playingGame();
+
+        List<OmokBoardResult> changed = omokBattleService.timeOutExpiredGames(afterDeadline(game));
+
+        assertThat(changed).singleElement().satisfies(result -> {
+            assertThat(result.game().id()).isEqualTo(game.getId());
+            assertThat(result.game().turn()).isEqualTo(Stone.WHITE);
+            assertThat(result.blackMemberId()).isEqualTo(7L);
+            assertThat(result.whiteMemberId()).isEqualTo(12L);
+        });
+    }
+
+    @Test
+    void 혼자_두기_판과_끝난_판은_건드리지_않는다() {
+        OmokGame game = playingGame();
+        Instant later = afterDeadline(game).plusSeconds(3600);
+        omokGameRepository.save(new OmokGame("solo"));
+        blackWins();
+
+        assertThat(omokBattleService.timeOutExpiredGames(later)).isEmpty();
+    }
+
+    @Test
+    void 같은_사람이_3번_연속_넘겨_끝나면_두_회원의_대국_중_기록이_지워진다() {
+        OmokGame game = playingGame();
+
+        // 흑 넘김 → 백 둠, 두 번 되풀이한 뒤 흑이 한 번 더 넘긴다
+        for (int i = 0; i < 2; i++) {
+            omokBattleService.timeOutExpiredGames(afterDeadline(game));
+            omokBattleService.move(12L, 0, i);
+        }
+        omokBattleService.timeOutExpiredGames(afterDeadline(game));
+
+        assertThat(game.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(game.isTimedOut()).isTrue();
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
     }
 }

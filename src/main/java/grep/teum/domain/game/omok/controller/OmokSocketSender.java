@@ -1,0 +1,78 @@
+package grep.teum.domain.game.omok.controller;
+
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.response.OmokSocketBoardResponse;
+import grep.teum.domain.game.omok.dto.response.OmokSocketResponse;
+import grep.teum.domain.game.omok.enums.Stone;
+import grep.teum.domain.game.omok.repository.OmokSessionRepository;
+import grep.teum.domain.game.omok.service.OmokGame;
+import java.io.IOException;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 오목 대전 편지를 회원의 WebSocket 연결로 보낸다. 메시지를 받은 핸들러와 시간 초과 스케줄러가 같이 쓴다.
+ */
+@Component
+@RequiredArgsConstructor
+public class OmokSocketSender {
+
+    private final OmokSessionRepository omokSessionRepository;
+    private final JsonMapper jsonMapper;
+
+    // 흑, 백 두 사람에게 MATCHED 타입으로 전송. 화면은 deadline으로 흑의 첫 수 시간을 센다
+    public void sendMatched(OmokGame game) throws IOException {
+        sendToBoth(
+                game.getId(),
+                game.getBlackMemberId(),
+                game.getWhiteMemberId(),
+                new OmokSocketResponse("MATCHED", game.getId(), Stone.BLACK, game.getDeadline()),
+                new OmokSocketResponse("MATCHED", game.getId(), Stone.WHITE, game.getDeadline()));
+    }
+
+    // 흑, 백 두 사람에게 같은 판 전체를 BOARD 타입으로 전송. 판 모양은 서비스가 잠근 채로 만든 스냅숏이다
+    public void sendBoard(OmokBoardResult result) throws IOException {
+        OmokSocketBoardResponse board = new OmokSocketBoardResponse("BOARD", result.game());
+        sendToBoth(result.game().id(), result.blackMemberId(), result.whiteMemberId(), board, board);
+    }
+
+    // 흑에게 못 보내도 백에게는 보낸다. 실패는 두 사람 모두에게 보내 본 뒤 던진다
+    private void sendToBoth(String gameId, Long blackMemberId, Long whiteMemberId, Object toBlack, Object toWhite)
+            throws IOException {
+        IOException failure = null;
+        try {
+            send(blackMemberId, toBlack);
+        } catch (IOException | RuntimeException e) {
+            failure = new IOException("흑에게 오목 편지를 보내지 못했다. 판 번호 : " + gameId, e);
+        }
+        try {
+            send(whiteMemberId, toWhite);
+        } catch (IOException | RuntimeException e) {
+            IOException whiteFailure = new IOException("백에게 오목 편지를 보내지 못했다. 판 번호 : " + gameId, e);
+            if (failure == null) {
+                failure = whiteFailure;
+            } else {
+                failure.addSuppressed(whiteFailure);
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    // 회원 번호로 세션을 찾아서 편지 보내기
+    public void send(Long memberId, Object message) throws IOException {
+        Optional<WebSocketSession> session = omokSessionRepository.findByMemberId(memberId);
+        if (session.isPresent()) {
+            String payload = jsonMapper.writeValueAsString(message);
+            // 한 연결에 두 스레드(메시지 처리, 시간 초과 스케줄러)가 동시에 쓰면 편지가 섞이거나 예외가 나서 연결마다 잠근다
+            synchronized (session.get()) {
+                session.get().sendMessage(new TextMessage(payload));
+            }
+        }
+    }
+}

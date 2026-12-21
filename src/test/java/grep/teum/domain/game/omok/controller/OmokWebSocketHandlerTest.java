@@ -36,8 +36,8 @@ class OmokWebSocketHandlerTest {
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
             omokSessionRepository,
             omokMatchService,
-            new OmokBattleService(omokGameRepository),
-            new OmokMapper(),
+            new OmokBattleService(omokGameRepository, new OmokMapper()),
+            new OmokSocketSender(omokSessionRepository, jsonMapper),
             jsonMapper);
 
     // 문지기가 memberId를 적어 둔 연결을 흉내 내고, 연결 목록에 넣는다
@@ -97,9 +97,15 @@ class OmokWebSocketHandlerTest {
         handler.handleTextMessage(twelve, MATCH);
 
         String gameId = omokGameRepository.findGameIdByMemberId(7L).orElseThrow();
-        assertThat(sentTo(seven)).isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\"}");
+        // 판을 만든 시각부터 흑의 첫 수 마감을 센다. 화면은 MATCHED의 deadline으로 첫 30초를 센다 (#177)
+        String deadline = jsonMapper.writeValueAsString(
+                omokGameRepository.findById(gameId).orElseThrow().getDeadline());
+        assertThat(sentTo(seven))
+                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\",\"deadline\":"
+                        + deadline + "}");
         assertThat(sentTo(twelve))
-                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\"}");
+                .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"WHITE\",\"deadline\":"
+                        + deadline + "}");
     }
 
     // ===== 연결 끊김: 대기 중에 나가면 줄에서 빠진다 (#193) =====
@@ -171,5 +177,7 @@ class OmokWebSocketHandlerTest {
         String toWhite = allSentTo(twelve).getLast();
         assertThat(toBlack).isEqualTo(toWhite).startsWith("{\"type\":\"BOARD\",\"game\":{");
         assertThat(toBlack).contains("\"turn\":\"WHITE\"", "\"lastMove\":{\"row\":7,\"col\":7}");
+        // 화면은 이 마감 시각으로 남은 시간을 센다 (#177)
+        assertThat(toBlack).containsPattern("\"deadline\":\"[^\"]+Z\"").contains("\"timedOut\":false");
     }
 }

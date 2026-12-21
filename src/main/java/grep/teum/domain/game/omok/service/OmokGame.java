@@ -5,8 +5,13 @@ import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import lombok.AccessLevel;
 import lombok.Getter;
 
 /**
@@ -17,6 +22,11 @@ import lombok.Getter;
  */
 @Getter
 public class OmokGame {
+
+    // 대전에서 한 수에 주는 시간
+    public static final Duration TURN_TIME = Duration.ofSeconds(30);
+    // 같은 사람이 이만큼 연속으로 시간을 넘기면 진다
+    public static final int MAX_TIMEOUTS = 3;
 
     private final String id;
     private final OmokBoard board = new OmokBoard();
@@ -29,6 +39,13 @@ public class OmokGame {
     private GameStatus status = GameStatus.PLAYING;
     private List<Position> winLine = List.of();
     private boolean resigned;
+    // 이 시각까지 지금 차례인 사람이 둬야 한다. 혼자 두기 판과 끝난 판은 null
+    private Instant deadline;
+    // 색마다 연속으로 시간을 넘긴 횟수. 그 색이 돌을 두면 0으로 돌아간다
+    @Getter(AccessLevel.NONE)
+    private final Map<Stone, Integer> timeouts = new EnumMap<>(Stone.class);
+
+    private boolean timedOut;
 
     public OmokGame(String id) {
         this.id = id;
@@ -36,13 +53,32 @@ public class OmokGame {
         this.whiteMemberId = null;
     }
 
-    public OmokGame(String id, Long blackMemberId, Long whiteMemberId) {
+    // 대전 판. 만든 시각부터 흑의 첫 수 시간을 센다
+    public OmokGame(String id, Long blackMemberId, Long whiteMemberId, Instant now) {
         this.id = id;
         this.blackMemberId = blackMemberId;
         this.whiteMemberId = whiteMemberId;
+        this.deadline = now.plus(TURN_TIME);
     }
 
+    /**
+     * 혼자 두기에서 돌 두기. 대전 판은 마감을 함께 바꿔야 해서 시각을 받는 {@link #place(Stone, int, int, Instant)}로만 둔다.
+     */
     public void place(Stone stone, int row, int col) {
+        requireSolo();
+        placeStone(stone, row, col);
+    }
+
+    /**
+     * 대전에서 돌 두기. 둔 사람의 연속 시간 초과를 지우고, 판이 이어지면 다음 사람의 마감을 새로 정한다.
+     */
+    public void place(Stone stone, int row, int col, Instant now) {
+        placeStone(stone, row, col);
+        timeouts.remove(stone);
+        deadline = status == GameStatus.PLAYING ? now.plus(TURN_TIME) : null;
+    }
+
+    private void placeStone(Stone stone, int row, int col) {
         // 1) 둘 수 있는지 확인
         if (status != GameStatus.PLAYING) {
             throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
@@ -76,12 +112,39 @@ public class OmokGame {
         turn = turn.opposite();
     }
 
+    public boolean isExpired(Instant now) {
+        return deadline != null && !now.isBefore(deadline);
+    }
+
+    /**
+     * 마감이 지났으면 지금 차례인 사람이 시간을 넘긴 것으로 처리한다. 돌 없이 차례만 넘어가고,
+     * 같은 사람이 {@link #MAX_TIMEOUTS}번 연속이면 그 사람이 진다.
+     *
+     * @return 마감이 지나 판이 바뀌었으면 true
+     */
+    public boolean timeOutIfExpired(Instant now) {
+        if (!isExpired(now)) {
+            return false;
+        }
+        int count = timeouts.merge(turn, 1, Integer::sum);
+        if (count >= MAX_TIMEOUTS) {
+            status = GameStatus.winOf(turn.opposite());
+            timedOut = true;
+            deadline = null;
+            return true;
+        }
+        turn = turn.opposite();
+        deadline = now.plus(TURN_TIME);
+        return true;
+    }
+
     /**
      * 마지막 한 수를 무른다. 이긴 수를 물러도 되고, 그러면 다시 진행 중이 된다.
      *
      * <p>실시간 대전에서는 상대가 허락했을 때만 부르도록 바꿔야 한다. (지금은 한 화면이라 바로 무름)
      */
     public void undo() {
+        requireSolo();
         if (moves.isEmpty() || resigned) {
             throw new BusinessException(ErrorCode.OMOK_NOTHING_TO_UNDO_EXCEPTION);
         }
@@ -99,11 +162,19 @@ public class OmokGame {
      * 기권. 기권한 쪽의 상대가 이긴다.
      */
     public void resign(Stone stone) {
+        requireSolo();
         if (status != GameStatus.PLAYING) {
             throw new BusinessException(ErrorCode.OMOK_GAME_OVER_EXCEPTION);
         }
         status = GameStatus.winOf(stone.opposite());
         resigned = true;
+    }
+
+    // 무르기·기권·시각 없는 돌 두기는 혼자 두기 판에서만 한다. 대전 판은 흑·백 회원이 정해져 있다
+    private void requireSolo() {
+        if (blackMemberId != null) {
+            throw new BusinessException(ErrorCode.OMOK_NOT_PLAYER_EXCEPTION);
+        }
     }
 
     public Position getLastMove() {
