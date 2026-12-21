@@ -17,6 +17,14 @@ public interface HnItemRepository extends JpaRepository<HnItem, Long> {
 
     List<HnItem> findAllByOrderByPostedAtDesc(Limit limit);
 
+    // 태그 두 개가 붙은 글도 한 번만 나오게 join 대신 exists로 거른다
+    @Query("""
+            select h from HnItem h
+            where exists (select 1 from HnItemTag t where t.hnItem = h and t.keywordId in :keywordIds)
+            order by h.postedAt desc, h.id desc
+            """)
+    List<HnItem> findSubscribedItems(Collection<Long> keywordIds, Limit limit);
+
     // 한 번에 UPDATE하므로 BaseEntity의 @PreUpdate가 돌지 않아 updatedAt을 직접 넣는다
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update HnItem h set h.topRank = null, h.updatedAt = :now where h.topRank is not null")

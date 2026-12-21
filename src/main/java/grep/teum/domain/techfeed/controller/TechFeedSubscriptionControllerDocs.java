@@ -2,9 +2,11 @@ package grep.teum.domain.techfeed.controller;
 
 import grep.teum.domain.techfeed.dto.request.TechFeedSubscribeRequest;
 import grep.teum.domain.techfeed.dto.response.MyTechFeedSubscriptionsResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedArticleResponse;
 import grep.teum.domain.techfeed.dto.response.TechFeedSubscribeResponse;
 import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 /**
@@ -20,4 +22,9 @@ public interface TechFeedSubscriptionControllerDocs {
 
     @Operation(summary = "테크 피드 구독 해제", description = "구독하지 않은 키워드여도 204")
     ResponseEntity<Void> unsubscribe(LoginMember loginMember, Long keywordId);
+
+    @Operation(
+            summary = "구독한 글 모아 보기",
+            description = "구독 키워드가 붙은 테크 피드 글을 출처 구분 없이 작성 시각 최신순으로 최대 200개. 글마다 출처(source)를 준다. 지금은 Hacker News 글만")
+    ResponseEntity<List<TechFeedArticleResponse>> getSubscribedArticles(LoginMember loginMember);
 }

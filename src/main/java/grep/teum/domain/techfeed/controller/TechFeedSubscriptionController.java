@@ -3,10 +3,12 @@ package grep.teum.domain.techfeed.controller;
 import grep.teum.domain.techfeed.dto.TechFeedSubscribeResult;
 import grep.teum.domain.techfeed.dto.request.TechFeedSubscribeRequest;
 import grep.teum.domain.techfeed.dto.response.MyTechFeedSubscriptionsResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedArticleResponse;
 import grep.teum.domain.techfeed.dto.response.TechFeedSubscribeResponse;
 import grep.teum.domain.techfeed.service.TechFeedSubscriptionService;
 import grep.teum.global.security.LoginMember;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,5 +50,12 @@ public class TechFeedSubscriptionController implements TechFeedSubscriptionContr
             @AuthenticationPrincipal LoginMember loginMember, @PathVariable Long keywordId) {
         techFeedSubscriptionService.unsubscribe(loginMember.memberId(), keywordId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @GetMapping("/articles")
+    public ResponseEntity<List<TechFeedArticleResponse>> getSubscribedArticles(
+            @AuthenticationPrincipal LoginMember loginMember) {
+        return ResponseEntity.ok(techFeedSubscriptionService.getSubscribedArticles(loginMember.memberId()));
     }
 }

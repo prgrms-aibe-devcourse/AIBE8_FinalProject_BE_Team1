@@ -8,7 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import grep.teum.domain.keyword.dto.response.KeywordFileResponse.KeywordItem;
 import grep.teum.domain.keyword.service.KeywordService;
+import grep.teum.domain.techfeed.entity.HnItem;
+import grep.teum.domain.techfeed.entity.HnItemTag;
+import grep.teum.domain.techfeed.repository.HnItemRepository;
+import grep.teum.domain.techfeed.repository.HnItemTagRepository;
 import grep.teum.global.security.JwtProvider;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +42,12 @@ class TechFeedSubscriptionControllerTest {
     @Autowired
     private KeywordService keywordService;
 
+    @Autowired
+    private HnItemRepository hnItemRepository;
+
+    @Autowired
+    private HnItemTagRepository hnItemTagRepository;
+
     private String accessToken;
     private KeywordItem keyword;
 
@@ -49,6 +60,7 @@ class TechFeedSubscriptionControllerTest {
     @Test
     void 로그인하지_않으면_401이다() throws Exception {
         mockMvc.perform(get(BASE_URL)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(BASE_URL + "/articles")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -82,6 +94,24 @@ class TechFeedSubscriptionControllerTest {
                 .andExpect(status().isNoContent());
         mockMvc.perform(delete(BASE_URL + "/" + keyword.keywordId()).header(HttpHeaders.AUTHORIZATION, bearer()))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 모아_보기는_출처를_담은_글_배열이다() throws Exception {
+        // 로컬 DB에 실제 수집한 글이 있으면 결과에 섞이므로 지우고 시작한다 (테스트가 끝나면 되돌아간다)
+        hnItemTagRepository.deleteAllInBatch();
+        hnItemRepository.deleteAllInBatch();
+        HnItem item = hnItemRepository.save(
+                new HnItem(7_300_001L, "subscribed title", null, LocalDateTime.of(2026, 12, 21, 9, 0), null));
+        hnItemTagRepository.save(new HnItemTag(item, keyword.keywordId()));
+        subscribe(keyword.word());
+
+        mockMvc.perform(get(BASE_URL + "/articles").header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0].source").value("HACKER_NEWS"))
+                .andExpect(jsonPath("$[0].title").value("subscribed title"))
+                .andExpect(jsonPath("$[0].discussionLink").value(item.getDiscussionLink()));
     }
 
     private ResultActions subscribe(String word) throws Exception {

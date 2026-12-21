@@ -1,7 +1,9 @@
 package grep.teum.domain.techfeed.mapper;
 
 import grep.teum.domain.techfeed.dto.response.HnItemResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedArticleResponse;
 import grep.teum.domain.techfeed.entity.HnItem;
+import grep.teum.domain.techfeed.enums.TechFeedSource;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -15,5 +17,14 @@ public class HnItemMapper {
                 hnItem.getDiscussionLink(),
                 hnItem.getPostedAt(),
                 hnItem.getTopRank());
+    }
+
+    public TechFeedArticleResponse toArticleResponse(HnItem hnItem) {
+        return new TechFeedArticleResponse(
+                TechFeedSource.HACKER_NEWS,
+                hnItem.getTitle(),
+                hnItem.getLink(),
+                hnItem.getDiscussionLink(),
+                hnItem.getPostedAt());
     }
 }
