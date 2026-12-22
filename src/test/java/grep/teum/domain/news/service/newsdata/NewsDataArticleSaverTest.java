@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.repository.NewsArticleRepository;
+import grep.teum.domain.news.repository.NewsEventRepository;
 import grep.teum.domain.news.service.NewsArticleService;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -39,16 +42,28 @@ class NewsDataArticleSaverTest {
     @MockitoSpyBean
     private NewsArticleService newsArticleService;
 
+    @MockitoSpyBean
+    private NewsArticleRepository newsArticleRepository;
+
+    @MockitoSpyBean
+    private NewsEventRepository newsEventRepository;
+
     private final List<Long> sourceIds = new ArrayList<>();
 
     @AfterEach
     void deleteData() {
         for (Long sourceId : sourceIds) {
+            List<Long> eventIds = jdbcTemplate.queryForList(
+                    "SELECT event_id FROM news_article WHERE event_id IS NOT NULL"
+                            + " AND article_id IN (SELECT id FROM article WHERE source_id = ?)",
+                    Long.class,
+                    sourceId);
             for (String table : List.of("news_tag", "article_category", "news_article")) {
                 jdbcTemplate.update(
                         "DELETE FROM " + table + " WHERE article_id IN (SELECT id FROM article WHERE source_id = ?)",
                         sourceId);
             }
+            eventIds.forEach(eventId -> jdbcTemplate.update("DELETE FROM news_event WHERE id = ?", eventId));
             jdbcTemplate.update("DELETE FROM article WHERE source_id = ?", sourceId);
             jdbcTemplate.update("DELETE FROM source WHERE id = ?", sourceId);
         }
@@ -104,10 +119,36 @@ class NewsDataArticleSaverTest {
         assertThat(newsArticleCountOf(sourceId)).isZero();
     }
 
+    @Test
+    void 사건을_만든_뒤_뉴스_기사_저장이_실패하면_사건도_롤백되어_남지_않는다() {
+        long sourceId = insertSource();
+        long eventsBefore = eventCount();
+        IllegalStateException failure = new IllegalStateException("저장 실패");
+        doThrow(failure).when(newsArticleRepository).save(any());
+
+        assertThatThrownBy(() -> articleSaver.save(sourceId, article("트랜잭션 롤백검증 사건묶기")))
+                .isInstanceOf(InvalidDataAccessApiUsageException.class)
+                .cause()
+                .isSameAs(failure);
+
+        verify(newsEventRepository).save(any());
+        assertThat(eventCount()).isEqualTo(eventsBefore);
+        assertThat(articleCountOf(sourceId)).isZero();
+        assertThat(newsArticleCountOf(sourceId)).isZero();
+    }
+
+    private long eventCount() {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM news_event", Long.class);
+    }
+
     private NewsDataArticle article() {
+        return article("오픈AI, 새 모델 공개");
+    }
+
+    private NewsDataArticle article(String title) {
         return new NewsDataArticle(
                 "nd-" + UUID.randomUUID(),
-                "오픈AI, 새 모델 공개",
+                title,
                 "https://www.reuters.com/world/" + UUID.randomUUID(),
                 "요약",
                 "2026-12-09T00:00:00Z",
