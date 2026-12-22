@@ -73,4 +73,8 @@ public class SubscriptionService {
                 .map(subscription -> subscription.getKeyword().getId())
                 .toList();
     }
+
+    public boolean isSubscribed(Long memberId, Long keywordId) {
+        return subscriptionRepository.existsByMemberIdAndKeywordId(memberId, keywordId);
+    }
 }

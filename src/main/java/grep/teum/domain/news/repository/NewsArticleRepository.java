@@ -76,4 +76,14 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     @Modifying
     @Query("delete from NewsArticle na where na.publishedAt < :cutoff")
     int deleteAllPublishedBefore(LocalDateTime cutoff);
+
+    @Query("""
+            SELECT COUNT(na)
+            FROM NewsArticle na
+            WHERE na.isRepresentative = true
+            AND EXISTS (
+                SELECT 1 FROM NewsTag nt
+                WHERE nt.article = na AND nt.keywordId = :keywordId)
+            """)
+    long countSubscribed(Long keywordId);
 }

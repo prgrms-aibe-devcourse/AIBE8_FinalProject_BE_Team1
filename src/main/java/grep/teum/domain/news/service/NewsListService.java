@@ -6,12 +6,15 @@ import grep.teum.domain.news.dto.NewsCursor;
 import grep.teum.domain.news.dto.NewsListRow;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
+import grep.teum.domain.news.dto.response.NewsSubscribedBlockResponse;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsFeed;
 import grep.teum.domain.news.mapper.NewsMapper;
 import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.service.newsdata.NewsDataCollector;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -32,6 +35,7 @@ public class NewsListService {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final Duration BASELINE_FALLBACK = Duration.ofDays(3);
     private static final Duration REALTIME_DELAY = Duration.ofHours(12);
+    private static final int BLOCK_SIZE = 5;
 
     private final NewsArticleRepository newsArticleRepository;
     private final NewsMapper newsMapper;
@@ -60,7 +64,39 @@ public class NewsListService {
         List<NewsListRow> rows = newsArticleRepository.findSubscribed(
                 keywordIds, cursor.publishedAt(), cursor.articleId(), Limit.of(PAGE_SIZE + 1));
 
-        return toCursorResponse(rows, last -> new NewsCursor(0, last.publishedAt(), last.articleId()).encode());
+        return toCursorResponse(rows, this::subscribedNextCursor);
+    }
+
+    public List<NewsSubscribedBlockResponse> getSubscribedBlocks(Long memberId) {
+        NewsCursor first = NewsCursor.first();
+        return subscriptionService.getMySubscriptions(memberId).subscriptions().stream()
+                .map(keyword -> new NewsSubscribedBlockResponse(
+                        keyword.keywordId(),
+                        keyword.word(),
+                        newsArticleRepository.countSubscribed(keyword.keywordId()),
+                        newsMapper.toResponseList(newsArticleRepository.findSubscribed(
+                                List.of(keyword.keywordId()),
+                                first.publishedAt(),
+                                first.articleId(),
+                                Limit.of(BLOCK_SIZE)))))
+                .toList();
+    }
+
+    public CursorResponse<NewsResponse> getKeywordNews(Long memberId, Long keywordId, String cursorValue) {
+        NewsCursor cursor = NewsCursor.decode(cursorValue);
+
+        if (!subscriptionService.isSubscribed(memberId, keywordId)) {
+            throw new BusinessException(ErrorCode.SUBSCRIPTION_NOT_FOUND_EXCEPTION);
+        }
+
+        List<NewsListRow> rows = newsArticleRepository.findSubscribed(
+                List.of(keywordId), cursor.publishedAt(), cursor.articleId(), Limit.of(PAGE_SIZE + 1));
+
+        return toCursorResponse(rows, this::subscribedNextCursor);
+    }
+
+    private String subscribedNextCursor(NewsListRow last) {
+        return new NewsCursor(0, last.publishedAt(), last.articleId()).encode();
     }
 
     private CursorResponse<NewsResponse> load(Category category, Block block, NewsCursor cursor) {
