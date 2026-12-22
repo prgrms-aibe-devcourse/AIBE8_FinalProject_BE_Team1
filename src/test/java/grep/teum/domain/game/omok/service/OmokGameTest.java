@@ -566,15 +566,15 @@ class OmokGameTest {
         assertErrorCode(() -> battle.rejectUndo(12L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
     }
 
-    // ===== 대국 중 연결 끊김: 30초 안에 다시 접속하지 않으면 진다 (#178) =====
+    // ===== 대국 중 연결 끊김: 3초 안에 다시 접속하지 않으면 진다 (#178, #302) =====
 
     @Test
-    void 연결이_끊기면_30초_안에_다시_접속해야_한다() {
+    void 연결이_끊기면_3초_안에_다시_접속해야_한다() {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
 
         battle.disconnect(7L, START);
 
-        assertThat(battle.getReconnectDeadlines()).containsExactly(Map.entry(Stone.BLACK, START.plusSeconds(30)));
+        assertThat(battle.getReconnectDeadlines()).containsExactly(Map.entry(Stone.BLACK, START.plusSeconds(3)));
         assertThat(battle.getStatus()).isEqualTo(GameStatus.PLAYING);
         assertThat(battle.getVersion()).isEqualTo(1);
     }
@@ -584,9 +584,9 @@ class OmokGameTest {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
         battle.disconnect(7L, START);
 
-        battle.disconnect(7L, START.plusSeconds(10));
+        battle.disconnect(7L, START.plusSeconds(1));
 
-        assertThat(battle.getReconnectDeadlines()).containsEntry(Stone.BLACK, START.plusSeconds(30));
+        assertThat(battle.getReconnectDeadlines()).containsEntry(Stone.BLACK, START.plusSeconds(3));
         assertThat(battle.getVersion()).isEqualTo(1);
     }
 
@@ -616,8 +616,8 @@ class OmokGameTest {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
         battle.disconnect(7L, START);
 
-        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(29))).isFalse();
-        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(30))).isTrue();
+        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(2))).isFalse();
+        assertThat(battle.leaveIfReconnectExpired(START.plusSeconds(3))).isTrue();
 
         assertThat(battle.getStatus()).isEqualTo(GameStatus.WHITE_WIN);
         assertThat(battle.isDisconnected()).isTrue();
@@ -630,7 +630,7 @@ class OmokGameTest {
     void 둘_다_끊겨_시각이_지나면_먼저_끊긴_사람이_진다() {
         OmokGame battle = new OmokGame("battle", 7L, 12L, START);
         battle.disconnect(12L, START);
-        battle.disconnect(7L, START.plusSeconds(5));
+        battle.disconnect(7L, START.plusSeconds(1));
 
         battle.leaveIfReconnectExpired(START.plusSeconds(40));
 

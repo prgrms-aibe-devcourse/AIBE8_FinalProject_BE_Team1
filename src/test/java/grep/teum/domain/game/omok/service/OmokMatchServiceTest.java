@@ -10,6 +10,7 @@ import grep.teum.domain.game.omok.dto.OmokMatchResult;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
+import grep.teum.domain.game.record.enums.OmokTier;
 import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
@@ -77,8 +78,8 @@ class OmokMatchServiceTest {
     void 두_명이_모이면_먼저_기다린_사람이_흑인_판이_만들어진다() {
         omokMatchService.match(7L);
 
-        GamePlayerResponse seven = new GamePlayerResponse("일곱", 3, 1, 0);
-        GamePlayerResponse twelve = new GamePlayerResponse("열둘", 0, 0, 1);
+        GamePlayerResponse seven = new GamePlayerResponse("일곱", 1045, OmokTier.JUNIOR, 3, 1, 0, 2, 3);
+        GamePlayerResponse twelve = new GamePlayerResponse("열둘", 1000, OmokTier.JUNIOR, 0, 0, 1, 0, 0);
         when(gameRecordService.getPlayer(7L)).thenReturn(seven);
         when(gameRecordService.getPlayer(12L)).thenReturn(twelve);
 

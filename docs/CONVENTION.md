@@ -206,10 +206,11 @@ grep.teum
     ├── techfeed/        지웅   HnItem                              (hn_item) GeekNews는 Article에 저장
     ├── job/             지웅   JobPosting, JobPostingCategory, JobPostingRegion
     │                           (job_posting, job_posting_category, job_posting_region)
-    └── game/            영서   GameRecord, GameRating              (game_record, game_rating)
+    └── game/            영서   OmokRecord, OmokStat                (omok_record, omok_stat) 오목 전적
+                                ForgeProfile, Weapon, Discovery, Duel
+                                (forge_profile, forge_weapon, forge_discovery, forge_duel) 천년의 대장간
 ```
 
-- **엔티티 하나당 패키지 하나**. 다른 엔티티에 딸린 엔티티 (`MemberSetting`, `JobPostingRegion` 등)는 주인 엔티티 패키지에 같이 둔다.
 - 도메인 패키지 안은 **종류별 하위 패키지**로 나눈다. 한 폴더에 파일을 모아 두지 않고, 종류를 보고 바로 찾아갈 수 있게 한다.
 
 | 하위 패키지 | 들어가는 것 |

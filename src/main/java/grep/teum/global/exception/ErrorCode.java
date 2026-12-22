@@ -55,6 +55,15 @@ public enum ErrorCode {
     OMOK_NOT_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "대국 중이 아닙니다."),
     OMOK_UNDO_ALREADY_REQUESTED_EXCEPTION(HttpStatus.CONFLICT, "이미 무르기를 요청했습니다."),
     OMOK_UNDO_NOT_REQUESTED_EXCEPTION(HttpStatus.CONFLICT, "받은 무르기 요청이 없습니다."),
+    FORGE_ALREADY_ATTENDED_EXCEPTION(HttpStatus.CONFLICT, "오늘은 이미 출석했습니다."),
+    FORGE_NOT_ENOUGH_GOLD_EXCEPTION(HttpStatus.CONFLICT, "골드가 모자랍니다."),
+    FORGE_WEAPON_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "무기를 찾을 수 없습니다."),
+    FORGE_WEAPON_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "무기고가 가득 찼습니다. 무기를 팔고 다시 시도해 주세요."),
+    FORGE_WEAPON_MAX_LEVEL_EXCEPTION(HttpStatus.CONFLICT, "이미 최고 단계인 무기입니다."),
+    FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION(HttpStatus.CONFLICT, "+20 일반·희귀·에픽 무기만 각성할 수 있습니다."),
+    FORGE_DUEL_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "오늘 결투 횟수를 다 썼습니다. 내일 다시 겨뤄 주세요."),
+    FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "대표 무기가 없습니다. 무기고에서 대표 무기를 정해 주세요."),
+    FORGE_REPRESENTATIVE_WEAPON_SELL_EXCEPTION(HttpStatus.CONFLICT, "대표 무기는 팔 수 없습니다. 다른 무기를 대표로 정해 주세요."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
@@ -92,6 +101,8 @@ public enum ErrorCode {
     // 테크 피드·채용공고 (지웅)
     HN_API_CALL_FAILED_EXCEPTION(HttpStatus.BAD_GATEWAY, "Hacker News API 호출에 실패했습니다."),
     INVALID_JOB_FILTER(HttpStatus.BAD_REQUEST, "채용공고 직군이나 경력 값이 올바르지 않습니다."),
+    TECH_FEED_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
+    TECH_FEED_SUBSCRIPTION_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독한 키워드가 아닙니다."),
     ;
 
     private final HttpStatus status;
