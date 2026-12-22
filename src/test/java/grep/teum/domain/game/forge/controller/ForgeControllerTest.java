@@ -102,4 +102,40 @@ class ForgeControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FORGE_ALREADY_ATTENDED_EXCEPTION"));
     }
+
+    @Test
+    void 랭킹과_도감은_로그인하지_않으면_401이다() throws Exception {
+        mockMvc.perform(get("/api/forge/ranking")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/forge/collection")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 처음_온_회원은_랭킹에_대표_무기로_오르고_도감에_한_칸이_있다() throws Exception {
+        String token = tokenOfNewMember();
+        mockMvc.perform(get("/api/forge/me").header(HttpHeaders.AUTHORIZATION, token));
+
+        mockMvc.perform(get("/api/forge/ranking").param("nickname", "대장간API").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rankers.length()").value(1))
+                .andExpect(jsonPath("$.rankers[0].nickname").value("대장간API"))
+                .andExpect(jsonPath("$.rankers[0].rank").isNumber())
+                .andExpect(jsonPath("$.rankers[0].level").value(1))
+                .andExpect(jsonPath("$.rankers[0].power").value(100))
+                .andExpect(jsonPath("$.rankers[0].name").isString())
+                .andExpect(jsonPath("$.hasNext").value(false));
+        mockMvc.perform(get("/api/forge/collection").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.discovered.length()").value(1))
+                .andExpect(jsonPath("$.discovered[0].tier").value(0))
+                .andExpect(jsonPath("$.total").value(72));
+    }
+
+    @Test
+    void 랭킹_쪽_번호가_음수면_400이다() throws Exception {
+        mockMvc.perform(get("/api/forge/ranking")
+                        .param("page", "-1")
+                        .header(HttpHeaders.AUTHORIZATION, tokenOfNewMember()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"));
+    }
 }

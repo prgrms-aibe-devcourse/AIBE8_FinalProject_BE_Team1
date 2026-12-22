@@ -2,18 +2,24 @@ package grep.teum.domain.game.forge.controller;
 
 import grep.teum.domain.game.forge.dto.response.ForgeAttendanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeCatalogResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeCollectionResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeEnhanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeProfileResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeRankingResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeSellResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeWeaponResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeWeaponResultResponse;
 import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 /**
  * ForgeController의 Swagger 문서. 컨트롤러에는 HTTP 처리만 남긴다.
+ *
+ * <p>매개변수 검증(@PositiveOrZero 등)도 여기에 둔다. 구현 메서드가 제약을 다시 붙이면 Bean Validation이 거부한다.
  */
 public interface ForgeControllerDocs {
 
@@ -64,4 +70,15 @@ public interface ForgeControllerDocs {
 
     @Operation(summary = "대표 무기 바꾸기", description = "결투와 랭킹에 쓰는 무기. 내 무기고에 없는 무기면 404")
     ResponseEntity<Void> changeRepresentative(LoginMember loginMember, Long weaponId);
+
+    @Operation(
+            summary = "무기 랭킹",
+            description = "한 사람당 대표 무기 하나로, 전투력 높은 순 → 그 단계에 먼저 오른 순, 한 쪽에 20명. "
+                    + "대표 무기가 없는 회원과 탈퇴한 회원은 빠진다. nickname을 주면 그 글자가 들어간 회원만 전체 순위 그대로")
+    ResponseEntity<ForgeRankingResponse> getRanking(
+            @Parameter(description = "닉네임 검색어 (일부만 써도 된다)") String nickname,
+            @Parameter(description = "쪽 번호, 0부터") @PositiveOrZero int page);
+
+    @Operation(summary = "내 도감", description = "모은 칸(무기 종류 × 모습 4가지 중 본 것, 먼저 모은 것부터)과 전체 칸 수")
+    ResponseEntity<ForgeCollectionResponse> getCollection(LoginMember loginMember);
 }
