@@ -6,6 +6,7 @@ import grep.teum.domain.news.dto.NewsArticleCreateResult;
 import grep.teum.domain.news.dto.NewsArticleCreateResult.Status;
 import grep.teum.domain.news.dto.NewsDataNewsItem;
 import grep.teum.domain.news.dto.RssNewsItem;
+import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.entity.ArticleCategory;
 import grep.teum.domain.news.entity.NewsArticle;
 import grep.teum.domain.news.enums.Block;
@@ -14,12 +15,21 @@ import grep.teum.domain.news.enums.NewsFeed;
 import grep.teum.domain.news.repository.ArticleCategoryRepository;
 import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.repository.NewsTagRepository;
+import grep.teum.global.response.CursorResponse;
 import jakarta.persistence.EntityManager;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -28,6 +38,9 @@ class NewsArticleServiceTest {
 
     private static final long ARTICLE_ID = 900101L;
     private static final LocalDateTime PUBLISHED_AT = LocalDateTime.of(2026, 12, 9, 9, 0);
+    private static final long SOURCE_ID = 990_279L;
+    private static final String SADD_LONG = "'사드기밀 유출' 정의용-정경두 1심 선고유예…서주석 집행유예 2년";
+    private static final String SADD_SHORT = "사드기밀 유출 정의용 정경두 1심 선고유예";
 
     @Autowired
     private NewsArticleService newsArticleService;
@@ -43,6 +56,15 @@ class NewsArticleServiceTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private NewsListService newsListService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
 
     @Test
     void 수집_키워드가_걸린_이투데이_글은_뉴스_정보와_카테고리와_태그가_저장된다() {
@@ -157,8 +179,55 @@ class NewsArticleServiceTest {
         assertThat(tagCountOf(ARTICLE_ID)).isZero();
     }
 
+    @Test
+    void 같은_사건의_NewsData_기사_둘이면_두_번째는_대표가_아니고_사건이_같다() {
+        newsArticleService.createNewsDataArticle(newsDataItem(ARTICLE_ID, SADD_LONG));
+        newsArticleService.createNewsDataArticle(newsDataItem(ARTICLE_ID + 1, SADD_SHORT));
+        flushAndClear();
+
+        Map<String, Object> first = newsArticleRow(ARTICLE_ID);
+        Map<String, Object> second = newsArticleRow(ARTICLE_ID + 1);
+        assertThat(first.get("event_id")).isNotNull();
+        assertThat(second.get("event_id")).isEqualTo(first.get("event_id"));
+        assertThat(first.get("is_representative")).isEqualTo(true);
+        assertThat(second.get("is_representative")).isEqualTo(false);
+    }
+
+    @Test
+    void RSS_기사는_사건이_없다() {
+        newsArticleService.createNewsArticle(NewsFeed.ETODAY, item("오픈AI, 새 모델 공개"));
+        flushAndClear();
+
+        assertThat(newsArticleRow(ARTICLE_ID).get("event_id")).isNull();
+    }
+
+    @Test
+    void 목록에는_묶인_두_번째_기사가_빠지고_대표만_나온다() {
+        long firstId = insertArticle();
+        long secondId = insertArticle();
+        Category category = newsArticleService
+                .createNewsDataArticle(newsDataItem(firstId, SADD_LONG))
+                .categories()
+                .iterator()
+                .next();
+        newsArticleService.createNewsDataArticle(newsDataItem(secondId, SADD_SHORT));
+        flushAndClear();
+        redisTemplate.delete(redisTemplate.keys("news:list:*"));
+
+        CursorResponse<NewsResponse> response = newsListService.getNews(category, Block.NEWS, null);
+
+        assertThat(response.items())
+                .extracting(NewsResponse::id)
+                .contains(firstId)
+                .doesNotContain(secondId);
+    }
+
     private static NewsDataNewsItem newsDataItem(String title) {
         return new NewsDataNewsItem(ARTICLE_ID, title, null, "Reuters", "reuters.com", PUBLISHED_AT);
+    }
+
+    private static NewsDataNewsItem newsDataItem(long articleId, String title) {
+        return new NewsDataNewsItem(articleId, title, null, "Reuters", "reuters.com", PUBLISHED_AT);
     }
 
     private static RssNewsItem item(String title) {
@@ -176,6 +245,28 @@ class NewsArticleServiceTest {
         return newsTagRepository.findAll().stream()
                 .filter(newsTag -> newsTag.getArticle().getArticleId() == articleId)
                 .count();
+    }
+
+    private Map<String, Object> newsArticleRow(long articleId) {
+        return jdbcTemplate.queryForMap(
+                "SELECT event_id, is_representative FROM news_article WHERE article_id = ?", articleId);
+    }
+
+    private long insertArticle() {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(
+                connection -> {
+                    PreparedStatement statement = connection.prepareStatement("""
+                            INSERT INTO article (source_id, guid, title, summary, link, published_at, created_at, updated_at)
+                            VALUES (?, ?, '제목', '요약', 'https://example.com', ?, NOW(6), NOW(6))
+                            """, Statement.RETURN_GENERATED_KEYS);
+                    statement.setLong(1, SOURCE_ID);
+                    statement.setString(2, UUID.randomUUID().toString());
+                    statement.setObject(3, PUBLISHED_AT);
+                    return statement;
+                },
+                keyHolder);
+        return keyHolder.getKey().longValue();
     }
 
     private void flushAndClear() {

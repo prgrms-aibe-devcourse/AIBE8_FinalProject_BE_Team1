@@ -206,7 +206,7 @@ grep.teum
     ├── techfeed/        지웅   HnItem                              (hn_item) GeekNews는 Article에 저장
     ├── job/             지웅   JobPosting, JobPostingCategory, JobPostingRegion
     │                           (job_posting, job_posting_category, job_posting_region)
-    └── game/            영서   GameRecord                          (game_record) 오목 전적
+    └── game/            영서   OmokRecord, OmokStat                (omok_record, omok_stat) 오목 전적
                                 ForgeProfile, Weapon, Discovery, Duel
                                 (forge_profile, forge_weapon, forge_discovery, forge_duel) 천년의 대장간
 ```

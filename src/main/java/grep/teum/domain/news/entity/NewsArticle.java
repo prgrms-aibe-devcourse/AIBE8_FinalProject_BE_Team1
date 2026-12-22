@@ -45,4 +45,14 @@ public class NewsArticle extends BaseEntity {
         this.isRepresentative = true;
         this.publishedAt = publishedAt;
     }
+
+    public void startEvent(NewsEvent event) {
+        this.event = event;
+        this.isRepresentative = true;
+    }
+
+    public void joinEvent(NewsEvent event) {
+        this.event = event;
+        this.isRepresentative = false;
+    }
 }

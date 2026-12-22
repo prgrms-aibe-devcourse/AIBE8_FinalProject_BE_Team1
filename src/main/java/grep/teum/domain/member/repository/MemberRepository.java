@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
@@ -16,6 +17,12 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     List<Member> findAllByDeletedAtBeforeAndEmailIsNotNull(LocalDateTime deletedBefore);
 
     boolean existsByNickname(String nickname);
+
+    @Query("select m.id from Member m where m.deletedAt is not null")
+    List<Long> findAllIdsByDeletedAtIsNotNull();
+
+    // like의 %·_는 Spring Data가 이스케이프해서 글자 그대로 찾는다
+    List<Member> findAllByNicknameContainingAndDeletedAtIsNull(String keyword);
 
     boolean existsByFriendCode(String friendCode);
 
