@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ForgeRankingServiceTest {
 
-    // 첫 무기는 늘 녹슨 여행자의 검(일반 +1, 전투력 100)
+    // 첫 무기는 늘 녹슨 장검(일반 +1, 전투력 100)
     @MockitoBean
     private ForgeDice forgeDice;
 
@@ -75,26 +75,26 @@ class ForgeRankingServiceTest {
 
     @Test
     void 대표_무기의_전투력_순이고_같으면_그_단계에_먼저_오른_사람이_위다() {
-        smith("무기순위C", "FRANK00003", weapon(WeaponKind.ELVEN, Rarity.COMMON, 10));
-        smith("무기순위A", "FRANK00001", weapon(WeaponKind.PROMISE, Rarity.EPIC, 10));
-        smith("무기순위D", "FRANK00004", weapon(WeaponKind.AZURE, Rarity.COMMON, 10)); // C와 같은 전투력, 나중에 오름
-        smith("무기순위B", "FRANK00002", weapon(WeaponKind.KNIGHT, Rarity.RARE, 12));
+        smith("무기순위C", "FRANK00003", weapon(WeaponKind.GREATSWORD, Rarity.COMMON, 10));
+        smith("무기순위A", "FRANK00001", weapon(WeaponKind.DAWN, Rarity.EPIC, 10));
+        smith("무기순위D", "FRANK00004", weapon(WeaponKind.WANDERER, Rarity.COMMON, 10)); // C와 같은 전투력, 나중에 오름
+        smith("무기순위B", "FRANK00002", weapon(WeaponKind.AZURE, Rarity.RARE, 12));
 
         List<Ranker> rankers = rankersOf("무기순위");
 
         assertThat(rankers).extracting(Ranker::nickname).containsExactly("무기순위A", "무기순위B", "무기순위C", "무기순위D");
         assertThat(rankers).extracting(Ranker::rank).isSorted().doesNotHaveDuplicates();
         Ranker first = rankers.getFirst();
-        assertThat(first.kind()).isEqualTo(WeaponKind.PROMISE);
+        assertThat(first.kind()).isEqualTo(WeaponKind.DAWN);
         assertThat(first.rarity()).isEqualTo(Rarity.EPIC);
-        assertThat(first.name()).isEqualTo("기억 속의 약속");
+        assertThat(first.name()).isEqualTo("금빛 태양검");
         assertThat(first.power()).isEqualTo(ForgeRule.power(Rarity.EPIC, 10));
     }
 
     @Test
     void 대표가_아닌_더_센_무기가_있어도_한_사람당_대표_무기_한_줄이다() {
         Long memberId = smith("한줄장인", "FRANK00010", null);
-        weaponRepository.save(new Weapon(memberId, WeaponKind.BULWARK, Rarity.EPIC, 20));
+        weaponRepository.save(new Weapon(memberId, WeaponKind.MAGMA, Rarity.EPIC, 20));
 
         assertThat(rankersOf("한줄장인")).singleElement().satisfies(ranker -> {
             assertThat(ranker.kind()).isEqualTo(WeaponKind.WANDERER);
@@ -116,9 +116,9 @@ class ForgeRankingServiceTest {
 
     @Test
     void 탈퇴한_회원은_빠지고_뒤_사람의_순위가_당겨진다() {
-        smith("탈퇴무기1", "FRANK00031", weapon(WeaponKind.PROMISE, Rarity.EPIC, 15));
-        Long withdrawn = smith("탈퇴무기2", "FRANK00032", weapon(WeaponKind.BULWARK, Rarity.EPIC, 12));
-        smith("탈퇴무기3", "FRANK00033", weapon(WeaponKind.EVERBLOOM, Rarity.EPIC, 11));
+        smith("탈퇴무기1", "FRANK00031", weapon(WeaponKind.DAWN, Rarity.EPIC, 15));
+        Long withdrawn = smith("탈퇴무기2", "FRANK00032", weapon(WeaponKind.MAGMA, Rarity.EPIC, 12));
+        smith("탈퇴무기3", "FRANK00033", weapon(WeaponKind.STARGAZER, Rarity.EPIC, 11));
         List<Ranker> before = rankersOf("탈퇴무기");
 
         memberRepository.findById(withdrawn).orElseThrow().withdraw(LocalDateTime.now());
@@ -131,7 +131,7 @@ class ForgeRankingServiceTest {
 
     @Test
     void 닉네임으로_찾으면_전체_랭킹의_순위를_그대로_준다() {
-        smith("검색무기왕", "FRANK00041", weapon(WeaponKind.PROMISE, Rarity.EPIC, 18));
+        smith("검색무기왕", "FRANK00041", weapon(WeaponKind.DAWN, Rarity.EPIC, 18));
         smith("검색무기졸", "FRANK00042", weapon(WeaponKind.WANDERER, Rarity.COMMON, 3));
 
         List<Ranker> all = rankersOf("검색무기");

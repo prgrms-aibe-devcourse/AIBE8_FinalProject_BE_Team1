@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ForgeDuelServiceTest {
 
-    // 첫 무기는 녹슨 여행자의 검 (일반 +1, 전투력 100). 결투 운은 테스트가 정한다 (내 점수, 더미 점수 순서)
+    // 첫 무기는 녹슨 장검 (일반 +1, 전투력 100). 결투 운은 테스트가 정한다 (내 점수, 더미 점수 순서)
     @MockitoBean
     private ForgeDice forgeDice;
 
@@ -82,7 +82,7 @@ class ForgeDuelServiceTest {
         assertThat(duel.dummy()).isTrue();
         assertThat(duel.opponentWeapon()).isNull();
         assertThat(duel.opponentPower()).isEqualTo(100);
-        assertThat(duel.myWeapon().name()).isEqualTo("녹슨 여행자의 검");
+        assertThat(duel.myWeapon().name()).isEqualTo("녹슨 장검");
         assertThat(duel.rewardGold()).isEqualTo(5_000);
         assertThat(result.gold()).isEqualTo(5_000);
         assertThat(result.remainingDuels()).isEqualTo(ForgeRule.DUEL_LIMIT_PER_DAY - 1);
@@ -116,7 +116,7 @@ class ForgeDuelServiceTest {
 
     @Test
     void 보상은_대표_무기_단계로_정한다() {
-        Weapon strong = weaponRepository.save(new Weapon(memberId, WeaponKind.KNIGHT, Rarity.EPIC, 15));
+        Weapon strong = weaponRepository.save(new Weapon(memberId, WeaponKind.DAWN, Rarity.EPIC, 15));
         forgeWeaponService.changeRepresentative(memberId, strong.getId());
         given(forgeDice.rollDuelLuck()).willReturn(1.05, 0.95);
 

@@ -48,15 +48,15 @@ class ForgeDiscoveryServiceTest {
         Long memberId = memberRepository
                 .save(Member.createByEmail("forge-collection@test.com", "pw", "도감장인", "FCOLLECT01"))
                 .getId();
-        forgeProfileService.attend(memberId); // 첫 무기 → 녹슨 여행자의 검 (모습 0)
-        Weapon flower = weaponRepository.save(new Weapon(memberId, WeaponKind.FLOWER, Rarity.COMMON, 5));
-        forgeWeaponService.enhance(memberId, flower.getId()); // +6 → 꽃밭을 피우는 지팡이 (모습 1)
+        forgeProfileService.attend(memberId); // 첫 무기 → 녹슨 장검 (모습 0)
+        Weapon oak = weaponRepository.save(new Weapon(memberId, WeaponKind.OAK, Rarity.COMMON, 5));
+        forgeWeaponService.enhance(memberId, oak.getId()); // +6 → 떡갈나무 지팡이 (모습 1)
 
         ForgeCollectionResponse collection = forgeDiscoveryService.getCollection(memberId);
 
         assertThat(collection.discovered())
-                .containsExactly(new Entry(WeaponKind.WANDERER, 0), new Entry(WeaponKind.FLOWER, 1));
-        assertThat(collection.total()).isEqualTo(WeaponKind.values().length * 4);
+                .containsExactly(new Entry(WeaponKind.WANDERER, 0), new Entry(WeaponKind.OAK, 1));
+        assertThat(collection.total()).isEqualTo(WeaponKind.values().length * ForgeRule.FORMS_PER_KIND);
     }
 
     @Test

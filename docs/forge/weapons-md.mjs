@@ -14,7 +14,7 @@ const out = [];
 
 out.push('# 천년의 대장간 무기 구성 (v2 시안)', '');
 out.push('> 이 표는 디자인 시안 `millennium-forge/src/main/resources/static/forge/design/roster.js`에서 그대로 뽑았다. 무기를 바꾸려면 시안 파일을 먼저 고치고 이 표를 다시 뽑는다 (`docs/forge/weapons-md.mjs`).');
-out.push('> 서버 코드(`WeaponKind`)는 아직 v1(18종)이다. 서버를 이 구성에 맞추는 일은 [README](README.md)의 「서버와 v2 시안이 다른 점」을 본다.', '');
+out.push('> 서버 코드(`WeaponKind`)도 이 표와 같아야 한다. 시안을 바꾸면 서버도 같이 고친다 ([README](README.md) 4장).', '');
 out.push('- 종류 ' + TYPES.length + '가지: ' + TYPES.map(([code, label]) => `${label} \`${code}\``).join(' · '));
 out.push('- 희귀도: ' + Object.entries(RARITIES).map(([code, rarity]) => `${rarity.label} \`${code}\``).join(' · '));
 out.push('- 모습은 5가지: ' + LEVELS.join(' · '));

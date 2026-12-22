@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import grep.teum.domain.game.forge.enums.EnhanceResult;
 import grep.teum.domain.game.forge.enums.Rarity;
 import grep.teum.domain.game.forge.enums.WeaponKind;
+import grep.teum.domain.game.forge.enums.WeaponType;
 import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
 
@@ -54,20 +55,27 @@ class ForgeDiceTest {
     }
 
     @Test
-    void 희귀도는_일반_85_희귀_14_에픽_1_구간이다() {
+    void 희귀도는_만분율_구간으로_뽑는다() {
+        // 만분율: 일반 8500 · 희귀 1300 · 에픽 170 · 레전더리 25 · 특별 5
         assertThat(diceRolling(0).rollRarity()).isEqualTo(Rarity.COMMON);
-        assertThat(diceRolling(84).rollRarity()).isEqualTo(Rarity.COMMON);
-        assertThat(diceRolling(85).rollRarity()).isEqualTo(Rarity.RARE);
-        assertThat(diceRolling(98).rollRarity()).isEqualTo(Rarity.RARE);
-        assertThat(diceRolling(99).rollRarity()).isEqualTo(Rarity.EPIC);
+        assertThat(diceRolling(8_499).rollRarity()).isEqualTo(Rarity.COMMON);
+        assertThat(diceRolling(8_500).rollRarity()).isEqualTo(Rarity.RARE);
+        assertThat(diceRolling(9_799).rollRarity()).isEqualTo(Rarity.RARE);
+        assertThat(diceRolling(9_800).rollRarity()).isEqualTo(Rarity.EPIC);
+        assertThat(diceRolling(9_969).rollRarity()).isEqualTo(Rarity.EPIC);
+        assertThat(diceRolling(9_970).rollRarity()).isEqualTo(Rarity.LEGENDARY);
+        assertThat(diceRolling(9_994).rollRarity()).isEqualTo(Rarity.LEGENDARY);
+        assertThat(diceRolling(9_995).rollRarity()).isEqualTo(Rarity.SPECIAL);
+        assertThat(diceRolling(9_999).rollRarity()).isEqualTo(Rarity.SPECIAL);
     }
 
     @Test
-    void 에픽이면_에픽_무기만_아니면_일반_무기만_나온다() {
-        assertThat(diceRolling(0).rollKind(Rarity.EPIC).isEpic()).isTrue();
-        assertThat(diceRolling(2).rollKind(Rarity.EPIC).isEpic()).isTrue();
-        assertThat(diceRolling(14).rollKind(Rarity.COMMON).isEpic()).isFalse();
-        assertThat(diceRolling(0).rollKind(Rarity.RARE)).isEqualTo(WeaponKind.WANDERER);
+    void 뽑은_희귀도의_무기만_나온다() {
+        for (Rarity rarity : Rarity.values()) {
+            assertThat(diceRolling(0).rollKind(rarity).getRarity()).isEqualTo(rarity);
+        }
+        assertThat(diceRolling(24).rollKind(Rarity.COMMON).getRarity()).isEqualTo(Rarity.COMMON);
+        assertThat(diceRolling(0).rollKind(Rarity.RARE)).isEqualTo(WeaponKind.AZURE);
     }
 
     @Test
@@ -75,5 +83,13 @@ class ForgeDiceTest {
         assertThat(diceRolling(0, 0).rollDuelLuck()).isCloseTo(0.95, within(1e-9));
         assertThat(diceRolling(0, 0.5).rollDuelLuck()).isCloseTo(1.0, within(1e-9));
         assertThat(diceRolling(0, Math.nextDown(1.0)).rollDuelLuck()).isCloseTo(1.05, within(1e-9));
+    }
+
+    @Test
+    void 각성할_무기는_같은_종류_그_희귀도의_무기_중에서_뽑는다() {
+        assertThat(diceRolling(0).rollKind(WeaponType.STAFF, Rarity.LEGENDARY)).isEqualTo(WeaponKind.MILLENNIUM);
+        assertThat(diceRolling(1).rollKind(WeaponType.STAFF, Rarity.LEGENDARY)).isEqualTo(WeaponKind.VIOLET);
+        assertThat(diceRolling(0).rollKind(WeaponType.AXE, Rarity.EPIC).getType())
+                .isEqualTo(WeaponType.AXE);
     }
 }

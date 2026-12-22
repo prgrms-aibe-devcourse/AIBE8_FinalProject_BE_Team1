@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 도감 한 칸. 회원이 어떤 무기의 몇 번째 모습(tier)까지 봤는지 남긴다. (18종 x 4모습 = 72칸)
+ * 도감 한 칸. 회원이 어떤 무기의 몇 번째 모습(tier)을 봤는지 남긴다. (61종 x 5모습 = 305칸)
  */
 @Entity
 @Table(
@@ -32,7 +32,7 @@ public class Discovery extends BaseEntity {
     @Column(nullable = false, columnDefinition = "varchar(20)")
     private WeaponKind kind;
 
-    // 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~20 (ForgeRule.tierOf)
+    // 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~19, 4: +20 (ForgeRule.tierOf)
     @Column(nullable = false)
     private int tier;
 
