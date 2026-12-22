@@ -27,8 +27,9 @@ public class OmokGame {
     public static final Duration TURN_TIME = Duration.ofSeconds(30);
     // 같은 사람이 이만큼 연속으로 시간을 넘기면 진다
     public static final int MAX_TIMEOUTS = 3;
-    // 대국 중에 연결이 끊긴 사람을 이만큼 기다린다. 그 안에 다시 접속하지 않으면 진다
-    public static final Duration RECONNECT_TIME = Duration.ofSeconds(30);
+    // 대국 중에 연결이 끊긴 사람을 이만큼 기다린다. 그 안에 다시 접속하지 않으면 진다.
+    // 새로고침처럼 바로 다시 접속하는 경우만 살리고, 브라우저를 끄거나 연결을 끊으면 곧바로 진다
+    public static final Duration RECONNECT_TIME = Duration.ofSeconds(3);
 
     private final String id;
     private final OmokBoard board = new OmokBoard();
