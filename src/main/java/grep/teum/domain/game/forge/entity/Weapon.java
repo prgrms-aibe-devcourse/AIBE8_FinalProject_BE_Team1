@@ -62,6 +62,50 @@ public class Weapon extends BaseEntity {
         changeLevel(level);
     }
 
+    public boolean isActive() {
+        return status == WeaponStatus.ACTIVE;
+    }
+
+    public boolean isMaxLevel() {
+        return level >= ForgeRule.MAX_LEVEL;
+    }
+
+    public boolean isOwnedBy(Long memberId) {
+        return this.memberId.equals(memberId);
+    }
+
+    // +20 일반·희귀 무기만 같은 종류의 에픽으로 각성할 수 있다
+    public boolean isAwakenable() {
+        return isActive() && isMaxLevel() && rarity != Rarity.EPIC;
+    }
+
+    // 5단계마다 바뀌는 이름 (예: +6 "여행자의 장검")
+    public String getName() {
+        return kind.nameAt(level);
+    }
+
+    // 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~20
+    public int getTier() {
+        return ForgeRule.tierOf(level);
+    }
+
+    public void levelUp() {
+        changeLevel(level + 1);
+    }
+
+    // 하락은 +10부터만 나와서 +1 밑으로 내려가지 않는다
+    public void levelDown() {
+        changeLevel(level - 1);
+    }
+
+    public void destroy() {
+        this.status = WeaponStatus.DESTROYED;
+    }
+
+    public void markAwakened() {
+        this.status = WeaponStatus.AWAKENED;
+    }
+
     // 단계가 바뀌면 전투력·최고 단계·단계에 오른 시각을 같이 바꾼다
     private void changeLevel(int newLevel) {
         this.level = newLevel;

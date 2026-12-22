@@ -92,6 +92,18 @@ public class ForgeProfile extends BaseEntity {
         return ForgeRule.DUEL_LIMIT_PER_DAY - usedToday;
     }
 
+    public void spendGold(long amount) {
+        if (gold < amount) {
+            throw new BusinessException(ErrorCode.FORGE_NOT_ENOUGH_GOLD_EXCEPTION);
+        }
+        gold -= amount;
+    }
+
+    public void earnGold(long amount) {
+        gold += amount;
+    }
+
+    // 대표 무기가 부서지면 null로 바꾼다 (결투·랭킹에 쓸 무기가 없어진다)
     public void changeRepresentative(Long weaponId) {
         this.representativeWeaponId = weaponId;
     }

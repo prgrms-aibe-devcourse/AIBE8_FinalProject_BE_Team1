@@ -1,0 +1,294 @@
+package grep.teum.domain.game.forge.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+
+import grep.teum.domain.game.forge.dto.response.ForgeEnhanceResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeSellResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeWeaponResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeWeaponResultResponse;
+import grep.teum.domain.game.forge.entity.Weapon;
+import grep.teum.domain.game.forge.enums.EnhanceResult;
+import grep.teum.domain.game.forge.enums.Rarity;
+import grep.teum.domain.game.forge.enums.WeaponKind;
+import grep.teum.domain.game.forge.enums.WeaponStatus;
+import grep.teum.domain.game.forge.repository.WeaponRepository;
+import grep.teum.domain.member.entity.Member;
+import grep.teum.domain.member.repository.MemberRepository;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@Transactional
+class ForgeWeaponServiceTest {
+
+    // 강화 결과·희귀도·종류를 테스트가 정한다. 첫 무기는 녹슨 여행자의 검(일반)
+    @MockitoBean
+    private ForgeDice forgeDice;
+
+    @Autowired
+    private ForgeWeaponService forgeWeaponService;
+
+    @Autowired
+    private ForgeProfileService forgeProfileService;
+
+    @Autowired
+    private WeaponRepository weaponRepository;
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    private Long memberId;
+    private Long starterId;
+
+    @BeforeEach
+    void setUp() {
+        given(forgeDice.rollKind(any())).willReturn(WeaponKind.WANDERER);
+        given(forgeDice.rollRarity()).willReturn(Rarity.COMMON);
+        memberId = newMember("forge-weapon@test.com", "무기장인", "FORGEWPN01");
+        starterId = forgeProfileService.getProfile(memberId).representativeWeaponId();
+        forgeProfileService.attend(memberId); // 200,000G
+    }
+
+    private Long newMember(String email, String nickname, String friendCode) {
+        return memberRepository
+                .save(Member.createByEmail(email, "pw", nickname, friendCode))
+                .getId();
+    }
+
+    private Weapon saveWeapon(Long ownerId, WeaponKind kind, Rarity rarity, int level) {
+        return weaponRepository.save(new Weapon(ownerId, kind, rarity, level));
+    }
+
+    private long gold() {
+        return forgeProfileService.getProfile(memberId).gold();
+    }
+
+    private ErrorCode errorOf(Runnable action) {
+        try {
+            action.run();
+        } catch (BusinessException e) {
+            return e.getErrorCode();
+        }
+        throw new AssertionError("BusinessException이 나야 한다");
+    }
+
+    @Test
+    void 무기고는_전투력_순이고_대표_무기와_다음_강화_비용_확률을_준다() {
+        Weapon strong = saveWeapon(memberId, WeaponKind.KNIGHT, Rarity.EPIC, 10);
+
+        var weapons = forgeWeaponService.getMyWeapons(memberId);
+
+        assertThat(weapons).extracting(ForgeWeaponResponse::id).containsExactly(strong.getId(), starterId);
+        ForgeWeaponResponse epic = weapons.getFirst();
+        assertThat(epic.representative()).isFalse();
+        assertThat(epic.nextCost()).isEqualTo(ForgeRule.enhanceCost(Rarity.EPIC, 10));
+        assertThat(epic.nextChances()).isEqualTo(new ForgeWeaponResponse.Chances(405, 465, 100, 30));
+        assertThat(weapons.get(1).representative()).isTrue();
+        assertThat(weapons.get(1).name()).isEqualTo("녹슨 여행자의 검");
+    }
+
+    @Test
+    void 무기를_만들면_500골드가_빠지고_처음_보는_무기면_도감에_남는다() {
+        given(forgeDice.rollRarity()).willReturn(Rarity.RARE);
+        given(forgeDice.rollKind(Rarity.RARE)).willReturn(WeaponKind.MOONLIGHT);
+
+        ForgeWeaponResultResponse result = forgeWeaponService.forge(memberId);
+
+        assertThat(result.weapon().kind()).isEqualTo(WeaponKind.MOONLIGHT);
+        assertThat(result.weapon().rarity()).isEqualTo(Rarity.RARE);
+        assertThat(result.weapon().level()).isEqualTo(1);
+        assertThat(result.weapon().representative()).isFalse();
+        assertThat(result.gold()).isEqualTo(200_000 - ForgeRule.FORGE_COST);
+        assertThat(result.newDiscovery()).isTrue();
+        assertThat(forgeWeaponService.forge(memberId).newDiscovery()).isFalse();
+    }
+
+    @Test
+    void 골드가_모자라면_만들지_못한다() {
+        Long poor = newMember("forge-poor@test.com", "가난한장인", "FORGEPOOR1");
+
+        assertThat(errorOf(() -> forgeWeaponService.forge(poor))).isEqualTo(ErrorCode.FORGE_NOT_ENOUGH_GOLD_EXCEPTION);
+    }
+
+    @Test
+    void 무기고가_가득_차면_만들지_못한다() {
+        for (int i = 1; i < ForgeRule.WEAPON_LIMIT; i++) {
+            saveWeapon(memberId, WeaponKind.WANDERER, Rarity.COMMON, 1);
+        }
+
+        assertThat(errorOf(() -> forgeWeaponService.forge(memberId))).isEqualTo(ErrorCode.FORGE_WEAPON_LIMIT_EXCEPTION);
+        assertThat(gold()).isEqualTo(200_000);
+    }
+
+    @Test
+    void 강화에_성공하면_한_단계_오르고_비용이_빠진다() {
+        given(forgeDice.rollEnhance(Rarity.COMMON, 1)).willReturn(EnhanceResult.SUCCESS);
+
+        ForgeEnhanceResponse result = forgeWeaponService.enhance(memberId, starterId);
+
+        assertThat(result.result()).isEqualTo(EnhanceResult.SUCCESS);
+        assertThat(result.weapon().level()).isEqualTo(2);
+        assertThat(result.weapon().power()).isEqualTo(ForgeRule.power(Rarity.COMMON, 2));
+        assertThat(result.gold()).isEqualTo(200_000 - ForgeRule.enhanceCost(Rarity.COMMON, 1));
+        assertThat(result.tierChanged()).isFalse();
+    }
+
+    @Test
+    void 플러스6에_오르면_모습이_바뀌고_도감에_남는다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.FLOWER, Rarity.COMMON, 5);
+        given(forgeDice.rollEnhance(Rarity.COMMON, 5)).willReturn(EnhanceResult.SUCCESS);
+
+        ForgeEnhanceResponse result = forgeWeaponService.enhance(memberId, weapon.getId());
+
+        assertThat(result.tierChanged()).isTrue();
+        assertThat(result.newDiscovery()).isTrue();
+        assertThat(result.weapon().name()).isEqualTo("꽃밭을 피우는 지팡이");
+    }
+
+    @Test
+    void 유지는_단계가_그대로고_하락은_한_단계_내려간다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.DWARF, Rarity.COMMON, 10);
+        given(forgeDice.rollEnhance(Rarity.COMMON, 10)).willReturn(EnhanceResult.KEEP, EnhanceResult.DOWN);
+
+        assertThat(forgeWeaponService.enhance(memberId, weapon.getId()).weapon().level())
+                .isEqualTo(10);
+        ForgeEnhanceResponse down = forgeWeaponService.enhance(memberId, weapon.getId());
+
+        assertThat(down.weapon().level()).isEqualTo(9);
+        assertThat(down.weapon().bestLevel()).isEqualTo(10);
+        assertThat(down.gold()).isEqualTo(200_000 - 2 * ForgeRule.enhanceCost(Rarity.COMMON, 10));
+    }
+
+    @Test
+    void 대표_무기가_부서지면_추억의_서고로_가고_대표_무기가_없어진다() {
+        given(forgeDice.rollEnhance(Rarity.COMMON, 1)).willReturn(EnhanceResult.DESTROY);
+
+        ForgeEnhanceResponse result = forgeWeaponService.enhance(memberId, starterId);
+
+        assertThat(result.weapon().status()).isEqualTo(WeaponStatus.DESTROYED);
+        assertThat(forgeProfileService.getProfile(memberId).representativeWeaponId())
+                .isNull();
+        assertThat(forgeWeaponService.getMyWeapons(memberId)).isEmpty();
+        assertThat(forgeWeaponService.getMemories(memberId))
+                .extracting(ForgeWeaponResponse::id)
+                .containsExactly(starterId);
+    }
+
+    @Test
+    void 대표_무기가_없을_때_만든_무기가_대표_무기가_된다() {
+        given(forgeDice.rollEnhance(Rarity.COMMON, 1)).willReturn(EnhanceResult.DESTROY);
+        forgeWeaponService.enhance(memberId, starterId);
+
+        ForgeWeaponResultResponse result = forgeWeaponService.forge(memberId);
+
+        assertThat(result.weapon().representative()).isTrue();
+        assertThat(forgeProfileService.getProfile(memberId).representativeWeaponId())
+                .isEqualTo(result.weapon().id());
+    }
+
+    @Test
+    void 플러스20은_더_강화할_수_없다() {
+        Weapon max = saveWeapon(memberId, WeaponKind.ELVEN, Rarity.COMMON, ForgeRule.MAX_LEVEL);
+
+        assertThat(errorOf(() -> forgeWeaponService.enhance(memberId, max.getId())))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_MAX_LEVEL_EXCEPTION);
+    }
+
+    @Test
+    void 남의_무기나_부서진_무기는_없는_무기로_본다() {
+        Long other = newMember("forge-other@test.com", "남의장인", "FORGEOTH01");
+        Weapon othersWeapon = saveWeapon(other, WeaponKind.AZURE, Rarity.COMMON, 1);
+        given(forgeDice.rollEnhance(Rarity.COMMON, 1)).willReturn(EnhanceResult.DESTROY);
+        forgeWeaponService.enhance(memberId, starterId);
+
+        assertThat(errorOf(() -> forgeWeaponService.enhance(memberId, othersWeapon.getId())))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_NOT_FOUND_EXCEPTION);
+        assertThat(errorOf(() -> forgeWeaponService.enhance(memberId, starterId)))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_NOT_FOUND_EXCEPTION);
+        assertThat(errorOf(() -> forgeWeaponService.changeRepresentative(memberId, othersWeapon.getId())))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_NOT_FOUND_EXCEPTION);
+    }
+
+    @Test
+    void 플러스20_일반_무기를_각성하면_같은_종류의_에픽_플러스10이_되고_대표_무기도_옮겨_간다() {
+        Weapon max = saveWeapon(memberId, WeaponKind.WOODCUTTER, Rarity.COMMON, ForgeRule.MAX_LEVEL);
+        forgeWeaponService.changeRepresentative(memberId, max.getId());
+
+        ForgeWeaponResultResponse result = forgeWeaponService.awaken(memberId, max.getId());
+
+        assertThat(result.weapon().kind()).isEqualTo(WeaponKind.BULWARK);
+        assertThat(result.weapon().rarity()).isEqualTo(Rarity.EPIC);
+        assertThat(result.weapon().level()).isEqualTo(Rarity.COMMON.getAwakenLevel());
+        assertThat(result.weapon().representative()).isTrue();
+        assertThat(result.newDiscovery()).isTrue();
+        assertThat(weaponRepository.findById(max.getId()).orElseThrow().getStatus())
+                .isEqualTo(WeaponStatus.AWAKENED);
+    }
+
+    @Test
+    void 플러스20이_아니거나_에픽이면_각성할_수_없다() {
+        Weapon epic = saveWeapon(memberId, WeaponKind.PROMISE, Rarity.EPIC, ForgeRule.MAX_LEVEL);
+
+        assertThat(errorOf(() -> forgeWeaponService.awaken(memberId, starterId)))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION);
+        assertThat(errorOf(() -> forgeWeaponService.awaken(memberId, epic.getId())))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION);
+    }
+
+    @Test
+    void 대표가_아닌_무기를_팔면_골드를_받고_무기고에서_사라진다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.HALBERD, Rarity.RARE, 5);
+
+        ForgeSellResponse result = forgeWeaponService.sell(memberId, weapon.getId());
+
+        assertThat(result.price()).isEqualTo(ForgeRule.sellPrice(Rarity.RARE, 5));
+        assertThat(result.gold()).isEqualTo(200_000 + result.price());
+        assertThat(weaponRepository.findById(weapon.getId())).isEmpty();
+    }
+
+    @Test
+    void 대표_무기는_팔_수_없다() {
+        assertThat(errorOf(() -> forgeWeaponService.sell(memberId, starterId)))
+                .isEqualTo(ErrorCode.FORGE_REPRESENTATIVE_WEAPON_SELL_EXCEPTION);
+    }
+
+    @Test
+    void 대표_무기를_바꾼다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.STARGAZER, Rarity.COMMON, 3);
+
+        forgeWeaponService.changeRepresentative(memberId, weapon.getId());
+
+        assertThat(forgeProfileService.getProfile(memberId).representativeWeaponId())
+                .isEqualTo(weapon.getId());
+    }
+
+    @Test
+    void 처음_온_회원이_무기고부터_열어도_첫_무기가_보인다() {
+        Long newcomer = newMember("forge-new@test.com", "새장인", "FORGENEW01");
+
+        assertThat(forgeWeaponService.getMyWeapons(newcomer)).singleElement().satisfies(weapon -> {
+            assertThat(weapon.representative()).isTrue();
+            assertThat(weapon.level()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void 확률표_인자는_무기의_희귀도와_단계다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.ANCIENT, Rarity.RARE, 7);
+        given(forgeDice.rollEnhance(any(), anyInt())).willReturn(EnhanceResult.KEEP);
+
+        forgeWeaponService.enhance(memberId, weapon.getId());
+
+        verify(forgeDice).rollEnhance(Rarity.RARE, 7);
+    }
+}
