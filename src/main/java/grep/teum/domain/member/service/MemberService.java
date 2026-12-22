@@ -53,6 +53,18 @@ public class MemberService {
                 .collect(Collectors.toMap(Member::getId, Member::getNickname));
     }
 
+    // 다른 도메인이 탈퇴한 회원을 목록에서 뺄 때 쓴다. 복구할 수 있는 2주 안의 회원도 들어간다
+    public List<Long> findWithdrawnIds() {
+        return memberRepository.findAllIdsByDeletedAtIsNotNull();
+    }
+
+    // 다른 도메인이 닉네임으로 회원을 검색할 때 쓴다. 닉네임에 keyword가 들어간 회원 id, 탈퇴한 회원은 빼고
+    public List<Long> findIdsByNicknameContaining(String keyword) {
+        return memberRepository.findAllByNicknameContainingAndDeletedAtIsNull(keyword).stream()
+                .map(Member::getId)
+                .toList();
+    }
+
     // 탈퇴 후 2주가 안 지난 회원도 아직 이메일·닉네임을 갖고 있으므로 쓸 수 없다고 답한다
     public AvailabilityResponse checkEmail(String email) {
         return new AvailabilityResponse(!memberRepository.existsByEmail(email));
