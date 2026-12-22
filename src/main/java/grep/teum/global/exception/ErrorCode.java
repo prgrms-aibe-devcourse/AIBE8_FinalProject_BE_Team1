@@ -92,6 +92,8 @@ public enum ErrorCode {
     // 테크 피드·채용공고 (지웅)
     HN_API_CALL_FAILED_EXCEPTION(HttpStatus.BAD_GATEWAY, "Hacker News API 호출에 실패했습니다."),
     INVALID_JOB_FILTER(HttpStatus.BAD_REQUEST, "채용공고 직군이나 경력 값이 올바르지 않습니다."),
+    TECH_FEED_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
+    TECH_FEED_SUBSCRIPTION_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독한 키워드가 아닙니다."),
     ;
 
     private final HttpStatus status;

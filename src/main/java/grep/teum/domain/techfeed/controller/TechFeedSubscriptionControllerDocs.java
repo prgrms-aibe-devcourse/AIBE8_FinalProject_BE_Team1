@@ -2,9 +2,13 @@ package grep.teum.domain.techfeed.controller;
 
 import grep.teum.domain.techfeed.dto.request.TechFeedSubscribeRequest;
 import grep.teum.domain.techfeed.dto.response.MyTechFeedSubscriptionsResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedArticleResponse;
 import grep.teum.domain.techfeed.dto.response.TechFeedSubscribeResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedSubscribedBlockResponse;
+import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 /**
@@ -20,4 +24,15 @@ public interface TechFeedSubscriptionControllerDocs {
 
     @Operation(summary = "테크 피드 구독 해제", description = "구독하지 않은 키워드여도 204")
     ResponseEntity<Void> unsubscribe(LoginMember loginMember, Long keywordId);
+
+    @Operation(
+            summary = "구독한 키워드별 글 블록",
+            description = "구독한 키워드마다 글 전체 수(totalCount)와 최신 글 5개. 순서는 내 구독 목록과 같다. 구독이 없으면 []. 지금은 Hacker News 글만")
+    ResponseEntity<List<TechFeedSubscribedBlockResponse>> getSubscribedBlocks(LoginMember loginMember);
+
+    @Operation(
+            summary = "구독한 키워드 하나의 글 목록",
+            description = "그 키워드가 붙은 글 전체를 최신순으로 20개씩. 틀린 커서는 400, 구독하지 않은 키워드는 404. 지금은 Hacker News 글만")
+    ResponseEntity<CursorResponse<TechFeedArticleResponse>> getKeywordArticles(
+            LoginMember loginMember, Long keywordId, String cursor);
 }
