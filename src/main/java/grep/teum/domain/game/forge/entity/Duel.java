@@ -82,4 +82,30 @@ public class Duel extends BaseEntity {
 
     // 더미면 null, 방어 보상을 하루 10번 넘게 받았으면 0
     private Long defenderRewardGold;
+
+    // 더미와의 결투. 더미는 저장하지 않으므로 상대 회원·무기 칸은 비우고 전투력만 남긴다
+    public static Duel againstDummy(
+            Long challengerId,
+            Weapon weapon,
+            BigDecimal challengerScore,
+            BigDecimal dummyScore,
+            DuelResult result,
+            long rewardGold) {
+        Duel duel = new Duel();
+        duel.challengerId = challengerId;
+        duel.challengerKind = weapon.getKind();
+        duel.challengerRarity = weapon.getRarity();
+        duel.challengerLevel = weapon.getLevel();
+        duel.challengerPower = weapon.getPower();
+        duel.defenderPower = weapon.getPower();
+        duel.challengerScore = challengerScore;
+        duel.defenderScore = dummyScore;
+        duel.result = result;
+        duel.challengerRewardGold = rewardGold;
+        return duel;
+    }
+
+    public boolean isAgainstDummy() {
+        return defenderId == null;
+    }
 }

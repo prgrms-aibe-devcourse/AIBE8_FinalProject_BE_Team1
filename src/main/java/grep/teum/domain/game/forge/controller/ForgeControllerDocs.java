@@ -3,6 +3,8 @@ package grep.teum.domain.game.forge.controller;
 import grep.teum.domain.game.forge.dto.response.ForgeAttendanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeCatalogResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeCollectionResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeDuelResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeDuelResultResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeEnhanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeProfileResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeRankingResponse;
@@ -81,4 +83,15 @@ public interface ForgeControllerDocs {
 
     @Operation(summary = "내 도감", description = "모은 칸(무기 종류 × 모습 4가지 중 본 것, 먼저 모은 것부터)과 전체 칸 수")
     ResponseEntity<ForgeCollectionResponse> getCollection(LoginMember loginMember);
+
+    @Operation(
+            summary = "결투 (더미)",
+            description = "친구 기능이 생기기 전까지는 내 대표 무기와 같은 전투력의 더미와 겨룬다. "
+                    + "점수 = 전투력 × 운(0.95~1.05), 소수점 둘째 자리까지 비교해 같으면 무승부. "
+                    + "보상은 내 대표 무기 단계 기준. 하루 10번(한국 자정 기준), 넘으면 409 FORGE_DUEL_LIMIT_EXCEPTION. "
+                    + "대표 무기가 없으면 409 FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION")
+    ResponseEntity<ForgeDuelResultResponse> duel(LoginMember loginMember);
+
+    @Operation(summary = "내 결투 기록", description = "내가 신청한 결투, 최근 것부터 20판. 더미와 겨뤘으면 dummy가 true")
+    ResponseEntity<List<ForgeDuelResponse>> getMyDuels(LoginMember loginMember);
 }

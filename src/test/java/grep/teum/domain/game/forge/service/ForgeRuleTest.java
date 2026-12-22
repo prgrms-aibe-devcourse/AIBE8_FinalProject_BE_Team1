@@ -145,4 +145,15 @@ class ForgeRuleTest {
         assertThat(low * best).isGreaterThan(ForgeRule.power(Rarity.EPIC, 12) * worst);
         assertThat(low * best).isLessThan(ForgeRule.power(Rarity.EPIC, 13) * worst);
     }
+
+    @Test
+    void 결투로_받는_골드는_이겼을_때만_상대와의_단계_차이_배수를_곱한다() {
+        int me = ForgeRule.power(Rarity.EPIC, 10);
+        int oneLevelUp = ForgeRule.power(Rarity.EPIC, 11);
+
+        assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, me)).isEqualTo(100_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, oneLevelUp)).isEqualTo(150_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.DRAW, me, oneLevelUp)).isEqualTo(70_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.LOSE, me, oneLevelUp)).isEqualTo(20_000);
+    }
 }

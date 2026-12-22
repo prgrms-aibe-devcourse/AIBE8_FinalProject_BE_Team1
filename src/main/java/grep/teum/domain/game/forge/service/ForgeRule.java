@@ -106,6 +106,15 @@ public final class ForgeRule {
         };
     }
 
+    // 결투로 받는 골드: 기본 보상에, 이겼으면 상대와의 단계 차이 배수를 곱한다
+    public static long duelReward(int level, DuelResult result, int myPower, int opponentPower) {
+        long base = duelReward(level, result);
+        if (result != DuelResult.WIN) {
+            return base;
+        }
+        return base * winRewardPercent(myPower, opponentPower) / 100;
+    }
+
     // 이겼을 때 보상 배수(%). 센 상대를 이길수록 많이, 약한 상대를 이길수록 적게 준다
     public static int winRewardPercent(int myPower, int opponentPower) {
         return winRewardPercentAtGap(levelGap(myPower, opponentPower));
