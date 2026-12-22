@@ -2,6 +2,7 @@ package grep.teum.domain.game.omok.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.Position;
@@ -11,6 +12,7 @@ import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
+import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.Instant;
@@ -22,8 +24,9 @@ class OmokBattleServiceTest {
 
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, new OmokMatchRepository());
-    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository, new OmokMapper());
+            new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
+    private final OmokBattleService omokBattleService =
+            new OmokBattleService(omokGameRepository, new OmokMapper(), mock(GameRecordService.class));
 
     // 7번(흑)과 12번(백)이 매칭된 판에서 시작한다
     @BeforeEach
@@ -154,6 +157,33 @@ class OmokBattleServiceTest {
         assertError(() -> omokBattleService.resign(20L), ErrorCode.OMOK_NOT_PLAYING_EXCEPTION);
     }
 
+    // ===== 판을 끝낸 결과는 한 번만 나온다. 받은 쪽이 그 결과로 전적을 남긴다 (#271) =====
+
+    @Test
+    void 두는_중에_바뀐_판은_진행_중이다() {
+        assertThat(omokBattleService.move(7L, 7, 7).game().status()).isEqualTo(GameStatus.PLAYING);
+        assertThat(omokBattleService.requestUndo(7L).game().status()).isEqualTo(GameStatus.PLAYING);
+        assertThat(omokBattleService.rejectUndo(12L).game().status()).isEqualTo(GameStatus.PLAYING);
+    }
+
+    @Test
+    void 시간_초과로_끝난_판은_한_번만_나온다() {
+        OmokGame game = playingGame();
+        for (int i = 0; i < 2; i++) {
+            omokBattleService.timeOutExpiredGames(afterDeadline(game));
+            omokBattleService.move(12L, 0, i);
+        }
+        // 끝난 판은 마감이 null이라 미리 정해 둔다
+        Instant expired = afterDeadline(game);
+
+        assertThat(omokBattleService.timeOutExpiredGames(expired))
+                .singleElement()
+                .satisfies(result -> assertThat(result.game().status()).isEqualTo(GameStatus.WHITE_WIN));
+        // 끝난 뒤 스케줄러가 또 돌아도 같은 판이 다시 나오지 않는다
+        assertThat(omokBattleService.timeOutExpiredGames(expired.plusSeconds(3600)))
+                .isEmpty();
+    }
+
     @Test
     void 기권으로_끝난_뒤_또_기권하면_대국_중이_아니다() {
         omokBattleService.resign(7L);
@@ -254,5 +284,69 @@ class OmokBattleServiceTest {
         assertThat(game.isTimedOut()).isTrue();
         assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
         assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+    }
+
+    // ===== 대국 중 연결 끊김 (#178) =====
+
+    @Test
+    void 대국_중이_아니면_끊기거나_접속해도_빈_값이다() {
+        assertThat(omokBattleService.disconnect(20L)).isEmpty();
+        assertThat(omokBattleService.reconnect(20L)).isEmpty();
+    }
+
+    @Test
+    void 판이_끝난_뒤에는_끊겨도_빈_값이다() {
+        omokBattleService.resign(7L);
+
+        assertThat(omokBattleService.disconnect(12L)).isEmpty();
+    }
+
+    @Test
+    void 대국_중에_끊기면_기다리는_판을_준다() {
+        OmokGameResponse game = omokBattleService.disconnect(7L).orElseThrow().game();
+
+        assertThat(game.reconnectDeadlines()).containsOnlyKeys(Stone.BLACK);
+        assertThat(game.status()).isEqualTo(GameStatus.PLAYING);
+    }
+
+    @Test
+    void 끊긴_사람의_한_수_마감도_같이_지났으면_시간_초과가_아니라_연결_끊김으로_진다() {
+        omokBattleService.disconnect(7L);
+
+        List<OmokBoardResult> changed =
+                omokBattleService.timeOutExpiredGames(Instant.now().plusSeconds(31));
+
+        OmokGameResponse game = changed.getFirst().game();
+        assertThat(game.status()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(game.disconnected()).isTrue();
+        assertThat(game.timedOut()).isFalse();
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+    }
+
+    @Test
+    void 다시_접속한_사람의_색을_알려_준다() {
+        OmokBoardResult board = omokBattleService.reconnect(12L).orElseThrow();
+
+        assertThat(omokBattleService.resumeOf(12L, board).stone()).isEqualTo(Stone.WHITE);
+        assertThat(omokBattleService.resumeOf(7L, board).stone()).isEqualTo(Stone.BLACK);
+    }
+
+    @Test
+    void 한_수_마감이_남아도_다시_접속할_시각이_지나면_끊긴_사람이_진다() {
+        // 지금은 백 차례다. 백의 한 수 마감보다 10초 이른 때에 흑의 다시 접속할 시각이 지난다
+        omokBattleService.move(7L, 7, 7);
+        OmokGame game = omokGameRepository
+                .findById(omokGameRepository.findGameIdByMemberId(7L).orElseThrow())
+                .orElseThrow();
+        Instant disconnectedAt = game.getDeadline().minusSeconds(40);
+        game.disconnect(7L, disconnectedAt);
+        Instant reconnectDeadline = disconnectedAt.plus(OmokGame.RECONNECT_TIME);
+
+        List<OmokBoardResult> changed = omokBattleService.timeOutExpiredGames(reconnectDeadline);
+
+        assertThat(game.getDeadline()).isNull();
+        assertThat(changed.getFirst().game().status()).isEqualTo(GameStatus.WHITE_WIN);
+        assertThat(changed.getFirst().game().disconnected()).isTrue();
     }
 }

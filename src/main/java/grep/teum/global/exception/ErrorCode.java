@@ -45,7 +45,6 @@ public enum ErrorCode {
     GOOGLE_EMAIL_ALREADY_REGISTERED_EXCEPTION(HttpStatus.CONFLICT, "이미 이메일로 가입된 주소입니다. 이메일로 로그인해 주세요."),
     GOOGLE_LOGIN_FAILED_EXCEPTION(HttpStatus.UNAUTHORIZED, "구글 로그인에 실패했습니다."),
     OMOK_GAME_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "오목 판을 찾을 수 없습니다."),
-    OMOK_GAME_OVER_EXCEPTION(HttpStatus.CONFLICT, "이미 끝난 판입니다."),
     OMOK_NOT_YOUR_TURN_EXCEPTION(HttpStatus.CONFLICT, "상대 차례입니다."),
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
     OMOK_ALREADY_PLACED_EXCEPTION(HttpStatus.CONFLICT, "이미 돌이 있는 자리입니다."),

@@ -3,13 +3,19 @@ package grep.teum.domain.game.omok.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import grep.teum.domain.game.omok.dto.OmokMatchResult;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
+import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
+import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -22,7 +28,9 @@ class OmokMatchServiceTest {
 
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
-    private final OmokMatchService omokMatchService = new OmokMatchService(omokGameRepository, omokMatchRepository);
+    private final GameRecordService gameRecordService = mock(GameRecordService.class);
+    private final OmokMatchService omokMatchService =
+            new OmokMatchService(omokGameRepository, omokMatchRepository, gameRecordService);
 
     // ===== 예외: 이미 대기 중, 이미 대국 중 =====
 
@@ -69,22 +77,71 @@ class OmokMatchServiceTest {
     void 두_명이_모이면_먼저_기다린_사람이_흑인_판이_만들어진다() {
         omokMatchService.match(7L);
 
-        Optional<OmokGame> game = omokMatchService.match(12L);
+        GamePlayerResponse seven = new GamePlayerResponse("일곱", 3, 1, 0);
+        GamePlayerResponse twelve = new GamePlayerResponse("열둘", 0, 0, 1);
+        when(gameRecordService.getPlayer(7L)).thenReturn(seven);
+        when(gameRecordService.getPlayer(12L)).thenReturn(twelve);
 
-        assertThat(game).isPresent();
-        assertThat(game.get().getBlackMemberId()).isEqualTo(7L);
-        assertThat(game.get().getWhiteMemberId()).isEqualTo(12L);
+        Optional<OmokMatchResult> match = omokMatchService.match(12L);
+
+        assertThat(match).isPresent();
+        assertThat(match.get().game().getBlackMemberId()).isEqualTo(7L);
+        assertThat(match.get().game().getWhiteMemberId()).isEqualTo(12L);
+        assertThat(match.get().black()).isEqualTo(seven);
+        assertThat(match.get().white()).isEqualTo(twelve);
+    }
+
+    // ===== 전적을 찾지 못하면 판을 만들지 않는다. 아무도 모르는 판이 시간 초과로 끝나 전적에 남지 않게 (#271) =====
+
+    @Test
+    void 흑의_전적을_찾지_못하면_판을_만들지_않고_흑은_계속_기다린다() {
+        omokMatchService.match(7L);
+        when(gameRecordService.getPlayer(7L)).thenThrow(new IllegalStateException("DB 연결 끊김"));
+
+        assertThatThrownBy(() -> omokMatchService.match(12L)).hasMessage("DB 연결 끊김");
+
+        assertNoGameAndSevenStillWaits();
+    }
+
+    @Test
+    void 백의_전적을_찾지_못하면_판을_만들지_않고_흑은_계속_기다린다() {
+        omokMatchService.match(7L);
+        when(gameRecordService.getPlayer(12L)).thenThrow(new IllegalStateException("DB 연결 끊김"));
+
+        assertThatThrownBy(() -> omokMatchService.match(12L)).hasMessage("DB 연결 끊김");
+
+        assertNoGameAndSevenStillWaits();
+        // 다음에 누른 사람과 바로 판이 생기고 7번이 그대로 흑이다
+        assertThat(omokMatchService.match(20L).orElseThrow().game().getBlackMemberId())
+                .isEqualTo(7L);
+    }
+
+    private void assertNoGameAndSevenStillWaits() {
+        assertThat(omokGameRepository.findAll()).isEmpty();
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
+        assertThat(omokGameRepository.findGameIdByMemberId(12L)).isEmpty();
+        assertThat(omokMatchRepository.isWaiting(7L)).isTrue();
+        assertThat(omokMatchRepository.isWaiting(12L)).isFalse();
     }
 
     @Test
     void 판이_만들어지면_대기_목록이_비고_두_회원_모두_그_판에_적힌다() {
         omokMatchService.match(7L);
-        String gameId = omokMatchService.match(12L).orElseThrow().getId();
+        String gameId = omokMatchService.match(12L).orElseThrow().game().getId();
 
         assertThat(omokMatchRepository.getWaitingSize()).isZero();
         assertThat(omokGameRepository.findById(gameId)).isPresent();
         assertThat(omokGameRepository.findGameIdByMemberId(7L)).contains(gameId);
         assertThat(omokGameRepository.findGameIdByMemberId(12L)).contains(gameId);
+    }
+
+    @Test
+    void 판_번호는_자르지_않은_UUID다() {
+        // 끝난 판의 번호는 전적에 unique로 영구히 남는다. 잘라 쓰면 판이 쌓일수록 번호가 겹쳐 전적이 빠진다
+        omokMatchService.match(7L);
+        String gameId = omokMatchService.match(12L).orElseThrow().game().getId();
+
+        assertThat(UUID.fromString(gameId)).hasToString(gameId);
     }
 
     // ===== 취소: 대기 중에 나가면 줄에서 빠진다 =====
@@ -119,7 +176,7 @@ class OmokMatchServiceTest {
             executor.submit(() -> {
                 try {
                     start.await();
-                    omokMatchService.match(id).ifPresent(games::add);
+                    omokMatchService.match(id).map(OmokMatchResult::game).ifPresent(games::add);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } finally {

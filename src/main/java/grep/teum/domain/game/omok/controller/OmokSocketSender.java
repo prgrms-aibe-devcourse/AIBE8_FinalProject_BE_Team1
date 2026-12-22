@@ -1,11 +1,15 @@
 package grep.teum.domain.game.omok.controller;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.dto.OmokMatchResult;
+import grep.teum.domain.game.omok.dto.OmokResumeResult;
 import grep.teum.domain.game.omok.dto.response.OmokSocketBoardResponse;
 import grep.teum.domain.game.omok.dto.response.OmokSocketResponse;
+import grep.teum.domain.game.omok.dto.response.OmokSocketResumeResponse;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokGame;
+import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import java.io.IOException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -24,20 +28,36 @@ public class OmokSocketSender {
     private final OmokSessionRepository omokSessionRepository;
     private final JsonMapper jsonMapper;
 
-    // 흑, 백 두 사람에게 MATCHED 타입으로 전송. 화면은 deadline으로 흑의 첫 수 시간을 센다
-    public void sendMatched(OmokGame game) throws IOException {
+    // 흑, 백 두 사람에게 MATCHED 타입으로 전송. 화면은 deadline으로 흑의 첫 수 시간을 센다.
+    // 두 사람 모두 같은 대국자 정보(black, white)를 받고, stone으로 자기 색을 안다
+    public void sendMatched(OmokMatchResult match) throws IOException {
+        OmokGame game = match.game();
+        GamePlayerResponse black = match.black();
+        GamePlayerResponse white = match.white();
         sendToBoth(
                 game.getId(),
                 game.getBlackMemberId(),
                 game.getWhiteMemberId(),
-                new OmokSocketResponse("MATCHED", game.getId(), Stone.BLACK, game.getDeadline()),
-                new OmokSocketResponse("MATCHED", game.getId(), Stone.WHITE, game.getDeadline()));
+                new OmokSocketResponse("MATCHED", game.getId(), Stone.BLACK, game.getDeadline(), black, white),
+                new OmokSocketResponse("MATCHED", game.getId(), Stone.WHITE, game.getDeadline(), black, white));
     }
 
     // 흑, 백 두 사람에게 같은 판 전체를 BOARD 타입으로 전송. 판 모양은 서비스가 잠근 채로 만든 스냅숏이다
     public void sendBoard(OmokBoardResult result) throws IOException {
         OmokSocketBoardResponse board = new OmokSocketBoardResponse("BOARD", result.game());
         sendToBoth(result.game().id(), result.blackMemberId(), result.whiteMemberId(), board, board);
+    }
+
+    // 다시 접속한 회원에게만 RESUMED 타입으로 전송
+    public void sendResumed(Long memberId, OmokResumeResult resume) throws IOException {
+        send(
+                memberId,
+                new OmokSocketResumeResponse(
+                        "RESUMED",
+                        resume.stone(),
+                        resume.black(),
+                        resume.white(),
+                        resume.board().game()));
     }
 
     // 흑에게 못 보내도 백에게는 보낸다. 실패는 두 사람 모두에게 보내 본 뒤 던진다

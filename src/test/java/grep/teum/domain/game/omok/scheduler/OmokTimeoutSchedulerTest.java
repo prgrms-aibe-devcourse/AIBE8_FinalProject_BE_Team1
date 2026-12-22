@@ -7,9 +7,13 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import grep.teum.domain.game.omok.controller.OmokBoardPublisher;
 import grep.teum.domain.game.omok.controller.OmokSocketSender;
+import grep.teum.domain.game.omok.dto.OmokBoardResult;
+import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
@@ -17,6 +21,7 @@ import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
+import grep.teum.domain.game.record.service.GameRecordService;
 import java.io.IOException;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -30,12 +35,17 @@ class OmokTimeoutSchedulerTest {
 
     private final OmokSessionRepository omokSessionRepository = new OmokSessionRepository();
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
+    private final GameRecordService gameRecordService = mock(GameRecordService.class);
     private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, new OmokMatchRepository());
-    private final OmokBattleService omokBattleService = new OmokBattleService(omokGameRepository, new OmokMapper());
+            new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
+    private final OmokBattleService omokBattleService =
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService);
     private final OmokTimeoutScheduler scheduler = new OmokTimeoutScheduler(
             omokBattleService,
-            new OmokSocketSender(omokSessionRepository, JsonMapper.builder().build()));
+            new OmokBoardPublisher(
+                    new OmokSocketSender(
+                            omokSessionRepository, JsonMapper.builder().build()),
+                    gameRecordService));
 
     // 회원의 연결을 흉내 내어 연결 목록에 넣는다
     private WebSocketSession connect(Long memberId) {
@@ -47,7 +57,7 @@ class OmokTimeoutSchedulerTest {
     // 두 회원을 매칭해 판을 만든다. 앞 사람이 흑이다
     private OmokGame match(Long black, Long white) {
         omokMatchService.match(black);
-        return omokMatchService.match(white).orElseThrow();
+        return omokMatchService.match(white).orElseThrow().game();
     }
 
     private String lastSentTo(WebSocketSession session) throws IOException {
@@ -119,6 +129,29 @@ class OmokTimeoutSchedulerTest {
         assertThat(lastSentTo(otherWhite)).contains("\"type\":\"BOARD\"");
     }
 
+    @Test
+    void 전적을_남기지_못한_판도_보내고_다른_판도_처리한_뒤_실패를_던진다() throws IOException {
+        WebSocketSession black = connect(7L);
+        WebSocketSession otherWhite = connect(21L);
+        OmokGame first = match(7L, 12L);
+        OmokGame second = match(20L, 21L);
+        // 두 판 모두 흑이 2번 넘기고 백이 둔 상태. 한 번 더 넘기면 두 판 모두 시간패로 끝난다
+        for (int col = 0; col < 2; col++) {
+            scheduler.timeOutExpiredGames(latest(first, second).plusSeconds(1));
+            omokBattleService.move(12L, 0, col);
+            omokBattleService.move(21L, 0, col);
+        }
+        doThrow(new IllegalStateException("DB 연결 끊김")).when(gameRecordService).save(any());
+        Instant bothExpired = latest(first, second).plusSeconds(1);
+
+        assertThatThrownBy(() -> scheduler.timeOutExpiredGames(bothExpired))
+                .isInstanceOf(IllegalStateException.class)
+                .satisfies(e -> assertThat(e.getSuppressed()).hasSize(2));
+
+        assertThat(lastOf(black)).contains("\"status\":\"WHITE_WIN\"");
+        assertThat(lastOf(otherWhite)).contains("\"status\":\"WHITE_WIN\"");
+    }
+
     // 두 판 모두 마감이 지난 시각을 고르려고 늦은 쪽 마감을 쓴다
     private static Instant latest(OmokGame a, OmokGame b) {
         return a.getDeadline().isAfter(b.getDeadline()) ? a.getDeadline() : b.getDeadline();
@@ -156,5 +189,22 @@ class OmokTimeoutSchedulerTest {
         assertThat(lastOf(black))
                 .isEqualTo(lastOf(white))
                 .contains("\"status\":\"WHITE_WIN\"", "\"timedOut\":true", "\"deadline\":null");
+        // 차례만 넘어간 두 번은 남기지 않고, 끝난 판만 한 번 남긴다
+        ArgumentCaptor<OmokBoardResult> saved = ArgumentCaptor.forClass(OmokBoardResult.class);
+        verify(gameRecordService, times(1)).save(saved.capture());
+        assertThat(saved.getValue().game().status()).isEqualTo(GameStatus.WHITE_WIN);
+    }
+
+    @Test
+    void 끊긴_사람이_다시_접속하지_않으면_상대에게_연결_끊김승_판을_보낸다() throws IOException {
+        WebSocketSession white = connect(12L);
+        OmokGame game = match(7L, 12L);
+        omokBattleService.disconnect(7L);
+
+        scheduler.timeOutExpiredGames(
+                game.getDeadline().plus(OmokGame.RECONNECT_TIME).plusSeconds(1));
+
+        assertThat(lastOf(white)).contains("\"status\":\"WHITE_WIN\"", "\"disconnected\":true");
+        verify(gameRecordService).save(any());
     }
 }
