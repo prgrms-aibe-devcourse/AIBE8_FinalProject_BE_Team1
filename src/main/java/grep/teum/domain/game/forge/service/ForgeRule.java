@@ -21,7 +21,7 @@ public final class ForgeRule {
 
     public static final long FORGE_COST = 500;
     public static final long ATTENDANCE_GOLD = 200_000;
-    public static final long STREAK_BONUS_GOLD = 20_000; // 7일 연속 출석할 때마다
+    public static final long STREAK_BONUS_GOLD = 100_000; // 7일 연속 출석할 때마다 (출석 보상의 절반)
     public static final int STREAK_BONUS_DAYS = 7;
     public static final int WEAPON_LIMIT = 20;
 

@@ -27,7 +27,7 @@ GET /api/forge/me · POST /api/forge/attendance → ForgeController (로그인 �
      → /me: ForgeProfileMapper.toResponse(오늘 = 한국 날짜)
      → /attendance: ForgeProfile.attend(오늘)
           오늘 이미 출석 → 409 FORGE_ALREADY_ATTENDED_EXCEPTION
-          어제도 출석 → 연속 +1, 아니면 1부터. 200,000G, 연속 7·14·21…일째는 +20,000G
+          어제도 출석 → 연속 +1, 아니면 1부터. 200,000G, 연속 7·14·21…일째는 +100,000G
 ```
 
 ## 핵심 메서드
