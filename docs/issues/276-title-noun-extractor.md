@@ -31,13 +31,12 @@ extract(title)
 
 ### `TitleNounExtractor()` 생성자
 
-- 하는 일: 분석기를 한 번 만들고, `extract("반도체")`를 한 번 불러 사전을 미리 읽는다.
-- 왜: Nori는 사전을 생성자가 아니라 첫 분석 때 읽는다. 생성자 2ms, 첫 호출 244ms였다. 미리 읽지 않으면 첫 기사가 그만큼 늦어진다. bootRun 시작은 dev 4.65초, 이 브랜치 4.97초였다.
+- 하는 일: 분석기를 한 번 만들어 빈 하나에서 공유한다.
+- 왜: 사전은 생성자가 아니라 첫 분석 때 읽는다(약 0.24초, 생성자는 2ms). 이 추출기는 NewsData 수집 배치에서만 불릴 예정이라 기다리는 사용자가 없으므로 미리 읽지 않는다.
 
 ```java
 this.analyzer = new KoreanAnalyzer(
         null, KoreanTokenizer.DecompoundMode.NONE, EnumSet.complementOf(EnumSet.copyOf(NOUN_TAGS)), false);
-extract("반도체");
 ```
 
 ### `TitleNounExtractor.extract(title)`
