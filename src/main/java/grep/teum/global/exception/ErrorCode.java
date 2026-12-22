@@ -64,6 +64,7 @@ public enum ErrorCode {
     FORGE_DUEL_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "오늘 결투 횟수를 다 썼습니다. 내일 다시 겨뤄 주세요."),
     FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "대표 무기가 없습니다. 무기고에서 대표 무기를 정해 주세요."),
     FORGE_REPRESENTATIVE_WEAPON_SELL_EXCEPTION(HttpStatus.CONFLICT, "대표 무기는 팔 수 없습니다. 다른 무기를 대표로 정해 주세요."),
+    ARCADE_SCORE_OUT_OF_RANGE_EXCEPTION(HttpStatus.BAD_REQUEST, "그 게임에서 낼 수 없는 점수입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
