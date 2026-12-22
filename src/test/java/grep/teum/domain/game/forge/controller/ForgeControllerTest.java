@@ -49,11 +49,11 @@ class ForgeControllerTest {
         mockMvc.perform(get(URL).header(
                                 HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(1L, "USER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.kinds.length()").value(18))
-                .andExpect(jsonPath("$.kinds[0].code").value("WANDERER"))
+                .andExpect(jsonPath("$.kinds.length()").value(61))
+                .andExpect(jsonPath("$.kinds[0].code").value("GREATSWORD"))
                 .andExpect(jsonPath("$.kinds[0].typeLabel").value("검"))
-                .andExpect(jsonPath("$.kinds[0].tierNames.length()").value(4))
-                .andExpect(jsonPath("$.rarities.length()").value(3))
+                .andExpect(jsonPath("$.kinds[0].forms.length()").value(5))
+                .andExpect(jsonPath("$.rarities.length()").value(5))
                 .andExpect(jsonPath("$.rarities[2].code").value("EPIC"))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable.length()").value(19))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].level").value(1))
@@ -127,7 +127,7 @@ class ForgeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.discovered.length()").value(1))
                 .andExpect(jsonPath("$.discovered[0].tier").value(0))
-                .andExpect(jsonPath("$.total").value(72));
+                .andExpect(jsonPath("$.total").value(305));
     }
 
     @Test

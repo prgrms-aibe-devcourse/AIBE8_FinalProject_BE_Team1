@@ -21,9 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ForgeDiscoveryService {
 
-    // 무기마다 모습이 4가지 (+1~5, +6~10, +11~15, +16~20)
-    private static final int TIERS_PER_KIND = 4;
-
     private final DiscoveryRepository discoveryRepository;
 
     // 내 도감. 모은 칸과 전체 칸 수. 무기 종류가 늘면 전체 칸 수도 따라 는다
@@ -31,7 +28,7 @@ public class ForgeDiscoveryService {
         List<Entry> discovered = discoveryRepository.findAllByMemberIdOrderByIdAsc(memberId).stream()
                 .map(discovery -> new Entry(discovery.getKind(), discovery.getTier()))
                 .toList();
-        return new ForgeCollectionResponse(discovered, WeaponKind.values().length * TIERS_PER_KIND);
+        return new ForgeCollectionResponse(discovered, WeaponKind.values().length * ForgeRule.FORMS_PER_KIND);
     }
 
     // 무기의 지금 모습을 도감에 남긴다. 처음 보는 모습이면 true

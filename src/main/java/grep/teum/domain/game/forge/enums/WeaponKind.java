@@ -1,159 +1,572 @@
 package grep.teum.domain.game.forge.enums;
 
 import grep.teum.domain.game.forge.service.ForgeRule;
-import java.util.Arrays;
 import java.util.List;
 import lombok.Getter;
 
 /**
- * 무기 18종 (검·도끼·지팡이 각 5종 + 종류별 에픽 1종).
+ * 무기 61종. 기준은 디자인 시안 v2(roster.js)이고, 표는 docs/forge/weapons.md에 있다. 시안을 고치면 이 enum도 같이 고친다.
  *
- * <p>tierNames는 5단계마다 바뀌는 이름이다. [+1~5, +6~10, +11~15, +16~20]
+ * <p>종류(검·도끼·지팡이·활·단검)마다 일반 5 · 희귀 3 · 에픽 2 · 레전더리 1(지팡이 2) · 특별 1. 무기마다 희귀도가 정해져 있다.
+ * forms는 모습 5가지의 이름이다 [+1~5, +6~10, +11~15, +16~19, +20]. 대표 이름은 +20 모습의 이름이다.
  * 무기 그림은 프론트가 같은 code로 그린다.
  */
 @Getter
 public enum WeaponKind {
     // 검
+    GREATSWORD(
+            WeaponType.SWORD,
+            Rarity.COMMON,
+            "기사단 수련장에서 가장 많이 부러진 대검. 그래서 가장 많이 다시 벼려졌다.",
+            "부러진 대검",
+            "다시 벼린 대검",
+            "기사단 대검",
+            "성벽 수호 대검",
+            "성벽을 지킨 금장 대검"),
     WANDERER(
             WeaponType.SWORD,
-            false,
-            "먼 길을 함께 걸어 온 평범한 강철 검. 평범해서 오래 남았다.",
-            "녹슨 여행자의 검",
+            Rarity.COMMON,
+            "용사의 검을 흉내 내 만든 평범한 강철 검. 아무도 가짜인 줄 몰랐다.",
+            "녹슨 장검",
+            "손질한 장검",
             "여행자의 장검",
-            "먼 길의 동반자",
-            "귀향하는 용사의 검"),
-    MOONLIGHT(WeaponType.SWORD, false, "달빛 아래에서만 칼날이 보인다는 가느다란 레이피어.", "달빛 연습검", "은월 레이피어", "초승달의 찌르기", "만월의 맹세"),
-    ELVEN(
+            "귀향하는 용사의 장검",
+            "전설이 된 여행자의 검"),
+    RAPIER(
             WeaponType.SWORD,
-            false,
+            Rarity.COMMON,
+            "찌르는 데만 쓴다. 휘두르면 휜다.",
+            "휜 연습용 세검",
+            "펜싱 세검",
+            "귀족의 레이피어",
+            "결투가의 레이피어",
+            "결투왕의 레이피어"),
+    SCIMITAR(
+            WeaponType.SWORD,
+            Rarity.COMMON,
+            "모래 폭풍 속에서도 날이 무뎌지지 않는다고 상인들이 자랑한다.",
+            "이 빠진 곡도",
+            "사막 상인의 곡도",
+            "모래바람 곡도",
+            "호위대장의 곡도",
+            "사막 왕의 시미터"),
+    GUARDSMAN(
+            WeaponType.SWORD,
+            Rarity.COMMON,
+            "방패 뒤에서 짧게 찌른다. 성문 앞에서는 긴 검보다 쓸모 있다.",
+            "부러진 훈련용 검",
+            "병사의 짧은 검",
+            "근위대 단병검",
+            "백전노장의 단병검",
+            "왕이 내린 근위검"),
+    AZURE(
+            WeaponType.SWORD,
+            Rarity.RARE,
+            "호수의 물결을 본떠 벼린 검. 휘두르면 물소리가 난다.",
+            "물결 무늬 단검",
+            "청람의 물결검",
+            "파도를 두른 검",
+            "심해를 가르는 물의 검",
+            "바다를 다스리는 검"),
+    VERDANT(
+            WeaponType.SWORD,
+            Rarity.RARE,
             "엘프 순찰대가 숲길에서 쓰던 곡도. 천 년이 지나도 녹슬지 않는다.",
-            "숲길의 곡도",
-            "엘프 순찰대의 곡도",
-            "고목의 노래",
-            "천년 숲의 곡도"),
-    KNIGHT(
+            "가지에 묶은 칼날",
+            "엘프 곡도",
+            "잎맥 곡도",
+            "살아 숨 쉬는 숲의 곡도",
+            "세계수의 곡도"),
+    EMBER(
             WeaponType.SWORD,
-            false,
-            "북쪽 성벽을 지키던 기사단의 대검. 무겁지만 흔들리지 않는다.",
-            "수련 기사의 대검",
-            "북방 기사단 대검",
-            "성벽을 지킨 대검",
-            "불멸 기사단장의 대검"),
-    AZURE(WeaponType.SWORD, false, "호수의 물결을 본떠 벼린 검. 휘두르면 물소리가 난다.", "물결 무늬 검", "청람의 물결검", "호수를 가르는 검", "심해의 파도검"),
+            Rarity.RARE,
+            "대장간 화로의 마지막 불씨로 벼렸다. 추운 밤이면 칼집이 따뜻하다.",
+            "그을린 검",
+            "불씨를 품은 검",
+            "타오르는 검",
+            "불꽃을 두른 검",
+            "꺼지지 않는 화염검"),
+    DAWN(
+            WeaponType.SWORD,
+            Rarity.EPIC,
+            "가장 어두운 밤에 뽑으면 그 자리에서 해가 뜬다.",
+            "빛바랜 의식용 검",
+            "금빛 태양검",
+            "여명의 성검",
+            "빛 그 자체",
+            "새벽을 여는 태양검"),
+    ABYSS(
+            WeaponType.SWORD,
+            Rarity.EPIC,
+            "마족의 그림자를 칼날에 가둬 두었다. 밤이 되면 가끔 혼자 운다.",
+            "그을린 흑검",
+            "톱니 흑검",
+            "눈 뜬 마검",
+            "심연을 삼킨 대검",
+            "심연의 군주"),
+    HERO(
+            WeaponType.SWORD,
+            Rarity.LEGENDARY,
+            "다시 만나자는 약속 하나로 천 년을 버틴 용사의 검.",
+            "봉인된 검",
+            "금 간 봉인",
+            "용사의 검",
+            "약속의 용사검",
+            "용사의 귀환"),
+    LEEK(
+            WeaponType.SWORD,
+            Rarity.SPECIAL,
+            "베는 맛은 없지만 국물 맛은 낸다. 장 보고 오는 길에 용을 쓰러뜨렸다는 소문이 있다.",
+            "시든 대파",
+            "싱싱한 대파",
+            "대파 검",
+            "전설의 대파 검",
+            "대파 대왕의 성검"),
 
     // 도끼
     WOODCUTTER(
             WeaponType.AXE,
-            false,
+            Rarity.COMMON,
             "숲지기 마을의 손도끼. 장작을 패던 날이 전투보다 길었다.",
+            "이 빠진 손도끼",
             "나무꾼의 손도끼",
             "숲지기의 도끼",
-            "늙은 참나무의 도끼",
-            "세계수를 다듬는 도끼"),
+            "벌목꾼의 장도끼",
+            "금테 두른 벌목 도끼"),
     DWARF(
             WeaponType.AXE,
-            false,
-            "드워프 전사가 대대로 물려 쓰는 전투도끼. 방패보다 단단하다.",
-            "견습 전사의 도끼",
+            Rarity.COMMON,
+            "드워프 전사가 대대로 물려 쓰는 도끼. 스승은 제자에게 이 도끼와 잔소리를 같이 물려준다.",
+            "녹슨 양날도끼",
             "드워프 전투도끼",
-            "산맥 수호자의 도끼",
-            "강철 산맥의 왕도끼"),
-    NORTHERN(
+            "강철 산맥의 도끼",
+            "드워프 왕의 양날도끼",
+            "드워프 왕가의 유산"),
+    NORTHMAN(
             WeaponType.AXE,
-            false,
-            "눈보라 속 북부 전사들의 양날도끼. 한쪽 날은 늘 동료를 향하지 않는다.",
-            "눈길 양날도끼",
-            "북부 전사의 양날도끼",
-            "설원 늑대의 송곳니",
-            "영원한 겨울의 양날도끼"),
-    HALBERD(
+            Rarity.COMMON,
+            "날 아래쪽이 수염처럼 늘어졌다. 방패 가장자리를 걸어 당긴다.",
+            "녹슨 수염도끼",
+            "북부 어부의 도끼",
+            "북방 전사의 수염도끼",
+            "바다 사나이의 장도끼",
+            "북방 왕의 수염도끼"),
+    MINER(
             WeaponType.AXE,
-            false,
-            "왕도의 성문을 지키던 창도끼. 문이 닫히는 소리를 기억한다.",
-            "초병의 할버드",
-            "성문 수비대 할버드",
-            "왕도의 창도끼",
-            "마지막 성문의 할버드"),
-    CRESCENT(WeaponType.AXE, false, "초승달처럼 휜 큰 도끼. 밤이 깊을수록 날이 밝아진다.", "초승달 도끼", "달그림자 도끼", "월식의 도끼", "밤을 베는 대월부"),
+            Rarity.COMMON,
+            "원래는 돌을 캐는 연장이다. 드워프들은 이걸로도 싸운다.",
+            "녹슨 곡괭이",
+            "광부의 곡괭이",
+            "갱도 반장의 곡괭이",
+            "광맥을 찾는 곡괭이",
+            "금광을 찾은 곡괭이"),
+    CLEAVER(
+            WeaponType.AXE,
+            Rarity.COMMON,
+            "고기 써는 칼이 커지다 보니 도끼가 되었다. 뼈도 한 번에 끊는다.",
+            "이 빠진 고기칼",
+            "푸줏간 도끼",
+            "주방장의 칼도끼",
+            "왕궁 주방장의 칼도끼",
+            "왕궁 연회의 칼도끼"),
+    FROST(
+            WeaponType.AXE,
+            Rarity.RARE,
+            "북부 설원의 창도끼. 날에 입김을 불면 그대로 얼어붙는다.",
+            "성에 낀 창",
+            "서리 할버드",
+            "고드름 할버드",
+            "빙하를 깎은 할버드",
+            "영원한 겨울의 할버드"),
+    EARTH(
+            WeaponType.AXE,
+            Rarity.RARE,
+            "산을 깎아 만든 도끼. 들고 있으면 발이 땅에 붙는 느낌이 든다.",
+            "돌도끼",
+            "다듬은 돌도끼",
+            "호박이 박힌 도끼",
+            "산맥을 쪼갠 도끼",
+            "대륙을 가르는 도끼"),
+    TIDE(
+            WeaponType.AXE,
+            Rarity.RARE,
+            "난파선에서 건진 닻을 두드려 만들었다. 아직도 짠 냄새가 난다.",
+            "녹슨 닻",
+            "항구의 닻도끼",
+            "파도를 찍는 도끼",
+            "심해의 닻도끼",
+            "바다를 끌어올리는 닻도끼"),
+    MAGMA(
+            WeaponType.AXE,
+            Rarity.EPIC,
+            "화산 한가운데서 식지 않은 채 꺼냈다. 손잡이만 겨우 미지근하다.",
+            "식어 버린 용암 덩어리",
+            "흑요석 도끼",
+            "용암 대월부",
+            "분화하는 대월부",
+            "화산 그 자체"),
+    STAG(
+            WeaponType.AXE,
+            Rarity.EPIC,
+            "숲의 왕이던 사슴이 떨군 뿔로 만들었다. 도끼를 들면 숲의 짐승들이 길을 비킨다.",
+            "사슴뿔 조각",
+            "뿔 손도끼",
+            "사슴뿔 양날도끼",
+            "숲의 왕관 도끼",
+            "뿔사슴왕"),
+    CRIMSON(
+            WeaponType.AXE,
+            Rarity.LEGENDARY,
+            "떨리는 손으로 끝내 붉은 용을 쪼갠 전사의 도끼. 겁이 많을수록 더 세게 내리친다.",
+            "붉은 천을 감은 도끼",
+            "전사의 도끼",
+            "용을 벤 도끼",
+            "적룡을 쪼갠 도끼",
+            "적룡왕의 도끼"),
+    MACKEREL(
+            WeaponType.AXE,
+            Rarity.SPECIAL,
+            "생각보다 훨씬 단단하다. 녹기 전에 결투를 끝내야 한다.",
+            "녹아 버린 고등어",
+            "꽁꽁 언 고등어",
+            "고등어 도끼",
+            "황금 고등어 대월부",
+            "바다의 왕 고등어"),
 
     // 지팡이
+    OAK(
+            WeaponType.STAFF,
+            Rarity.COMMON,
+            "모든 마법사가 처음 손에 쥐는 떡갈나무 지팡이.",
+            "주운 나뭇가지",
+            "떡갈나무 지팡이",
+            "옹이 지팡이",
+            "고목의 지팡이",
+            "세계수의 어린 가지"),
     APPRENTICE(
             WeaponType.STAFF,
-            false,
-            "모든 마법사가 처음 손에 쥐는 떡갈나무 지팡이.",
-            "떡갈나무 지팡이",
+            Rarity.COMMON,
+            "시험에 세 번 떨어진 마법사의 지팡이. 네 번째에 붙었다.",
+            "금 간 유리 막대",
             "견습 마법사의 지팡이",
+            "초승달 지팡이",
             "일급 마법사의 지팡이",
             "대마법사의 첫 지팡이"),
-    FLOWER(
+    SHEPHERD(
             WeaponType.STAFF,
-            false,
+            Rarity.COMMON,
+            "길 잃은 양을 갈고리로 끌어 온다. 마법사보다 양을 더 많이 구했다.",
+            "부러진 막대",
+            "목동의 지팡이",
+            "양치기 대장의 지팡이",
+            "고원 목자의 지팡이",
+            "천 마리 양의 목자 지팡이"),
+    PILGRIM(
+            WeaponType.STAFF,
+            Rarity.COMMON,
+            "걸을 때마다 고리가 짤랑거린다. 산짐승이 그 소리를 듣고 길을 비킨다.",
+            "녹슨 고리 지팡이",
+            "순례자의 고리 지팡이",
+            "수도원의 육환장",
+            "고승의 육환장",
+            "금빛 육환장"),
+    TOTEM(
+            WeaponType.STAFF,
+            Rarity.COMMON,
+            "조상의 얼굴을 깎아 넣었다. 마법은 없지만 아무도 함부로 건드리지 않는다.",
+            "깃털 묶은 막대",
+            "마을 주술사의 지팡이",
+            "토템 지팡이",
+            "족장의 토템 지팡이",
+            "금칠한 대족장의 토템"),
+    BLOOM(
+            WeaponType.STAFF,
+            Rarity.RARE,
             "꽃밭을 피우는 마법만 담긴 지팡이. 쓸모없다는 말을 천 년째 듣는다.",
+            "꽃봉오리 지팡이",
             "들꽃 지팡이",
-            "꽃밭을 피우는 지팡이",
-            "봄을 부르는 지팡이",
-            "끝없는 화원의 지팡이"),
-    PRIEST(
+            "꽃다발 지팡이",
+            "끝없는 화원의 지팡이",
+            "천 년 피는 꽃밭"),
+    LANTERN(
             WeaponType.STAFF,
-            false,
-            "흔들면 은방울 소리가 나는 사제의 지팡이. 술 냄새가 조금 난다.",
-            "수련 사제의 지팡이",
-            "은방울 지팡이",
-            "축복의 종소리",
-            "여신의 은방울"),
-    ANCIENT(
+            Rarity.RARE,
+            "밤길을 밝히던 순례자의 지팡이. 등롱 안의 불은 백 년 동안 한 번도 꺼진 적이 없다.",
+            "촛불 꽂은 막대",
+            "등불 지팡이",
+            "유리 등롱 지팡이",
+            "도깨비불 등롱",
+            "밤을 밝히는 별불"),
+    MUSHROOM(
             WeaponType.STAFF,
-            false,
-            "잊힌 마도서를 여는 열쇠였다는 고대의 지팡이.",
-            "오래된 마도 지팡이",
-            "고대 마도의 지팡이",
-            "잊힌 마도서의 열쇠",
-            "천년 마도의 정수"),
-    STARGAZER(WeaponType.STAFF, false, "별자리를 읽어 길을 찾던 여행자의 지팡이.", "별자리 지팡이", "별읽기의 지팡이", "유성을 부르는 지팡이", "은하를 엮는 지팡이"),
+            Rarity.RARE,
+            "축축한 숲 밑동에서 자랐다. 밤이 되면 갓의 점들이 빛난다.",
+            "말린 버섯 막대",
+            "버섯 지팡이",
+            "빛버섯 지팡이",
+            "포자를 흩는 지팡이",
+            "숲 밑동의 버섯왕"),
+    STARGAZER(
+            WeaponType.STAFF,
+            Rarity.EPIC,
+            "별자리를 읽어 길을 찾던 지팡이. 끝에 매달린 별은 진짜다.",
+            "낡은 망원경 지팡이",
+            "별읽기의 지팡이",
+            "별자리 지팡이",
+            "하늘을 도는 혼천의",
+            "별을 엮는 자"),
+    HOURGLASS(
+            WeaponType.STAFF,
+            Rarity.EPIC,
+            "모래가 다 떨어질 때까지 주문 하나를 붙잡아 둔다. 뒤집으면 하루가 조금 길어진다.",
+            "깨진 모래시계",
+            "모래시계 지팡이",
+            "시간을 재는 지팡이",
+            "멈춘 시간의 지팡이",
+            "천 년을 거스르는 모래시계"),
+    MILLENNIUM(
+            WeaponType.STAFF,
+            Rarity.LEGENDARY,
+            "천 년을 살아온 마법사의 지팡이. 마력을 숨기는 데 쓴 시간이 마법을 쓴 시간보다 길다.",
+            "천에 감긴 지팡이",
+            "마법사의 지팡이",
+            "천년 마법사의 지팡이",
+            "꽃밭 위의 백은 지팡이",
+            "천 년의 마법사"),
+    VIOLET(
+            WeaponType.STAFF,
+            Rarity.LEGENDARY,
+            "가장 기본적인 공격 마법을 누구보다 빠르게, 쉬지 않고 쏜다. 화가 나면 더 빠르다.",
+            "수련용 나무 지팡이",
+            "보랏빛 천을 감은 지팡이",
+            "보랏빛 속사 지팡이",
+            "멈추지 않는 보랏빛",
+            "쉬지 않는 마법의 비"),
+    SCRATCHER(
+            WeaponType.STAFF,
+            Rarity.SPECIAL,
+            "어떤 마법보다 시원하다. 대마법사도 등은 혼자 못 긁는다.",
+            "부러진 효자손",
+            "효자손",
+            "옻칠한 효자손",
+            "황금 효자손",
+            "천하제일 효자손"),
 
-    // 에픽 (낮은 확률로 만들어지거나, +20 무기를 각성하면 얻는다)
-    PROMISE(WeaponType.SWORD, true, "다시 만나자는 약속 하나로 천 년을 버틴 검.", "빛바랜 약속", "기억 속의 약속", "용사가 남긴 약속", "천년 약속의 검"),
-    BULWARK(
-            WeaponType.AXE,
-            true,
-            "동료의 등 뒤를 한 번도 비우지 않은 전사의 맹세가 깃든 도끼.",
-            "대지의 맹세",
-            "산을 짊어진 맹세",
-            "무너지지 않는 맹세",
-            "대지 그 자체"),
-    EVERBLOOM(
-            WeaponType.STAFF,
-            true,
-            "세상에서 가장 쓸모없고 가장 아름다운 마법으로 만든 지팡이.",
-            "피어난 꽃 지팡이",
-            "시들지 않는 꽃",
-            "영원히 피는 화원",
-            "지지 않는 꽃의 지팡이");
+    // 활
+    HUNTER(
+            WeaponType.BOW,
+            Rarity.COMMON,
+            "토끼 사냥용으로 만들었다. 토끼는 아직 한 마리도 못 잡았다.",
+            "나뭇가지 활",
+            "사냥꾼의 단궁",
+            "반곡궁",
+            "숙련 사냥꾼의 활",
+            "명궁의 활"),
+    MILITIA(
+            WeaponType.BOW,
+            Rarity.COMMON,
+            "성벽 위에서 줄지어 쏘던 석궁. 장전하는 동안 조금 외롭다.",
+            "삐걱대는 석궁",
+            "민병대 석궁",
+            "강철 석궁",
+            "연발 석궁",
+            "공성 석궁"),
+    YEOMAN(
+            WeaponType.BOW,
+            Rarity.COMMON,
+            "키만 한 활이라 당기려면 힘이 든다. 대신 누구보다 멀리 쏜다.",
+            "갈라진 장궁",
+            "마을 궁수의 장궁",
+            "성벽 궁수의 장궁",
+            "왕실 궁수대 장궁",
+            "해 질 녘까지 나는 장궁"),
+    HORSEBOW(
+            WeaponType.BOW,
+            Rarity.COMMON,
+            "짧아서 말 위에서도 쏜다. 달리면서 뒤로 돌아 쏘는 게 자랑이다.",
+            "금 간 뿔활",
+            "기마 궁수의 각궁",
+            "초원 기마대의 각궁",
+            "대족장의 각궁",
+            "초원 왕의 각궁"),
+    BAMBOO(
+            WeaponType.BOW,
+            Rarity.COMMON,
+            "대숲 마을에서 만든 활. 가볍고 잘 휘지만 쉽게 부러지지 않는다.",
+            "쪼갠 대나무 활",
+            "대나무 활",
+            "마디 굵은 죽궁",
+            "대숲 사냥꾼의 죽궁",
+            "피리 소리 나는 죽궁"),
+    RANGER(
+            WeaponType.BOW,
+            Rarity.RARE,
+            "활 끝에서 잎이 자란다. 화살이 숲길을 기억한다.",
+            "덩굴 감긴 활",
+            "숲 순찰대의 활",
+            "엘프 장궁",
+            "숲이 깃든 장궁",
+            "숲의 왕의 장궁"),
+    GALE(WeaponType.BOW, Rarity.RARE, "시위를 당기면 바람이 먼저 날아간다.", "깃털 단 활", "바람결 활", "날개 활", "하늘을 가르는 날개", "폭풍의 날개"),
+    ICICLE(
+            WeaponType.BOW,
+            Rarity.RARE,
+            "북쪽 호수에서 얼음을 깎아 만들었다. 시위를 당기면 손끝이 언다.",
+            "성에 낀 활",
+            "서리 활",
+            "고드름 장궁",
+            "눈보라 장궁",
+            "영원한 겨울의 장궁"),
+    THUNDER(
+            WeaponType.BOW,
+            Rarity.EPIC,
+            "쏠 때마다 천둥이 뒤따라온다. 조용히 쏘는 법은 없다.",
+            "녹슨 철궁",
+            "강철 장궁",
+            "뇌명의 장궁",
+            "천둥을 부르는 활",
+            "뇌신의 활"),
+    PHOENIX(
+            WeaponType.BOW,
+            Rarity.EPIC,
+            "불에 타 재가 되어도 다음 날 아침이면 다시 돋아난다. 활도, 깃털도.",
+            "타다 남은 활",
+            "불새 깃 활",
+            "불사조의 활",
+            "날개를 편 불사조",
+            "잿더미에서 다시 나는 불사조"),
+    TWINDRAGON(
+            WeaponType.BOW,
+            Rarity.LEGENDARY,
+            "시위를 놓으면 두 마리 용이 화살을 휘감고 날아간다. 용들은 서로 먼저 맞히려고 싸운다.",
+            "천에 감긴 활",
+            "용각궁",
+            "쌍룡의 장궁",
+            "두 용이 깨어난 활",
+            "하늘을 가르는 쌍룡"),
+    SLINGSHOT(
+            WeaponType.BOW,
+            Rarity.SPECIAL,
+            "골목대장이 쓰던 새총. 창문을 깬 전적이 있다.",
+            "부러진 새총",
+            "고무줄 새총",
+            "강철 새총",
+            "유성을 쏘는 황금 새총",
+            "혜성을 쏘는 새총"),
+
+    // 단검
+    THIEF(
+            WeaponType.DAGGER,
+            Rarity.COMMON,
+            "주인이 몇 번 바뀌었는지 아무도 모른다.",
+            "이 빠진 과도",
+            "도적의 단검",
+            "날렵한 단검",
+            "그림자 쌍단검",
+            "그림자 군주의 쌍단검"),
+    SKINNER(WeaponType.DAGGER, Rarity.COMMON, "야영할 때 제일 쓸모 있는 무기.", "녹슨 낫칼", "사냥용 단도", "톱날 단도", "쿠크리", "금 상감 쿠크리"),
+    STILETTO(
+            WeaponType.DAGGER,
+            Rarity.COMMON,
+            "베지 못하고 찌르기만 한다. 갑옷 틈을 노린다.",
+            "녹슨 송곳",
+            "송곳 단검",
+            "그림자 스틸레토",
+            "경비대장의 스틸레토",
+            "그림자 대장의 스틸레토"),
+    KRIS(
+            WeaponType.DAGGER,
+            Rarity.COMMON,
+            "날이 뱀처럼 구불구불하다. 찔린 자리가 잘 아물지 않는다.",
+            "휜 쇠꼬챙이",
+            "물결 단검",
+            "섬나라 크리스",
+            "족장의 크리스",
+            "섬 왕의 크리스"),
+    PARRY(
+            WeaponType.DAGGER,
+            Rarity.COMMON,
+            "오른손 검으로 찌르고 왼손 단검으로 막는다. 막는 게 더 중요하다.",
+            "녹슨 막기 단검",
+            "막기 단검",
+            "결투가의 왼손 단검",
+            "근위 결투가의 단검",
+            "금 막이 왼손 단검"),
+    VENOM(
+            WeaponType.DAGGER,
+            Rarity.RARE,
+            "뱀의 송곳니를 갈아 만들었다. 칼끝에서 독이 똑똑 떨어진다.",
+            "뱀 이빨 송곳",
+            "독니 단검",
+            "뱀 머리 단검",
+            "독사가 감은 단검",
+            "독사왕의 송곳니"),
+    MOON(WeaponType.DAGGER, Rarity.RARE, "달이 뜬 밤에만 칼날이 보인다.", "초승달 칼", "달빛 단검", "은월 단검", "만월의 단검", "달을 품은 단검"),
+    SCARAB(
+            WeaponType.DAGGER,
+            Rarity.RARE,
+            "사막 왕묘에서 나왔다. 손잡이의 풍뎅이가 가끔 다리를 움직인다.",
+            "모래 묻은 단검",
+            "풍뎅이 단검",
+            "황금 풍뎅이 단검",
+            "날개 편 풍뎅이 단검",
+            "해를 굴리는 풍뎅이"),
+    GHOST(
+            WeaponType.DAGGER,
+            Rarity.EPIC,
+            "쥐면 손이 차갑다. 원래 주인이 아직 손잡이를 잡고 있다는 소문이 있다.",
+            "장례용 단검",
+            "차가운 단검",
+            "영혼불 단검",
+            "유령 단검",
+            "망령 군주의 단검"),
+    STARFALL(
+            WeaponType.DAGGER,
+            Rarity.EPIC,
+            "떨어진 별을 두드려 만든 단검. 날 속에 아직 밤하늘이 남아 있다.",
+            "운석 조각",
+            "운철 단검",
+            "별빛 운철 단검",
+            "별똥별 단검",
+            "하늘에서 떨어진 별"),
+    ECLIPSE(
+            WeaponType.DAGGER,
+            Rarity.LEGENDARY,
+            "달이 붉게 물든 밤에만 벼려졌다. 그림자 속에서만 날이 선다.",
+            "검은 칼집의 단검",
+            "그림자 단검",
+            "붉은 초승달",
+            "월식의 단검",
+            "개기월식"),
+    BUTTER(
+            WeaponType.DAGGER,
+            Rarity.SPECIAL,
+            "무엇도 베지 못하지만 버터는 기가 막히게 바른다.",
+            "휘어진 플라스틱 칼",
+            "버터 나이프",
+            "은 버터 나이프",
+            "황금 버터 대검",
+            "버터의 신");
 
     private final WeaponType type;
-    private final boolean epic;
+    private final Rarity rarity;
     private final String description;
-    private final List<String> tierNames;
+    private final List<String> forms;
 
-    WeaponKind(WeaponType type, boolean epic, String description, String... tierNames) {
+    WeaponKind(WeaponType type, Rarity rarity, String description, String... forms) {
         this.type = type;
-        this.epic = epic;
+        this.rarity = rarity;
         this.description = description;
-        this.tierNames = List.of(tierNames);
+        this.forms = List.of(forms);
     }
 
+    // 그 단계의 모습 이름 (예: WANDERER +6 → "손질한 장검")
     public String nameAt(int level) {
-        return tierNames.get(ForgeRule.tierOf(level));
+        return forms.get(ForgeRule.tierOf(level));
     }
 
-    public static List<WeaponKind> commons() {
-        return Arrays.stream(values()).filter(kind -> !kind.epic).toList();
-    }
-
-    public static WeaponKind epicOf(WeaponType type) {
-        return Arrays.stream(values())
-                .filter(kind -> kind.epic && kind.type == type)
-                .findFirst()
-                .orElseThrow();
+    // 대표 이름 = +20 모습의 이름
+    public String getName() {
+        return forms.getLast();
     }
 }

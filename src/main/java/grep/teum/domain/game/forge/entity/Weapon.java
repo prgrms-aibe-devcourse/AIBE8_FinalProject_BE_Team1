@@ -74,9 +74,9 @@ public class Weapon extends BaseEntity {
         return this.memberId.equals(memberId);
     }
 
-    // +20 일반·희귀 무기만 같은 종류의 에픽으로 각성할 수 있다
+    // +20 무기를 같은 종류의 다음 희귀도로 각성할 수 있다 (일반·희귀 → 에픽, 에픽 → 레전더리)
     public boolean isAwakenable() {
-        return isActive() && isMaxLevel() && rarity != Rarity.EPIC;
+        return isActive() && isMaxLevel() && rarity.awakenRarity() != null;
     }
 
     // 5단계마다 바뀌는 이름 (예: +6 "여행자의 장검")
@@ -84,7 +84,7 @@ public class Weapon extends BaseEntity {
         return kind.nameAt(level);
     }
 
-    // 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~20
+    // 모습 번호. 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~19, 4: +20
     public int getTier() {
         return ForgeRule.tierOf(level);
     }

@@ -105,7 +105,7 @@ public class ForgeWeaponService {
                 newDiscovery);
     }
 
-    // 각성: +20 일반·희귀 무기를 같은 종류의 에픽 무기로 바꾼다. 원래 무기는 추억의 서고로 간다
+    // 각성: +20 무기를 같은 종류의 다음 희귀도 무기로 바꾼다 (일반·희귀 → 에픽, 에픽 → 레전더리). 원래 무기는 추억의 서고로 간다
     @Transactional
     public ForgeWeaponResultResponse awaken(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
@@ -115,9 +115,10 @@ public class ForgeWeaponService {
         }
 
         weapon.markAwakened();
-        WeaponKind epicKind = WeaponKind.epicOf(weapon.getKind().getType());
+        Rarity nextRarity = weapon.getRarity().awakenRarity();
+        WeaponKind nextKind = forgeDice.rollKind(weapon.getKind().getType(), nextRarity);
         Weapon awakened = weaponRepository.save(
-                new Weapon(memberId, epicKind, Rarity.EPIC, weapon.getRarity().getAwakenLevel()));
+                new Weapon(memberId, nextKind, nextRarity, weapon.getRarity().getAwakenLevel()));
         if (weapon.getId().equals(profile.getRepresentativeWeaponId())) {
             profile.changeRepresentative(awakened.getId());
         }

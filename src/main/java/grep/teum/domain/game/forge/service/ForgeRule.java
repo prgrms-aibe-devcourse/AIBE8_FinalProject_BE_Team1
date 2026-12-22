@@ -17,6 +17,10 @@ public final class ForgeRule {
     public static final int MAX_LEVEL = 20;
     public static final int LEVELS_PER_TIER = 5;
     public static final int CHANCE_TOTAL = 1000;
+    // 무기마다 모습이 5가지 (+1~5, +6~10, +11~15, +16~19, +20)
+    public static final int FORMS_PER_KIND = 5;
+    // 무기를 만들 때 희귀도 확률은 만분율이다 (레전더리 0.25%·특별 0.05% 같은 작은 값을 쓰려고)
+    public static final int FORGE_CHANCE_TOTAL = 10_000;
     public static final int MAX_SUCCESS = 950; // 배수를 곱해도 성공은 95%를 넘지 않는다
 
     public static final long FORGE_COST = 500;
@@ -144,8 +148,11 @@ public final class ForgeRule {
         return Math.round((200 + spent / 2.0) * rarity.getSellMultiplier());
     }
 
-    // 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~20
+    // 모습 번호. 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~19, 4: +20
     public static int tierOf(int level) {
-        return Math.min((level - 1) / LEVELS_PER_TIER, 3);
+        if (level >= MAX_LEVEL) {
+            return FORMS_PER_KIND - 1;
+        }
+        return Math.min((level - 1) / LEVELS_PER_TIER, FORMS_PER_KIND - 2);
     }
 }

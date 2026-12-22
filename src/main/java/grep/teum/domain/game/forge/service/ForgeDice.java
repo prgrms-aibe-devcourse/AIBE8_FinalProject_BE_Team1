@@ -3,6 +3,7 @@ package grep.teum.domain.game.forge.service;
 import grep.teum.domain.game.forge.enums.EnhanceResult;
 import grep.teum.domain.game.forge.enums.Rarity;
 import grep.teum.domain.game.forge.enums.WeaponKind;
+import grep.teum.domain.game.forge.enums.WeaponType;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.List;
@@ -47,9 +48,9 @@ public class ForgeDice {
         return EnhanceResult.DESTROY;
     }
 
-    // 0~99 중 하나를 뽑아 희귀도별 확률(%) 구간에 맞춘다
+    // 0~9999 중 하나를 뽑아 희귀도별 확률(만분율) 구간에 맞춘다
     public Rarity rollRarity() {
-        int roll = random.nextInt(100);
+        int roll = random.nextInt(ForgeRule.FORGE_CHANCE_TOTAL);
         int sum = 0;
         for (Rarity rarity : Rarity.values()) {
             sum += rarity.getForgeChance();
@@ -57,14 +58,24 @@ public class ForgeDice {
                 return rarity;
             }
         }
-        throw new IllegalStateException("희귀도 확률의 합이 100이 아니다");
+        throw new IllegalStateException("희귀도 확률의 합이 " + ForgeRule.FORGE_CHANCE_TOTAL + "이 아니다");
     }
 
-    // 에픽이 나오면 세 종류 에픽 중 하나, 아니면 일반 무기 15종 중 하나
+    // 그 희귀도의 무기 중 하나 (예: 희귀면 희귀 무기 15종 중 하나)
     public WeaponKind rollKind(Rarity rarity) {
-        List<WeaponKind> pool = Arrays.stream(WeaponKind.values())
-                .filter(kind -> kind.isEpic() == (rarity == Rarity.EPIC))
-                .toList();
+        return pickOne(Arrays.stream(WeaponKind.values())
+                .filter(kind -> kind.getRarity() == rarity)
+                .toList());
+    }
+
+    // 각성해서 받을 무기: 같은 종류·그 희귀도의 무기 중 하나 (지팡이 레전더리처럼 둘 이상이면 무작위)
+    public WeaponKind rollKind(WeaponType type, Rarity rarity) {
+        return pickOne(Arrays.stream(WeaponKind.values())
+                .filter(kind -> kind.getType() == type && kind.getRarity() == rarity)
+                .toList());
+    }
+
+    private WeaponKind pickOne(List<WeaponKind> pool) {
         return pool.get(random.nextInt(pool.size()));
     }
 

@@ -64,7 +64,7 @@ class ForgeProfileServiceTest {
         assertThat(starter.getLevel()).isEqualTo(ForgeRule.MIN_LEVEL);
         assertThat(starter.getPower()).isEqualTo(Rarity.COMMON.getBasePower());
         assertThat(starter.getStatus()).isEqualTo(WeaponStatus.ACTIVE);
-        assertThat(starter.getKind().isEpic()).isFalse();
+        assertThat(starter.getKind().getRarity()).isEqualTo(Rarity.COMMON);
         assertThat(profile)
                 .isEqualTo(new ForgeProfileResponse(
                         "대장장이", 0, false, 0, starter.getId(), 0, 0, 0, ForgeRule.DUEL_LIMIT_PER_DAY));

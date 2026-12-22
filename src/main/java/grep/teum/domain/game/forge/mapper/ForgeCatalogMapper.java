@@ -33,6 +33,7 @@ public class ForgeCatalogMapper {
                 ForgeRule.STREAK_BONUS_DAYS,
                 ForgeRule.WEAPON_LIMIT,
                 ForgeRule.CHANCE_TOTAL,
+                ForgeRule.FORGE_CHANCE_TOTAL,
                 toDuelRule());
     }
 
@@ -41,9 +42,10 @@ public class ForgeCatalogMapper {
                 kind,
                 kind.getType(),
                 kind.getType().getLabel(),
-                kind.isEpic(),
+                kind.getRarity(),
+                kind.getName(),
                 kind.getDescription(),
-                kind.getTierNames());
+                kind.getForms());
     }
 
     private RarityInfo toRarityInfo(Rarity rarity) {
@@ -55,6 +57,7 @@ public class ForgeCatalogMapper {
                 rarity.getLabel(),
                 rarity.getForgeChance(),
                 rarity.getBasePower(),
+                rarity.awakenRarity(),
                 rarity.getAwakenLevel(),
                 enhanceTable);
     }
