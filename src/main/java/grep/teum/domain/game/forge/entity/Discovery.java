@@ -35,4 +35,10 @@ public class Discovery extends BaseEntity {
     // 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~20 (ForgeRule.tierOf)
     @Column(nullable = false)
     private int tier;
+
+    public Discovery(Long memberId, WeaponKind kind, int tier) {
+        this.memberId = memberId;
+        this.kind = kind;
+        this.tier = tier;
+    }
 }

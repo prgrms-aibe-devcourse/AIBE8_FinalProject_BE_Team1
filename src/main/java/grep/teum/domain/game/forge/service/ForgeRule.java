@@ -9,7 +9,7 @@ import grep.teum.domain.game.forge.enums.Rarity;
  * <p>확률은 천분율(1000 = 100%)로 적는다. 파괴 0.5% 같은 작은 확률을 쓰려고.
  *
  * <p>모의 실험(출석 + 결투 하루 10판, 승률 50% 가정)으로 맞췄다. +20까지 중간값은
- * 일반 약 14일, 희귀 약 30일, 에픽 약 48일이다. 희귀도마다 아래 표에 {@link Rarity}의 배수를 곱해서 쓴다.
+ * 일반 약 13일, 희귀 약 24일, 에픽 약 39일이다. 수입은 대부분 결투 보상이라 출석 금액은 기간에 크게 영향을 주지 않는다. 희귀도마다 아래 표에 {@link Rarity}의 배수를 곱해서 쓴다.
  */
 public final class ForgeRule {
 
@@ -20,8 +20,8 @@ public final class ForgeRule {
     public static final int MAX_SUCCESS = 950; // 배수를 곱해도 성공은 95%를 넘지 않는다
 
     public static final long FORGE_COST = 500;
-    public static final long ATTENDANCE_GOLD = 30_000;
-    public static final long STREAK_BONUS_GOLD = 20_000; // 7일 연속 출석할 때마다
+    public static final long ATTENDANCE_GOLD = 200_000;
+    public static final long STREAK_BONUS_GOLD = 100_000; // 7일 연속 출석할 때마다 (출석 보상의 절반)
     public static final int STREAK_BONUS_DAYS = 7;
     public static final int WEAPON_LIMIT = 20;
 
