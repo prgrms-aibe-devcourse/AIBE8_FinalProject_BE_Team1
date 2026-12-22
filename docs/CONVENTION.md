@@ -209,6 +209,7 @@ grep.teum
     └── game/            영서   OmokRecord, OmokStat                (omok_record, omok_stat) 오목 전적
                                 ForgeProfile, Weapon, Discovery, Duel
                                 (forge_profile, forge_weapon, forge_discovery, forge_duel) 천년의 대장간
+                                ArcadeRecord (arcade_record) 혼자 하는 미니게임 내 기록
 ```
 
 - 도메인 패키지 안은 **종류별 하위 패키지**로 나눈다. 한 폴더에 파일을 모아 두지 않고, 종류를 보고 바로 찾아갈 수 있게 한다.
