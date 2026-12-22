@@ -30,7 +30,6 @@ public class TitleNounExtractor {
     public TitleNounExtractor() {
         this.analyzer = new KoreanAnalyzer(
                 null, KoreanTokenizer.DecompoundMode.NONE, EnumSet.complementOf(EnumSet.copyOf(NOUN_TAGS)), false);
-        extract("반도체");
     }
 
     public Set<String> extract(String title) {
