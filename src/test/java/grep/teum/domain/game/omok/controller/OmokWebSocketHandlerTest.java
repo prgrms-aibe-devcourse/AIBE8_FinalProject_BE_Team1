@@ -23,6 +23,7 @@ import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokMatchService;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
+import grep.teum.domain.game.record.enums.OmokTier;
 import grep.teum.domain.game.record.service.GameRecordService;
 import java.io.IOException;
 import java.util.HashMap;
@@ -111,8 +112,10 @@ class OmokWebSocketHandlerTest {
     void 두_명이_누르면_먼저_누른_사람은_흑_나중_사람은_백으로_MATCHED를_받는다() throws Exception {
         WebSocketSession seven = connect(7L);
         WebSocketSession twelve = connect(12L);
-        when(gameRecordService.getPlayer(7L)).thenReturn(new GamePlayerResponse("일곱", 3, 1, 0));
-        when(gameRecordService.getPlayer(12L)).thenReturn(new GamePlayerResponse(null, 0, 0, 1));
+        when(gameRecordService.getPlayer(7L))
+                .thenReturn(new GamePlayerResponse("일곱", 1045, OmokTier.JUNIOR, 3, 1, 0, 2, 3));
+        when(gameRecordService.getPlayer(12L))
+                .thenReturn(new GamePlayerResponse(null, 1000, OmokTier.JUNIOR, 0, 0, 1, 0, 0));
 
         handler.handleTextMessage(seven, MATCH);
         handler.handleTextMessage(twelve, MATCH);
@@ -122,8 +125,9 @@ class OmokWebSocketHandlerTest {
         String deadline = jsonMapper.writeValueAsString(
                 omokGameRepository.findById(gameId).orElseThrow().getDeadline());
         // 두 사람 모두 같은 대국자 정보를 받는다. 탈퇴한 회원은 nickname이 null (#271)
-        String players = ",\"black\":{\"nickname\":\"일곱\",\"wins\":3,\"losses\":1,\"draws\":0},"
-                + "\"white\":{\"nickname\":null,\"wins\":0,\"losses\":0,\"draws\":1}}";
+        String players =
+                ",\"black\":{\"nickname\":\"일곱\",\"score\":1045,\"tier\":\"JUNIOR\",\"wins\":3,\"losses\":1,\"draws\":0,\"winStreak\":2,\"bestWinStreak\":3},"
+                        + "\"white\":{\"nickname\":null,\"score\":1000,\"tier\":\"JUNIOR\",\"wins\":0,\"losses\":0,\"draws\":1,\"winStreak\":0,\"bestWinStreak\":0}}";
         assertThat(sentTo(seven))
                 .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\",\"deadline\":"
                         + deadline + players);
@@ -417,17 +421,20 @@ class OmokWebSocketHandlerTest {
         handler.handleTextMessage(twelve, MATCH);
         handler.handleTextMessage(seven, move(7, 7));
         handler.afterConnectionClosed(seven, CloseStatus.GOING_AWAY);
-        when(gameRecordService.getPlayer(7L)).thenReturn(new GamePlayerResponse("일곱", 3, 1, 0));
-        when(gameRecordService.getPlayer(12L)).thenReturn(new GamePlayerResponse("열둘", 0, 0, 1));
+        when(gameRecordService.getPlayer(7L))
+                .thenReturn(new GamePlayerResponse("일곱", 1045, OmokTier.JUNIOR, 3, 1, 0, 2, 3));
+        when(gameRecordService.getPlayer(12L))
+                .thenReturn(new GamePlayerResponse("열둘", 1000, OmokTier.JUNIOR, 0, 0, 1, 0, 0));
 
         WebSocketSession sevenAgain = connect(7L);
 
         // 판(BOARD)을 먼저, 색·대국자가 담긴 RESUMED를 나중에 받는다
         assertThat(allSentTo(sevenAgain)).hasSize(2);
         assertThat(allSentTo(sevenAgain).getLast())
-                .startsWith("{\"type\":\"RESUMED\",\"stone\":\"BLACK\","
-                        + "\"black\":{\"nickname\":\"일곱\",\"wins\":3,\"losses\":1,\"draws\":0},"
-                        + "\"white\":{\"nickname\":\"열둘\",\"wins\":0,\"losses\":0,\"draws\":1},\"game\":{")
+                .startsWith(
+                        "{\"type\":\"RESUMED\",\"stone\":\"BLACK\","
+                                + "\"black\":{\"nickname\":\"일곱\",\"score\":1045,\"tier\":\"JUNIOR\",\"wins\":3,\"losses\":1,\"draws\":0,\"winStreak\":2,\"bestWinStreak\":3},"
+                                + "\"white\":{\"nickname\":\"열둘\",\"score\":1000,\"tier\":\"JUNIOR\",\"wins\":0,\"losses\":0,\"draws\":1,\"winStreak\":0,\"bestWinStreak\":0},\"game\":{")
                 .contains("\"moves\":[{\"row\":7,\"col\":7}]", "\"reconnectDeadlines\":{}");
         assertThat(allSentTo(twelve).getLast())
                 .startsWith("{\"type\":\"BOARD\",")

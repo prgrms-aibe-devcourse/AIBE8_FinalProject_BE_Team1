@@ -5,11 +5,15 @@ public interface OmokRankRow {
 
     Long getMemberId();
 
+    int getScore();
+
     int getWinCount();
 
     int getLoseCount();
 
     int getDrawCount();
+
+    int getWinStreak();
 
     long getRanking();
 }

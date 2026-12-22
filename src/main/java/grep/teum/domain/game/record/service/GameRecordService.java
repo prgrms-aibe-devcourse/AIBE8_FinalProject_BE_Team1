@@ -56,14 +56,13 @@ public class GameRecordService {
         stat.add(record.resultOf(memberId), record.getCreatedAt());
     }
 
-    // 대국자 한 사람의 닉네임과 전적 (MATCHED에 담는다). 둔 판이 없으면 모두 0
+    // 대국자 한 사람의 닉네임과 전적·점수·티어·연승 (MATCHED·RESUMED·내 전적에 담는다). 둔 판이 없으면 처음 점수에 나머지는 0
     public GamePlayerResponse getPlayer(Long memberId) {
         String nickname = memberService.findNicknames(List.of(memberId)).get(memberId);
         return omokStatRepository
                 .findByMemberId(memberId)
-                .map(stat ->
-                        new GamePlayerResponse(nickname, stat.getWinCount(), stat.getLoseCount(), stat.getDrawCount()))
-                .orElseGet(() -> new GamePlayerResponse(nickname, 0, 0, 0));
+                .map(stat -> gameRecordMapper.toPlayer(nickname, stat))
+                .orElseGet(() -> gameRecordMapper.toNewPlayer(nickname));
     }
 
     // 내 전적과 최근 5판. 상대 닉네임은 한 번에 찾는다
