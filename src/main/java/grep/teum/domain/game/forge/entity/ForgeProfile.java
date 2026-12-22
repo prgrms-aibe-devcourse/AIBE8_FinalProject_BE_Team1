@@ -1,6 +1,9 @@
 package grep.teum.domain.game.forge.entity;
 
+import grep.teum.domain.game.forge.service.ForgeRule;
 import grep.teum.global.entity.BaseEntity;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import lombok.AccessLevel;
@@ -57,4 +60,39 @@ public class ForgeProfile extends BaseEntity {
 
     @Column(nullable = false)
     private int defenseRewardToday;
+
+    public ForgeProfile(Long memberId) {
+        this.memberId = memberId;
+    }
+
+    public boolean hasAttendedOn(LocalDate today) {
+        return today.equals(lastAttendanceDate);
+    }
+
+    // 출석하고 받은 골드를 돌려준다. 어제 출석했으면 연속 출석이 이어지고, 7일마다 보너스를 더 준다
+    public long attend(LocalDate today) {
+        if (hasAttendedOn(today)) {
+            throw new BusinessException(ErrorCode.FORGE_ALREADY_ATTENDED_EXCEPTION);
+        }
+        boolean continued = today.minusDays(1).equals(lastAttendanceDate);
+        attendanceStreak = continued ? attendanceStreak + 1 : 1;
+        lastAttendanceDate = today;
+
+        long reward = ForgeRule.ATTENDANCE_GOLD;
+        if (attendanceStreak % ForgeRule.STREAK_BONUS_DAYS == 0) {
+            reward += ForgeRule.STREAK_BONUS_GOLD;
+        }
+        gold += reward;
+        return reward;
+    }
+
+    // 오늘 더 신청할 수 있는 결투 횟수. 마지막으로 센 날이 오늘이 아니면 하루 횟수를 다 쓸 수 있다
+    public int remainingDuels(LocalDate today) {
+        int usedToday = today.equals(duelCountDate) ? duelCountToday : 0;
+        return ForgeRule.DUEL_LIMIT_PER_DAY - usedToday;
+    }
+
+    public void changeRepresentative(Long weaponId) {
+        this.representativeWeaponId = weaponId;
+    }
 }

@@ -3,6 +3,7 @@ package grep.teum.domain.game.forge.entity;
 import grep.teum.domain.game.forge.enums.Rarity;
 import grep.teum.domain.game.forge.enums.WeaponKind;
 import grep.teum.domain.game.forge.enums.WeaponStatus;
+import grep.teum.domain.game.forge.service.ForgeRule;
 import grep.teum.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -52,4 +53,20 @@ public class Weapon extends BaseEntity {
     // 지금 단계에 오른 시각. 랭킹에서 전투력이 같으면 먼저 오른 무기가 위
     @Column(nullable = false)
     private LocalDateTime levelReachedAt;
+
+    public Weapon(Long memberId, WeaponKind kind, Rarity rarity, int level) {
+        this.memberId = memberId;
+        this.kind = kind;
+        this.rarity = rarity;
+        this.status = WeaponStatus.ACTIVE;
+        changeLevel(level);
+    }
+
+    // 단계가 바뀌면 전투력·최고 단계·단계에 오른 시각을 같이 바꾼다
+    private void changeLevel(int newLevel) {
+        this.level = newLevel;
+        this.power = ForgeRule.power(rarity, newLevel);
+        this.bestLevel = Math.max(bestLevel, newLevel);
+        this.levelReachedAt = LocalDateTime.now();
+    }
 }
