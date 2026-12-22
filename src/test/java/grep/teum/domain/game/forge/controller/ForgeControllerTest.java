@@ -95,9 +95,9 @@ class ForgeControllerTest {
 
         mockMvc.perform(post("/api/forge/attendance").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.reward").value(30000))
+                .andExpect(jsonPath("$.reward").value(200000))
                 .andExpect(jsonPath("$.attendanceStreak").value(1))
-                .andExpect(jsonPath("$.gold").value(30000));
+                .andExpect(jsonPath("$.gold").value(200000));
         mockMvc.perform(post("/api/forge/attendance").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FORGE_ALREADY_ATTENDED_EXCEPTION"));

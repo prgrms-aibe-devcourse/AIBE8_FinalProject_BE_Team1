@@ -27,7 +27,7 @@ GET /api/forge/me · POST /api/forge/attendance → ForgeController (로그인 �
      → /me: ForgeProfileMapper.toResponse(오늘 = 한국 날짜)
      → /attendance: ForgeProfile.attend(오늘)
           오늘 이미 출석 → 409 FORGE_ALREADY_ATTENDED_EXCEPTION
-          어제도 출석 → 연속 +1, 아니면 1부터. 30,000G, 연속 7·14·21…일째는 +20,000G
+          어제도 출석 → 연속 +1, 아니면 1부터. 200,000G, 연속 7·14·21…일째는 +20,000G
 ```
 
 ## 핵심 메서드
@@ -69,4 +69,4 @@ ForgeProfile profile = forgeProfileRepository.findByMemberIdForUpdate(memberId).
 
 - 별도 DB(`teum_285`)에서 `./gradlew build` 통과 (테스트 881개)
 - 동시성 테스트: 같은 회원으로 8개를 동시에 보내도 프로필·첫 무기 하나, 출석은 한 번. 프로필 잠금(`@Lock`)을 빼면 두 테스트 모두 실패하는 것을 확인했다
-- 앱을 띄워 요청: 로그인 없이 401 → 처음 `/me` 골드 0·대표 무기 41 → 출석 30,000G → 다시 출석 409 → `/me` 골드 30,000·`attendedToday: true`. DB에 무기 1자루(`CRESCENT`, +1, 전투력 100)와 도감 한 칸
+- 앱을 띄워 요청: 로그인 없이 401 → 처음 `/me` 골드 0·대표 무기 있음 → 출석 200,000G → 다시 출석 409 → `/me` 골드 200,000·`attendedToday: true`. DB에 무기 1자루(`CRESCENT`, +1, 전투력 100)와 도감 한 칸

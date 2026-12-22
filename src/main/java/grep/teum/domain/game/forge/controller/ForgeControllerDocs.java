@@ -22,7 +22,7 @@ public interface ForgeControllerDocs {
 
     @Operation(
             summary = "출석",
-            description = "하루 한 번(한국 시간 자정 기준) 30,000G. 어제도 출석했으면 연속 출석이 이어지고 7일마다 20,000G를 더 준다. "
+            description = "하루 한 번(한국 시간 자정 기준) 200,000G. 어제도 출석했으면 연속 출석이 이어지고 7일마다 20,000G를 더 준다. "
                     + "오늘 이미 출석했으면 409 FORGE_ALREADY_ATTENDED_EXCEPTION")
     ResponseEntity<ForgeAttendanceResponse> attend(LoginMember loginMember);
 }

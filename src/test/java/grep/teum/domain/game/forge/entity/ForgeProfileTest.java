@@ -14,12 +14,12 @@ class ForgeProfileTest {
     private static final LocalDate DAY_1 = LocalDate.of(2026, 12, 1);
 
     @Test
-    void 처음_출석하면_30000골드와_연속_1일이다() {
+    void 처음_출석하면_200000골드와_연속_1일이다() {
         ForgeProfile profile = new ForgeProfile();
 
-        assertThat(profile.attend(DAY_1)).isEqualTo(30_000);
+        assertThat(profile.attend(DAY_1)).isEqualTo(200_000);
         assertThat(profile.getAttendanceStreak()).isEqualTo(1);
-        assertThat(profile.getGold()).isEqualTo(30_000);
+        assertThat(profile.getGold()).isEqualTo(200_000);
         assertThat(profile.hasAttendedOn(DAY_1)).isTrue();
     }
 

@@ -98,10 +98,10 @@ class ForgeProfileServiceTest {
     void 출석하면_골드를_받고_오늘_출석한_것으로_보인다() {
         ForgeAttendanceResponse attendance = forgeProfileService.attend(memberId);
 
-        assertThat(attendance).isEqualTo(new ForgeAttendanceResponse(30_000, 1, 30_000));
+        assertThat(attendance).isEqualTo(new ForgeAttendanceResponse(200_000, 1, 200_000));
         ForgeProfileResponse profile = forgeProfileService.getProfile(memberId);
         assertThat(profile.attendedToday()).isTrue();
-        assertThat(profile.gold()).isEqualTo(30_000);
+        assertThat(profile.gold()).isEqualTo(200_000);
     }
 
     @Test
