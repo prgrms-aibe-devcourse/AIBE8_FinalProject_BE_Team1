@@ -3,6 +3,7 @@ package grep.teum.domain.game.record.entity;
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
 import grep.teum.domain.game.omok.enums.GameStatus;
+import grep.teum.domain.game.record.enums.GameResult;
 import grep.teum.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -10,19 +11,19 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 끝난 오목 대전 한 판. 전적(승·패·무)과 최근 대국을 센다. 회원은 member 도메인 데이터라 id만 둔다.
+ * 끝난 오목 대전 한 판. 최근 대국을 보여 주고, 승·패·무는 OmokStat에 함께 쌓는다. 회원은 member 도메인 데이터라 id만 둔다.
  * 판이 끝난 시각은 createdAt이다.
  */
 @Entity
 @Table(
-        uniqueConstraints = @UniqueConstraint(name = "uk_game_record_game_id", columnNames = "game_id"),
+        uniqueConstraints = @UniqueConstraint(name = "uk_omok_record_game_id", columnNames = "game_id"),
         indexes = {
-            @Index(name = "idx_game_record_black_member", columnList = "black_member_id"),
-            @Index(name = "idx_game_record_white_member", columnList = "white_member_id")
+            @Index(name = "idx_omok_record_black_member", columnList = "black_member_id"),
+            @Index(name = "idx_omok_record_white_member", columnList = "white_member_id")
         })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class GameRecord extends BaseEntity {
+public class OmokRecord extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -46,7 +47,7 @@ public class GameRecord extends BaseEntity {
     private int moveCount;
 
     // 끝난 판에서 만든다. 두는 중인 판은 승·패·무 어디에도 세지 않으므로 받지 않는다
-    public GameRecord(OmokBoardResult result) {
+    public OmokRecord(OmokBoardResult result) {
         OmokGameResponse game = result.game();
         if (game.status() == GameStatus.PLAYING) {
             throw new IllegalArgumentException("끝나지 않은 판은 전적에 남기지 않는다. 판 번호 : " + game.id());
@@ -62,12 +63,13 @@ public class GameRecord extends BaseEntity {
         return memberId.equals(blackMemberId) ? whiteMemberId : blackMemberId;
     }
 
-    public boolean isDraw() {
-        return status == GameStatus.DRAW;
-    }
-
-    public boolean isWonBy(Long memberId) {
-        return (status == GameStatus.BLACK_WIN && memberId.equals(blackMemberId))
+    // 그 회원 입장에서 본 결과
+    public GameResult resultOf(Long memberId) {
+        if (status == GameStatus.DRAW) {
+            return GameResult.DRAW;
+        }
+        boolean won = (status == GameStatus.BLACK_WIN && memberId.equals(blackMemberId))
                 || (status == GameStatus.WHITE_WIN && memberId.equals(whiteMemberId));
+        return won ? GameResult.WIN : GameResult.LOSS;
     }
 }
