@@ -3,16 +3,21 @@ package grep.teum.domain.techfeed.service;
 import grep.teum.domain.keyword.dto.response.KeywordFileResponse.KeywordItem;
 import grep.teum.domain.keyword.entity.Keyword;
 import grep.teum.domain.keyword.service.KeywordService;
+import grep.teum.domain.techfeed.dto.HnItemCursor;
 import grep.teum.domain.techfeed.dto.TechFeedSubscribeResult;
 import grep.teum.domain.techfeed.dto.response.MyTechFeedSubscriptionsResponse;
 import grep.teum.domain.techfeed.dto.response.MyTechFeedSubscriptionsResponse.SubscriptionItem;
 import grep.teum.domain.techfeed.dto.response.TechFeedArticleResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedSubscribedBlockResponse;
+import grep.teum.domain.techfeed.entity.HnItem;
 import grep.teum.domain.techfeed.entity.TechFeedSubscription;
 import grep.teum.domain.techfeed.mapper.HnItemMapper;
 import grep.teum.domain.techfeed.repository.HnItemRepository;
+import grep.teum.domain.techfeed.repository.HnItemTagRepository;
 import grep.teum.domain.techfeed.repository.TechFeedSubscriptionRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import grep.teum.global.response.CursorResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,10 +32,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class TechFeedSubscriptionService {
 
     private static final int LIMIT = 10;
-    private static final int MAX_ARTICLES = 200;
+    private static final int BLOCK_SIZE = 5;
+    private static final int PAGE_SIZE = 20;
 
     private final TechFeedSubscriptionRepository techFeedSubscriptionRepository;
     private final HnItemRepository hnItemRepository;
+    private final HnItemTagRepository hnItemTagRepository;
     private final KeywordService keywordService;
     private final HnItemMapper hnItemMapper;
 
@@ -58,31 +65,56 @@ public class TechFeedSubscriptionService {
     }
 
     public MyTechFeedSubscriptionsResponse getMySubscriptions(Long memberId) {
-        Map<Long, String> wordsById = keywordFileItems().stream()
-                .collect(Collectors.toMap(KeywordItem::keywordId, KeywordItem::word, (first, second) -> first));
-        // 키워드 파일에서 빠진 키워드는 목록에 보이지 않는다
-        List<SubscriptionItem> subscriptions = findSubscriptions(memberId).stream()
-                .map(TechFeedSubscription::getKeywordId)
-                .filter(wordsById::containsKey)
-                .map(keywordId -> new SubscriptionItem(keywordId, wordsById.get(keywordId)))
-                .toList();
-        return new MyTechFeedSubscriptionsResponse(LIMIT, subscriptions);
+        return new MyTechFeedSubscriptionsResponse(LIMIT, findSubscribedKeywords(memberId));
     }
 
     /**
-     * 구독 키워드 중 하나라도 붙은 글을 작성 시각 최신순으로 한 목록에 담아 준다. 커서 없이 최대 200개다.
-     * 지금은 HN 글만 담는다. GeekNews 글은 GeekNews 키워드 태그가 생긴 뒤 같은 목록에 합친다 (#246).
+     * 구독한 키워드마다 그 키워드가 붙은 글 전체 수와 최신 글 5개를 준다. 순서는 내 구독 목록과 같다.
+     * 지금은 HN 글만 담는다. GeekNews 글은 GeekNews 키워드 태그가 생긴 뒤 합친다 (#246).
      */
-    public List<TechFeedArticleResponse> getSubscribedArticles(Long memberId) {
-        List<Long> keywordIds = findSubscriptions(memberId).stream()
-                .map(TechFeedSubscription::getKeywordId)
+    public List<TechFeedSubscribedBlockResponse> getSubscribedBlocks(Long memberId) {
+        HnItemCursor first = HnItemCursor.first();
+        return findSubscribedKeywords(memberId).stream()
+                .map(keyword -> new TechFeedSubscribedBlockResponse(
+                        keyword.keywordId(),
+                        keyword.word(),
+                        hnItemTagRepository.countByKeywordId(keyword.keywordId()),
+                        findKeywordArticles(keyword.keywordId(), first, BLOCK_SIZE)))
                 .toList();
-        // 구독이 없으면 빈 in ()을 보내지 않는다
-        if (keywordIds.isEmpty()) {
-            return List.of();
+    }
+
+    /**
+     * 구독한 키워드 하나가 붙은 글 전체를 최신순으로 20개씩 준다. 틀린 커서는 400, 구독하지 않은 키워드는 404다.
+     */
+    public CursorResponse<TechFeedArticleResponse> getKeywordArticles(Long memberId, Long keywordId, String cursor) {
+        HnItemCursor current = HnItemCursor.decode(cursor);
+        if (!techFeedSubscriptionRepository.existsByMemberIdAndKeywordId(memberId, keywordId)) {
+            throw new BusinessException(ErrorCode.TECH_FEED_SUBSCRIPTION_NOT_FOUND_EXCEPTION);
         }
-        return hnItemRepository.findSubscribedItems(keywordIds, Limit.of(MAX_ARTICLES)).stream()
+        // 다음 페이지가 있는지 알려고 하나 더 읽는다
+        List<HnItem> items =
+                hnItemRepository.findKeywordItems(keywordId, current.postedAt(), current.id(), Limit.of(PAGE_SIZE + 1));
+        boolean hasNext = items.size() > PAGE_SIZE;
+        List<HnItem> page = hasNext ? items.subList(0, PAGE_SIZE) : items;
+        String nextCursor = hasNext ? HnItemCursor.from(page.getLast()).encode() : null;
+        return CursorResponse.of(
+                page.stream().map(hnItemMapper::toArticleResponse).toList(), nextCursor, hasNext);
+    }
+
+    private List<TechFeedArticleResponse> findKeywordArticles(Long keywordId, HnItemCursor cursor, int size) {
+        return hnItemRepository.findKeywordItems(keywordId, cursor.postedAt(), cursor.id(), Limit.of(size)).stream()
                 .map(hnItemMapper::toArticleResponse)
+                .toList();
+    }
+
+    // 키워드 파일에서 빠진 키워드는 보이지 않는다
+    private List<SubscriptionItem> findSubscribedKeywords(Long memberId) {
+        Map<Long, String> wordsById = keywordFileItems().stream()
+                .collect(Collectors.toMap(KeywordItem::keywordId, KeywordItem::word, (first, second) -> first));
+        return findSubscriptions(memberId).stream()
+                .map(TechFeedSubscription::getKeywordId)
+                .filter(wordsById::containsKey)
+                .map(keywordId -> new SubscriptionItem(keywordId, wordsById.get(keywordId)))
                 .toList();
     }
 

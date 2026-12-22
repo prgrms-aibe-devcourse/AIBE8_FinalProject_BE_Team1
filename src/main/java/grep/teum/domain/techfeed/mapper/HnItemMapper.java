@@ -21,8 +21,10 @@ public class HnItemMapper {
 
     public TechFeedArticleResponse toArticleResponse(HnItem hnItem) {
         return new TechFeedArticleResponse(
-                TechFeedSource.HACKER_NEWS,
+                TechFeedSource.HACKER_NEWS.getLabel(),
+                hnItem.getId(),
                 hnItem.getTitle(),
+                null,
                 hnItem.getLink(),
                 hnItem.getDiscussionLink(),
                 hnItem.getPostedAt());

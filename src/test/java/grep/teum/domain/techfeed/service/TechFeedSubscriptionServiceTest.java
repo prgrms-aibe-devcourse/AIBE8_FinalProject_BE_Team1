@@ -8,14 +8,16 @@ import grep.teum.domain.keyword.service.KeywordService;
 import grep.teum.domain.techfeed.dto.TechFeedSubscribeResult;
 import grep.teum.domain.techfeed.dto.response.MyTechFeedSubscriptionsResponse.SubscriptionItem;
 import grep.teum.domain.techfeed.dto.response.TechFeedArticleResponse;
+import grep.teum.domain.techfeed.dto.response.TechFeedSubscribedBlockResponse;
 import grep.teum.domain.techfeed.entity.HnItem;
 import grep.teum.domain.techfeed.entity.HnItemTag;
-import grep.teum.domain.techfeed.enums.TechFeedSource;
 import grep.teum.domain.techfeed.repository.HnItemRepository;
 import grep.teum.domain.techfeed.repository.HnItemTagRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import grep.teum.global.response.CursorResponse;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +32,8 @@ class TechFeedSubscriptionServiceTest {
 
     private static final Long MEMBER_ID = 990_301L;
     private static final int LIMIT = 10;
-    private static final int MAX_ARTICLES = 200;
+    private static final int BLOCK_SIZE = 5;
+    private static final int PAGE_SIZE = 20;
     private static final LocalDateTime POSTED_AT = LocalDateTime.of(2026, 12, 18, 9, 0);
 
     @Autowired
@@ -47,7 +50,7 @@ class TechFeedSubscriptionServiceTest {
 
     private List<KeywordItem> keywords;
 
-    // 로컬 DB에 실제 수집한 글과 태그가 있으면 모아 보기 결과에 섞이므로 지우고 시작한다 (테스트가 끝나면 되돌아간다)
+    // 로컬 DB에 실제 수집한 글과 태그가 있으면 블록 · 글 목록 결과에 섞이므로 지우고 시작한다 (테스트가 끝나면 되돌아간다)
     @BeforeEach
     void setUp() {
         hnItemTagRepository.deleteAllInBatch();
@@ -131,53 +134,97 @@ class TechFeedSubscriptionServiceTest {
     }
 
     @Test
-    void 모아_보기는_구독_키워드가_붙은_글만_최신순으로_한_번씩_준다() {
-        KeywordItem first = keywords.get(0);
-        KeywordItem second = keywords.get(1);
+    void 블록은_구독한_순서대로_키워드마다_전체_글_수와_최신_5개를_준다() {
+        KeywordItem many = keywords.get(0);
+        KeywordItem few = keywords.get(1);
         KeywordItem notSubscribed = keywords.get(2);
-        HnItem both = saveItem(7_100_001L, POSTED_AT, first, second);
-        HnItem older = saveItem(7_100_002L, POSTED_AT.minusHours(1), first);
-        saveItem(7_100_003L, POSTED_AT.plusHours(1), notSubscribed);
-        saveItem(7_100_004L, POSTED_AT.plusHours(2));
-        techFeedSubscriptionService.subscribe(MEMBER_ID, first.word());
-        techFeedSubscriptionService.subscribe(MEMBER_ID, second.word());
+        for (int i = 0; i < BLOCK_SIZE + 2; i++) {
+            saveItem(7_100_000L + i, POSTED_AT.minusHours(i), many);
+        }
+        HnItem both = saveItem(7_100_100L, POSTED_AT.plusHours(1), many, few);
+        saveItem(7_100_101L, POSTED_AT.plusHours(2), notSubscribed);
+        techFeedSubscriptionService.subscribe(MEMBER_ID, few.word());
+        techFeedSubscriptionService.subscribe(MEMBER_ID, many.word());
 
-        List<TechFeedArticleResponse> articles = techFeedSubscriptionService.getSubscribedArticles(MEMBER_ID);
+        List<TechFeedSubscribedBlockResponse> blocks = techFeedSubscriptionService.getSubscribedBlocks(MEMBER_ID);
 
-        assertThat(articles)
+        assertThat(blocks)
+                .extracting(TechFeedSubscribedBlockResponse::keywordId)
+                .containsExactly(few.keywordId(), many.keywordId());
+        assertThat(blocks.get(0).totalCount()).isEqualTo(1);
+        assertThat(blocks.get(1).totalCount()).isEqualTo(BLOCK_SIZE + 3);
+        assertThat(blocks.get(1).articles())
                 .extracting(TechFeedArticleResponse::title)
-                .containsExactly(both.getTitle(), older.getTitle());
-        assertThat(articles).extracting(TechFeedArticleResponse::source).containsOnly(TechFeedSource.HACKER_NEWS);
-        assertThat(articles.getFirst().discussionLink()).isEqualTo(both.getDiscussionLink());
+                .containsExactly(both.getTitle(), "title 7100000", "title 7100001", "title 7100002", "title 7100003");
+        TechFeedArticleResponse article = blocks.get(0).articles().getFirst();
+        assertThat(article.source()).isEqualTo("Hacker News");
+        assertThat(article.id()).isEqualTo(both.getId());
+        assertThat(article.content()).isNull();
+        assertThat(article.discussionLink()).isEqualTo(both.getDiscussionLink());
+        assertThat(article.date()).isEqualTo(both.getPostedAt());
     }
 
     @Test
-    void 모아_보기는_최신_200개까지만_주고_작성_시각이_같으면_id가_큰_글이_먼저다() {
+    void 구독이_없으면_블록도_없다() {
+        saveItem(7_100_200L, POSTED_AT, keywords.getFirst());
+
+        assertThat(techFeedSubscriptionService.getSubscribedBlocks(MEMBER_ID)).isEmpty();
+    }
+
+    @Test
+    void 키워드_글은_20개씩_커서로_이어지고_작성_시각이_같은_글도_빠지거나_겹치지_않는다() {
         KeywordItem keyword = keywords.getFirst();
-        // 작성 시각이 같은 글 10개를 맨 앞에 두어 같은 시각의 순서도 본다
-        for (int i = 0; i < MAX_ARTICLES + 5; i++) {
-            LocalDateTime postedAt = i < 10 ? POSTED_AT : POSTED_AT.minusMinutes(i);
+        // 작성 시각이 같은 글 25개가 첫 페이지 경계(20번째)에 걸치게 한다
+        for (int i = 0; i < 45; i++) {
+            LocalDateTime postedAt = i < 25 ? POSTED_AT : POSTED_AT.minusMinutes(i);
             saveItem(7_200_000L + i, postedAt, keyword);
         }
-        List<String> expected = hnItemRepository.findAll().stream()
+        saveItem(7_200_100L, POSTED_AT.plusHours(1), keywords.get(1));
+        List<Long> expected = hnItemRepository.findAll().stream()
+                .filter(item -> item.getHnId() < 7_200_100L)
                 .sorted(Comparator.comparing(HnItem::getPostedAt)
                         .thenComparing(HnItem::getId)
                         .reversed())
-                .limit(MAX_ARTICLES)
-                .map(HnItem::getTitle)
+                .map(HnItem::getId)
                 .toList();
         techFeedSubscriptionService.subscribe(MEMBER_ID, keyword.word());
 
-        List<TechFeedArticleResponse> articles = techFeedSubscriptionService.getSubscribedArticles(MEMBER_ID);
+        List<Long> actual = new ArrayList<>();
+        List<Integer> pageSizes = new ArrayList<>();
+        String cursor = null;
+        CursorResponse<TechFeedArticleResponse> page;
+        do {
+            page = techFeedSubscriptionService.getKeywordArticles(MEMBER_ID, keyword.keywordId(), cursor);
+            page.items().forEach(article -> actual.add(article.id()));
+            pageSizes.add(page.items().size());
+            cursor = page.nextCursor();
+        } while (page.hasNext());
 
-        assertThat(articles).extracting(TechFeedArticleResponse::title).containsExactlyElementsOf(expected);
+        assertThat(pageSizes).containsExactly(PAGE_SIZE, PAGE_SIZE, 5);
+        assertThat(actual).containsExactlyElementsOf(expected);
+        assertThat(page.nextCursor()).isNull();
     }
 
     @Test
-    void 구독이_없으면_빈_목록이다() {
-        saveItem(7_100_005L, POSTED_AT, keywords.getFirst());
+    void 구독하지_않은_키워드의_글은_볼_수_없다() {
+        KeywordItem keyword = keywords.getFirst();
+        saveItem(7_100_300L, POSTED_AT, keyword);
 
-        assertThat(techFeedSubscriptionService.getSubscribedArticles(MEMBER_ID)).isEmpty();
+        assertThatThrownBy(() -> techFeedSubscriptionService.getKeywordArticles(MEMBER_ID, keyword.keywordId(), null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.TECH_FEED_SUBSCRIPTION_NOT_FOUND_EXCEPTION);
+    }
+
+    @Test
+    void 해석할_수_없는_커서는_거절한다() {
+        KeywordItem keyword = keywords.getFirst();
+        techFeedSubscriptionService.subscribe(MEMBER_ID, keyword.word());
+
+        assertThatThrownBy(() -> techFeedSubscriptionService.getKeywordArticles(MEMBER_ID, keyword.keywordId(), "!!!"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.TECH_FEED_INVALID_CURSOR_EXCEPTION);
     }
 
     private HnItem saveItem(Long hnId, LocalDateTime postedAt, KeywordItem... tags) {
