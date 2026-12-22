@@ -17,6 +17,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     boolean existsByNickname(String nickname);
 
+    // like의 %·_는 Spring Data가 이스케이프해서 글자 그대로 찾는다
+    List<Member> findAllByNicknameContainingAndDeletedAtIsNull(String keyword);
+
     boolean existsByFriendCode(String friendCode);
 
     Optional<Member> findByGoogleId(String googleId);
