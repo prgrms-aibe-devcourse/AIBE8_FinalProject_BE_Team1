@@ -21,7 +21,7 @@ public interface GameRecordControllerDocs {
     @Operation(
             summary = "오목 랭킹",
             description = "승 수 > 승률 > 지금 승 수에 먼저 오른 사람 순, 한 쪽에 20명. "
-                    + "nickname을 주면 닉네임에 그 글자가 들어간 회원만 전체 순위 그대로 보여 준다. 탈퇴한 회원은 nickname이 null")
+                    + "nickname을 주면 닉네임에 그 글자가 들어간 회원만 전체 순위 그대로 보여 준다. 탈퇴한 회원은 랭킹에서 빠진다")
     ResponseEntity<OmokRankingResponse> getRanking(
             @Parameter(description = "닉네임 검색어 (일부만 써도 된다)") String nickname,
             @Parameter(description = "쪽 번호, 0부터") @PositiveOrZero int page);

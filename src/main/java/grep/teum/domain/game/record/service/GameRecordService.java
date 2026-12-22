@@ -79,12 +79,13 @@ public class GameRecordService {
         return new MyGameRecordResponse(getPlayer(memberId), recentGames);
     }
 
-    // 랭킹 한 쪽. nickname을 주면 닉네임에 그 글자가 들어간 회원만, 전체 랭킹에서의 순위 그대로 보여 준다
+    // 랭킹 한 쪽. 탈퇴한 회원은 뺀다. nickname을 주면 닉네임에 그 글자가 들어간 회원만, 전체 랭킹에서의 순위 그대로 보여 준다
     public OmokRankingResponse getRanking(String nickname, int page) {
         Pageable pageable = PageRequest.of(page, RANKING_PAGE_SIZE);
+        List<Long> withdrawnIds = memberService.findWithdrawnIds();
         Slice<OmokRankRow> rows = StringUtils.hasText(nickname)
-                ? findRankingByNickname(nickname, pageable)
-                : omokStatRepository.findRanking(pageable);
+                ? findRankingByNickname(nickname, withdrawnIds, pageable)
+                : omokStatRepository.findRanking(withdrawnIds.isEmpty(), withdrawnIds, pageable);
         Map<Long, String> nicknames = memberService.findNicknames(
                 rows.stream().map(OmokRankRow::getMemberId).toList());
         List<Ranker> rankers = rows.stream()
@@ -93,11 +94,11 @@ public class GameRecordService {
         return new OmokRankingResponse(rankers, rows.hasNext());
     }
 
-    private Slice<OmokRankRow> findRankingByNickname(String nickname, Pageable pageable) {
+    private Slice<OmokRankRow> findRankingByNickname(String nickname, List<Long> withdrawnIds, Pageable pageable) {
         List<Long> memberIds = memberService.findIdsByNicknameContaining(nickname);
         if (memberIds.isEmpty()) {
             return new SliceImpl<>(List.of(), pageable, false);
         }
-        return omokStatRepository.findRankingOf(memberIds, pageable);
+        return omokStatRepository.findRankingOf(memberIds, withdrawnIds.isEmpty(), withdrawnIds, pageable);
     }
 }

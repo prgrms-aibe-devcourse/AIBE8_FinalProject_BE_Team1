@@ -229,4 +229,25 @@ class GameRecordServiceTest {
         assertThat(secondPage.rankers()).hasSize(2);
         assertThat(secondPage.hasNext()).isFalse();
     }
+
+    @Test
+    void 탈퇴한_회원은_랭킹에서_빠지고_뒤_사람의_순위가_당겨진다() {
+        Long sandbag = newMember("샌드백", "RANK000020");
+        Long first = newMember("탈퇴순위1", "RANK000021"); // 2승
+        Long withdrawn = newMember("탈퇴순위2", "RANK000022"); // 1승 0패
+        Long third = newMember("탈퇴순위3", "RANK000023"); // 1승 1패
+        saveGame(first, sandbag, sandbag);
+        saveGame(first, sandbag, sandbag);
+        saveGame(withdrawn, sandbag, sandbag);
+        saveGame(third, sandbag, sandbag);
+        saveGame(third, sandbag, third);
+        List<Ranker> before = gameRecordService.getRanking("탈퇴순위", 0).rankers();
+
+        memberRepository.findById(withdrawn).orElseThrow().withdraw(LocalDateTime.now());
+
+        List<Ranker> after = gameRecordService.getRanking("탈퇴순위", 0).rankers();
+        assertThat(after).extracting(Ranker::nickname).containsExactly("탈퇴순위1", "탈퇴순위3");
+        assertThat(after.get(0).rank()).isEqualTo(before.get(0).rank());
+        assertThat(after.get(1).rank()).isEqualTo(before.get(2).rank() - 1);
+    }
 }

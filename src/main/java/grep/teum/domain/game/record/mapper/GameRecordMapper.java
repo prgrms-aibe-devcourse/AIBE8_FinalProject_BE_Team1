@@ -20,7 +20,7 @@ public class GameRecordMapper {
                 record.getCreatedAt());
     }
 
-    // 랭킹 한 줄. 닉네임은 nicknames에서 찾고, 없으면(탈퇴) null
+    // 랭킹 한 줄. 닉네임은 nicknames에서 찾는다
     public Ranker toRanker(OmokRankRow row, Map<Long, String> nicknames) {
         return new Ranker(
                 row.getRanking(),
