@@ -2,12 +2,10 @@ package grep.teum.domain.game.forge.service;
 
 import grep.teum.domain.game.forge.dto.response.ForgeAttendanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeProfileResponse;
-import grep.teum.domain.game.forge.entity.Discovery;
 import grep.teum.domain.game.forge.entity.ForgeProfile;
 import grep.teum.domain.game.forge.entity.Weapon;
 import grep.teum.domain.game.forge.enums.Rarity;
 import grep.teum.domain.game.forge.mapper.ForgeProfileMapper;
-import grep.teum.domain.game.forge.repository.DiscoveryRepository;
 import grep.teum.domain.game.forge.repository.ForgeProfileRepository;
 import grep.teum.domain.game.forge.repository.WeaponRepository;
 import grep.teum.domain.member.service.MemberService;
@@ -35,7 +33,7 @@ public class ForgeProfileService {
     private final ForgeProfileRepository forgeProfileRepository;
     private final ForgeProfileCreator forgeProfileCreator;
     private final WeaponRepository weaponRepository;
-    private final DiscoveryRepository discoveryRepository;
+    private final ForgeDiscoveryService forgeDiscoveryService;
     private final ForgeProfileMapper forgeProfileMapper;
     private final ForgeDice forgeDice;
     private final MemberService memberService;
@@ -86,7 +84,7 @@ public class ForgeProfileService {
         Weapon starter = weaponRepository.save(
                 new Weapon(memberId, forgeDice.rollKind(Rarity.COMMON), Rarity.COMMON, ForgeRule.MIN_LEVEL));
         profile.changeRepresentative(starter.getId());
-        discoveryRepository.save(new Discovery(memberId, starter.getKind(), ForgeRule.tierOf(starter.getLevel())));
+        forgeDiscoveryService.discover(starter);
     }
 
     LocalDate today() {

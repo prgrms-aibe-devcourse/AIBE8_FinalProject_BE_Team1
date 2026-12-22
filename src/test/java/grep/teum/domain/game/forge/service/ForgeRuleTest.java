@@ -40,9 +40,11 @@ class ForgeRuleTest {
     }
 
     @Test
-    void 에픽은_기준표를_그대로_쓴다() {
+    void 에픽은_기준표를_그대로_쓰고_플러스10부터는_성공만_0점9배다() {
         assertThat(ForgeRule.chancesAt(Rarity.EPIC, 5)).containsExactly(700, 295, 0, 5);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 19)).containsExactly(150, 510, 220, 120);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 9)).containsExactly(500, 475, 0, 25);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 10)).containsExactly(405, 465, 100, 30);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 19)).containsExactly(135, 525, 220, 120);
         assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 1)).isEqualTo(130);
         assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 19)).isEqualTo(150_000);
     }

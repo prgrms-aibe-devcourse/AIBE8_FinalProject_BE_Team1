@@ -9,7 +9,7 @@ import grep.teum.domain.game.forge.enums.Rarity;
  * <p>확률은 천분율(1000 = 100%)로 적는다. 파괴 0.5% 같은 작은 확률을 쓰려고.
  *
  * <p>모의 실험(출석 + 결투 하루 10판, 승률 50% 가정)으로 맞췄다. +20까지 중간값은
- * 일반 약 13일, 희귀 약 24일, 에픽 약 39일이다. 수입은 대부분 결투 보상이라 출석 금액은 기간에 크게 영향을 주지 않는다. 희귀도마다 아래 표에 {@link Rarity}의 배수를 곱해서 쓴다.
+ * 일반 약 18일, 희귀 약 36일, 에픽 약 59일이다. 수입은 대부분 결투 보상이라 출석 금액은 기간에 크게 영향을 주지 않는다. 희귀도마다 아래 표에 {@link Rarity}의 배수를 곱해서 쓴다.
  */
 public final class ForgeRule {
 
@@ -39,7 +39,8 @@ public final class ForgeRule {
     public static final int MAX_GAP = 2;
     private static final double POWER_PER_LEVEL = 1.05;
 
-    // 에픽 기준 표. 인덱스 = 현재 단계. {성공, 유지, 하락, 파괴} (천분율). +1→+2 부터 +19→+20 까지
+    // 에픽 기준 표. 인덱스 = 현재 단계. {성공, 유지, 하락, 파괴} (천분율). +1→+2 부터 +19→+20 까지.
+    // 유지는 chancesAt이 1000에서 나머지를 빼서 다시 센다
     // 파괴는 +5부터 0.5%로 시작해서 +19에서 12%까지 오른다. 하락은 +10부터
     private static final int[][] ENHANCE_TABLE = {
         null,
@@ -64,6 +65,10 @@ public final class ForgeRule {
         {150, 510, 220, 120},
     };
 
+    // +10부터는 위 표의 성공 확률에 0.9배를 곱한다. 출석을 200,000G로 올린 만큼 +20까지 걸리는 기간을 늘린다 (#290)
+    private static final int HIGH_LEVEL = 10;
+    private static final int HIGH_LEVEL_SUCCESS_PERCENT = 90;
+
     // +10부터는 결투 보상이 커지므로 강화 비용도 크게 올린다. 인덱스 = 현재 단계 - 10
     private static final long[] HIGH_LEVEL_COST = {
         25_000, 32_000, 40_000, 50_000, 60_000, 75_000, 90_000, 105_000, 125_000, 150_000,
@@ -74,7 +79,8 @@ public final class ForgeRule {
     // 성공에는 successPercent, 하락·파괴에는 riskPercent를 곱하고 남는 만큼을 유지로 둔다
     public static int[] chancesAt(Rarity rarity, int level) {
         int[] base = ENHANCE_TABLE[level];
-        int success = Math.min(MAX_SUCCESS, percentOf(base[0], rarity.getSuccessPercent()));
+        int baseSuccess = level >= HIGH_LEVEL ? percentOf(base[0], HIGH_LEVEL_SUCCESS_PERCENT) : base[0];
+        int success = Math.min(MAX_SUCCESS, percentOf(baseSuccess, rarity.getSuccessPercent()));
         int down = percentOf(base[2], rarity.getRiskPercent());
         int destroy = percentOf(base[3], rarity.getRiskPercent());
         return new int[] {success, CHANCE_TOTAL - success - down - destroy, down, destroy};
