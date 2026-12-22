@@ -12,6 +12,7 @@ import grep.teum.domain.news.mapper.NewsMapper;
 import grep.teum.domain.news.repository.ArticleCategoryRepository;
 import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.repository.NewsTagRepository;
+import grep.teum.domain.news.service.event.NewsEventService;
 import java.util.Set;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class NewsArticleService {
     private final ArticleCategoryRepository articleCategoryRepository;
     private final NewsTagRepository newsTagRepository;
     private final KeywordService keywordService;
+    private final NewsEventService newsEventService;
     private final NewsMapper newsMapper;
 
     @Transactional
@@ -52,6 +54,7 @@ public class NewsArticleService {
             return NewsArticleCreateResult.excluded();
         }
 
+        newsEventService.assign(newsArticle, title);
         NewsArticle savedArticle = newsArticleRepository.save(newsArticle);
         Set<Category> categories = toCategories(matchResult);
 

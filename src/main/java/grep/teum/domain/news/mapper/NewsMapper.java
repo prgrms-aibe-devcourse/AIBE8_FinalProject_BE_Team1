@@ -10,7 +10,9 @@ import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.entity.ArticleCategory;
 import grep.teum.domain.news.entity.NewsArticle;
+import grep.teum.domain.news.entity.NewsEvent;
 import grep.teum.domain.news.entity.NewsTag;
+import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsFeed;
 import java.time.LocalDateTime;
@@ -74,6 +76,8 @@ public interface NewsMapper {
     @Mapping(target = "link", source = "article.url")
     @Mapping(target = "publishedAt", source = "article", qualifiedByName = "seoulPublishedAt")
     ArticleSaveRequest toArticleSaveRequest(Long sourceId, NewsDataArticle article);
+
+    NewsEvent toNewsEvent(Block block, String repNouns);
 
     @Named("publisherName")
     default String publisherName(NewsDataArticle article) {

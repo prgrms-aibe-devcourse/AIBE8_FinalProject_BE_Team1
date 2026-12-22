@@ -9,6 +9,8 @@ import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse.RecentGame;
+import grep.teum.domain.game.record.dto.response.OmokRankingResponse;
+import grep.teum.domain.game.record.dto.response.OmokRankingResponse.Ranker;
 import grep.teum.domain.game.record.enums.GameResult;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
@@ -142,5 +144,110 @@ class GameRecordServiceTest {
                 .isEqualTo(GameResult.WIN);
         assertThat(gameRecordService.getMyRecord(rival).recentGames().getFirst().result())
                 .isEqualTo(GameResult.LOSS);
+    }
+
+    private Long newMember(String nickname, String friendCode) {
+        return memberRepository
+                .save(Member.createByEmail(friendCode + "@test.com", "pw", nickname, friendCode))
+                .getId();
+    }
+
+    @Test
+    void 랭킹은_승_수_승률_먼저_오른_순이다() {
+        Long sandbag = newMember("샌드백", "RANK000000");
+        Long first = newMember("랭킹A", "RANK000001"); // 3승 0패
+        Long second = newMember("랭킹B", "RANK000002"); // 3승 2패: 승 수는 같고 승률이 낮다
+        Long third = newMember("랭킹C", "RANK000003"); // 2승 0패
+        Long fourth = newMember("랭킹D", "RANK000004"); // 1승 0패, 먼저 오름
+        Long fifth = newMember("랭킹E", "RANK000005"); // 1승 0패, 나중에 오름
+        for (int i = 0; i < 3; i++) {
+            saveGame(second, sandbag, sandbag);
+        }
+        saveGame(second, sandbag, second);
+        saveGame(second, sandbag, second);
+        for (int i = 0; i < 3; i++) {
+            saveGame(first, sandbag, sandbag);
+        }
+        saveGame(third, sandbag, sandbag);
+        saveGame(third, sandbag, sandbag);
+        saveGame(fourth, sandbag, sandbag);
+        saveGame(sandbag, fifth, sandbag);
+
+        List<Ranker> rankers = gameRecordService.getRanking("랭킹", 0).rankers();
+
+        assertThat(rankers).extracting(Ranker::nickname).containsExactly("랭킹A", "랭킹B", "랭킹C", "랭킹D", "랭킹E");
+        assertThat(rankers).extracting(Ranker::rank).isSorted().doesNotHaveDuplicates();
+        assertThat(rankers.get(1)).isEqualTo(new Ranker(rankers.get(1).rank(), "랭킹B", 3, 2, 0, 60.0));
+    }
+
+    @Test
+    void 닉네임으로_찾으면_전체_랭킹의_순위를_그대로_준다() {
+        Long sandbag = newMember("샌드백", "RANK000010");
+        Long winner = newMember("검색승자", "RANK000011");
+        Long loser = newMember("검색패자", "RANK000012");
+        saveGame(winner, loser, loser);
+        saveGame(loser, sandbag, sandbag);
+
+        List<Ranker> all = gameRecordService.getRanking("검색", 0).rankers();
+        List<Ranker> found = gameRecordService.getRanking("패자", 0).rankers();
+
+        assertThat(found).hasSize(1);
+        assertThat(found.getFirst()).isEqualTo(all.get(1));
+        assertThat(found.getFirst().nickname()).isEqualTo("검색패자");
+    }
+
+    @Test
+    void 검색어에_맞는_회원이_없으면_빈_목록이다() {
+        OmokRankingResponse ranking = gameRecordService.getRanking("없는닉네임검색어", 0);
+
+        assertThat(ranking.rankers()).isEmpty();
+        assertThat(ranking.hasNext()).isFalse();
+    }
+
+    @Test
+    void 검색어의_퍼센트는_글자_그대로_찾는다() {
+        saveGame(me, rival, rival);
+
+        assertThat(gameRecordService.getRanking("%", 0).rankers())
+                .extracting(Ranker::nickname)
+                .doesNotContain("전적나", "전적상대");
+    }
+
+    @Test
+    void 한_쪽에_20명씩_나누고_다음_쪽이_있는지_알려_준다() {
+        for (int i = 0; i < 11; i++) {
+            Long black = newMember("쪽넘김" + (i * 2), "PAGE%06d".formatted(i * 2));
+            Long white = newMember("쪽넘김" + (i * 2 + 1), "PAGE%06d".formatted(i * 2 + 1));
+            gameRecordService.save(result(black, white, GameStatus.DRAW));
+        }
+
+        OmokRankingResponse firstPage = gameRecordService.getRanking("쪽넘김", 0);
+        OmokRankingResponse secondPage = gameRecordService.getRanking("쪽넘김", 1);
+
+        assertThat(firstPage.rankers()).hasSize(20);
+        assertThat(firstPage.hasNext()).isTrue();
+        assertThat(secondPage.rankers()).hasSize(2);
+        assertThat(secondPage.hasNext()).isFalse();
+    }
+
+    @Test
+    void 탈퇴한_회원은_랭킹에서_빠지고_뒤_사람의_순위가_당겨진다() {
+        Long sandbag = newMember("샌드백", "RANK000020");
+        Long first = newMember("탈퇴순위1", "RANK000021"); // 2승
+        Long withdrawn = newMember("탈퇴순위2", "RANK000022"); // 1승 0패
+        Long third = newMember("탈퇴순위3", "RANK000023"); // 1승 1패
+        saveGame(first, sandbag, sandbag);
+        saveGame(first, sandbag, sandbag);
+        saveGame(withdrawn, sandbag, sandbag);
+        saveGame(third, sandbag, sandbag);
+        saveGame(third, sandbag, third);
+        List<Ranker> before = gameRecordService.getRanking("탈퇴순위", 0).rankers();
+
+        memberRepository.findById(withdrawn).orElseThrow().withdraw(LocalDateTime.now());
+
+        List<Ranker> after = gameRecordService.getRanking("탈퇴순위", 0).rankers();
+        assertThat(after).extracting(Ranker::nickname).containsExactly("탈퇴순위1", "탈퇴순위3");
+        assertThat(after.get(0).rank()).isEqualTo(before.get(0).rank());
+        assertThat(after.get(1).rank()).isEqualTo(before.get(2).rank() - 1);
     }
 }

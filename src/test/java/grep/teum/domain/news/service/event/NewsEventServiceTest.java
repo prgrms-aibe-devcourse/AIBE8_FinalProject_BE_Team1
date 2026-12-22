@@ -1,0 +1,228 @@
+package grep.teum.domain.news.service.event;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import grep.teum.domain.news.entity.NewsArticle;
+import grep.teum.domain.news.entity.NewsEvent;
+import grep.teum.domain.news.enums.Block;
+import grep.teum.domain.news.repository.NewsEventRepository;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@Transactional
+class NewsEventServiceTest {
+
+    private static final LocalDateTime PUBLISHED_AT = LocalDateTime.of(2026, 12, 22, 9, 0);
+    private static final String SADD_LONG = "'사드기밀 유출' 정의용-정경두 1심 선고유예…서주석 집행유예 2년";
+    private static final String SADD_SHORT = "사드기밀 유출 정의용 정경두 1심 선고유예";
+    private static final String US_CHIP_EXPORT = "미국 반도체 수출 규제 강화";
+
+    @Autowired
+    private NewsEventService newsEventService;
+
+    @Autowired
+    private NewsEventRepository newsEventRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private long nextArticleId = 990_279_000L;
+
+    @Test
+    void 같은_사건의_두_기사는_한_사건으로_묶이고_먼저_들어온_기사만_대표다() {
+        NewsArticle first = assign(SADD_LONG);
+        NewsArticle second = assign(SADD_SHORT);
+
+        assertThat(first.getEvent()).isNotNull();
+        assertThat(second.getEvent()).isSameAs(first.getEvent());
+        assertThat(first.isRepresentative()).isTrue();
+        assertThat(second.isRepresentative()).isFalse();
+    }
+
+    @Test
+    void 공통_명사_비율이_40퍼센트보다_낮은_다른_사건은_묶이지_않는다() {
+        NewsArticle chungAng = assign("중앙대 기말고사 AI 부정행위 적발…의심 학생 대상 검증시험(종합)");
+        NewsArticle korea = assign("고려대 기말고사서 대규모 AI 부정행위 의혹…120명 사용 인정");
+
+        assertThat(korea.getEvent()).isNotNull().isNotSameAs(chungAng.getEvent());
+        assertThat(chungAng.isRepresentative()).isTrue();
+        assertThat(korea.isRepresentative()).isTrue();
+    }
+
+    @Test
+    void 흔한_명사를_빼면_핵심_명사가_2개_미만인_제목은_사건_없이_대표로_남는다() {
+        long eventsBefore = newsEventRepository.count();
+
+        NewsArticle dalpa = assign("달파, 470억원 규모 시리즈A 투자 유치");
+        NewsArticle pickle = assign("피클, 시리즈B 투자 유치");
+
+        assertThat(dalpa.getEvent()).isNull();
+        assertThat(pickle.getEvent()).isNull();
+        assertThat(dalpa.isRepresentative()).isTrue();
+        assertThat(pickle.isRepresentative()).isTrue();
+        assertThat(newsEventRepository.count()).isEqualTo(eventsBefore);
+    }
+
+    @Test
+    void 공통_명사_2개이고_작은_쪽의_정확히_40퍼센트면_묶인다() {
+        NewsArticle us = assign(US_CHIP_EXPORT);
+        NewsArticle china = assign("중국 반도체 수출 관세 인상");
+
+        assertThat(china.getEvent()).isSameAs(us.getEvent());
+        assertThat(china.isRepresentative()).isFalse();
+    }
+
+    @Test
+    void 공통_명사가_1개면_비율이_높아도_묶이지_않는다() {
+        NewsArticle price = assign("반도체 가격");
+        NewsArticle yield = assign("반도체 수율");
+
+        assertThat(yield.getEvent()).isNotNull().isNotSameAs(price.getEvent());
+        assertThat(yield.isRepresentative()).isTrue();
+    }
+
+    @Test
+    void 여러_사건이_기준을_넘으면_비율이_높은_사건에_묶인다() {
+        NewsEvent lowerRatio = saveEvent("관세 반도체 수출 인상 중국");
+        NewsEvent higherRatio = saveEvent("규제 미국 반도체 일본 한국");
+
+        NewsArticle article = assign(US_CHIP_EXPORT);
+
+        assertThat(lowerRatio.getId()).isLessThan(higherRatio.getId());
+        assertThat(article.getEvent()).isSameAs(higherRatio);
+    }
+
+    @Test
+    void 비율이_같으면_공통_명사가_많은_사건에_묶인다() {
+        NewsEvent fewerCommon = saveEvent("규제 미국");
+        NewsEvent moreCommon = saveEvent("규제 미국 반도체 수출");
+
+        NewsArticle article = assign(US_CHIP_EXPORT);
+
+        assertThat(fewerCommon.getId()).isLessThan(moreCommon.getId());
+        assertThat(article.getEvent()).isSameAs(moreCommon);
+    }
+
+    @Test
+    void 비율과_공통_명사_수가_같으면_먼저_생긴_사건에_묶인다() {
+        NewsEvent earlier = saveEvent("규제 미국 반도체");
+        saveEvent("규제 미국 반도체");
+
+        NewsArticle article = assign(US_CHIP_EXPORT);
+
+        assertThat(article.getEvent()).isSameAs(earlier);
+    }
+
+    @Test
+    void 생긴_지_25시간_지난_사건과는_묶이지_않는다() {
+        long oldEventId = insertEvent("규제 미국 반도체", LocalDateTime.now().minusHours(25));
+
+        NewsArticle article = assign(US_CHIP_EXPORT);
+
+        assertThat(article.getEvent()).isNotNull();
+        assertThat(article.getEvent().getId()).isNotEqualTo(oldEventId);
+        assertThat(article.isRepresentative()).isTrue();
+    }
+
+    @Test
+    void 생긴_지_23시간_된_사건과는_묶인다() {
+        long recentEventId = insertEvent("규제 미국 반도체", LocalDateTime.now().minusHours(23));
+
+        NewsArticle article = assign(US_CHIP_EXPORT);
+
+        assertThat(article.getEvent().getId()).isEqualTo(recentEventId);
+        assertThat(article.isRepresentative()).isFalse();
+    }
+
+    @Test
+    void 실시간_블록_기사는_사건이_생기지_않는다() {
+        long eventsBefore = newsEventRepository.count();
+
+        NewsArticle article = assign(SADD_LONG, Block.REALTIME);
+
+        assertThat(article.getEvent()).isNull();
+        assertThat(article.isRepresentative()).isTrue();
+        assertThat(newsEventRepository.count()).isEqualTo(eventsBefore);
+    }
+
+    @Test
+    void 대표_명사는_흔한_명사를_빼기_전_명사를_정렬해_공백으로_잇는다() {
+        NewsArticle article = assign("삼성전자 반도체 투자 확대");
+
+        assertThat(article.getEvent().getRepNouns()).isEqualTo("반도체 삼성전자 투자 확대");
+    }
+
+    @Test
+    void 대표_명사는_500자까지_앞에서부터_넣고_넘치는_명사는_뺀다() {
+        List<String> nouns = new ArrayList<>();
+        for (int i = 0; i < 99; i++) {
+            nouns.add("b" + letters(i));
+        }
+        nouns.add("caaaa");
+        String exactly500 = String.join(" ", nouns);
+        nouns.add("zzzz");
+
+        NewsArticle article = assign(String.join(" ", nouns));
+
+        assertThat(exactly500).hasSize(500);
+        assertThat(article.getEvent().getRepNouns()).isEqualTo(exactly500);
+    }
+
+    @Test
+    void 첫_명사_하나가_정확히_500자여도_대표_명사에_들어간다() {
+        String noun = "a".repeat(500);
+
+        NewsArticle article = assign(noun + " 반도체");
+
+        assertThat(article.getEvent().getRepNouns()).isEqualTo(noun);
+    }
+
+    private NewsArticle assign(String title) {
+        return assign(title, Block.NEWS);
+    }
+
+    private NewsArticle assign(String title, Block block) {
+        NewsArticle article = new NewsArticle(nextArticleId++, "Reuters", "reuters.com", block, PUBLISHED_AT);
+        newsEventService.assign(article, title);
+        return article;
+    }
+
+    private NewsEvent saveEvent(String repNouns) {
+        return newsEventRepository.save(new NewsEvent(Block.NEWS, repNouns));
+    }
+
+    private long insertEvent(String repNouns, LocalDateTime createdAt) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(
+                connection -> {
+                    PreparedStatement statement = connection.prepareStatement("""
+                            INSERT INTO news_event (block, rep_nouns, created_at, updated_at)
+                            VALUES ('NEWS', ?, ?, ?)
+                            """, Statement.RETURN_GENERATED_KEYS);
+                    statement.setString(1, repNouns);
+                    statement.setObject(2, createdAt);
+                    statement.setObject(3, createdAt);
+                    return statement;
+                },
+                keyHolder);
+        return keyHolder.getKey().longValue();
+    }
+
+    private static String letters(int number) {
+        char first = (char) ('a' + number / (26 * 26));
+        char second = (char) ('a' + number / 26 % 26);
+        char third = (char) ('a' + number % 26);
+        return "" + first + second + third;
+    }
+}
