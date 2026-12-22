@@ -3,6 +3,8 @@ package grep.teum.domain.game.forge.controller;
 import grep.teum.domain.game.forge.dto.response.ForgeAttendanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeCatalogResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeCollectionResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeDuelResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeDuelResultResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeEnhanceResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeProfileResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeRankingResponse;
@@ -11,6 +13,7 @@ import grep.teum.domain.game.forge.dto.response.ForgeWeaponResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeWeaponResultResponse;
 import grep.teum.domain.game.forge.service.ForgeCatalogService;
 import grep.teum.domain.game.forge.service.ForgeDiscoveryService;
+import grep.teum.domain.game.forge.service.ForgeDuelService;
 import grep.teum.domain.game.forge.service.ForgeProfileService;
 import grep.teum.domain.game.forge.service.ForgeRankingService;
 import grep.teum.domain.game.forge.service.ForgeWeaponService;
@@ -37,6 +40,7 @@ public class ForgeController implements ForgeControllerDocs {
     private final ForgeWeaponService forgeWeaponService;
     private final ForgeRankingService forgeRankingService;
     private final ForgeDiscoveryService forgeDiscoveryService;
+    private final ForgeDuelService forgeDuelService;
 
     @Override
     @GetMapping("/catalog")
@@ -114,5 +118,17 @@ public class ForgeController implements ForgeControllerDocs {
     @GetMapping("/collection")
     public ResponseEntity<ForgeCollectionResponse> getCollection(@AuthenticationPrincipal LoginMember loginMember) {
         return ResponseEntity.ok(forgeDiscoveryService.getCollection(loginMember.memberId()));
+    }
+
+    @Override
+    @PostMapping("/duels")
+    public ResponseEntity<ForgeDuelResultResponse> duel(@AuthenticationPrincipal LoginMember loginMember) {
+        return ResponseEntity.ok(forgeDuelService.duelWithDummy(loginMember.memberId()));
+    }
+
+    @Override
+    @GetMapping("/duels")
+    public ResponseEntity<List<ForgeDuelResponse>> getMyDuels(@AuthenticationPrincipal LoginMember loginMember) {
+        return ResponseEntity.ok(forgeDuelService.getMyDuels(loginMember.memberId()));
     }
 }

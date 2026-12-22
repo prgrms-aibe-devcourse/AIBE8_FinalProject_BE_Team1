@@ -1,5 +1,6 @@
 package grep.teum.domain.game.forge.entity;
 
+import grep.teum.domain.game.forge.enums.DuelResult;
 import grep.teum.domain.game.forge.service.ForgeRule;
 import grep.teum.global.entity.BaseEntity;
 import grep.teum.global.exception.BusinessException;
@@ -84,6 +85,26 @@ public class ForgeProfile extends BaseEntity {
         }
         gold += reward;
         return reward;
+    }
+
+    // 결투를 신청할 때 오늘 횟수를 하나 쓴다. 마지막으로 센 날이 오늘이 아니면 0부터 다시 센다
+    public void countDuel(LocalDate today) {
+        if (!today.equals(duelCountDate)) {
+            duelCountDate = today;
+            duelCountToday = 0;
+        }
+        if (duelCountToday >= ForgeRule.DUEL_LIMIT_PER_DAY) {
+            throw new BusinessException(ErrorCode.FORGE_DUEL_LIMIT_EXCEPTION);
+        }
+        duelCountToday++;
+    }
+
+    public void recordDuel(DuelResult result) {
+        switch (result) {
+            case WIN -> duelWinCount++;
+            case DRAW -> duelDrawCount++;
+            case LOSE -> duelLoseCount++;
+        }
     }
 
     // 오늘 더 신청할 수 있는 결투 횟수. 마지막으로 센 날이 오늘이 아니면 하루 횟수를 다 쓸 수 있다

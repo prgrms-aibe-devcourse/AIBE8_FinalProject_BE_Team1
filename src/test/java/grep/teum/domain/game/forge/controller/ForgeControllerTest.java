@@ -138,4 +138,27 @@ class ForgeControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"));
     }
+
+    @Test
+    void 결투는_로그인하지_않으면_401이다() throws Exception {
+        mockMvc.perform(post("/api/forge/duels")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/forge/duels")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 더미와_결투하면_결과와_남은_횟수를_주고_기록에_남는다() throws Exception {
+        String token = tokenOfNewMember();
+
+        mockMvc.perform(post("/api/forge/duels").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.duel.result").isString())
+                .andExpect(jsonPath("$.duel.dummy").value(true))
+                .andExpect(jsonPath("$.duel.myScore").isNumber())
+                .andExpect(jsonPath("$.duel.opponentPower").value(100))
+                .andExpect(jsonPath("$.duel.myWeapon.level").value(1))
+                .andExpect(jsonPath("$.remainingDuels").value(9));
+        mockMvc.perform(get("/api/forge/duels").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
 }

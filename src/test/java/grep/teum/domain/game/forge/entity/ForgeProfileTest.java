@@ -3,6 +3,7 @@ package grep.teum.domain.game.forge.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import grep.teum.domain.game.forge.enums.DuelResult;
 import grep.teum.domain.game.forge.service.ForgeRule;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
@@ -64,5 +65,35 @@ class ForgeProfileTest {
     @Test
     void 결투를_한_번도_안_했으면_하루_횟수를_다_쓸_수_있다() {
         assertThat(new ForgeProfile().remainingDuels(DAY_1)).isEqualTo(ForgeRule.DUEL_LIMIT_PER_DAY);
+    }
+
+    @Test
+    void 결투는_하루_10번까지_신청하고_다음_날_다시_센다() {
+        ForgeProfile profile = new ForgeProfile();
+        for (int i = 0; i < ForgeRule.DUEL_LIMIT_PER_DAY; i++) {
+            profile.countDuel(DAY_1);
+        }
+
+        assertThat(profile.remainingDuels(DAY_1)).isZero();
+        assertThatThrownBy(() -> profile.countDuel(DAY_1))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.FORGE_DUEL_LIMIT_EXCEPTION);
+
+        profile.countDuel(DAY_1.plusDays(1));
+        assertThat(profile.remainingDuels(DAY_1.plusDays(1))).isEqualTo(ForgeRule.DUEL_LIMIT_PER_DAY - 1);
+    }
+
+    @Test
+    void 결투_결과를_승_무_패로_센다() {
+        ForgeProfile profile = new ForgeProfile();
+        profile.recordDuel(DuelResult.WIN);
+        profile.recordDuel(DuelResult.WIN);
+        profile.recordDuel(DuelResult.DRAW);
+        profile.recordDuel(DuelResult.LOSE);
+
+        assertThat(profile.getDuelWinCount()).isEqualTo(2);
+        assertThat(profile.getDuelDrawCount()).isEqualTo(1);
+        assertThat(profile.getDuelLoseCount()).isEqualTo(1);
     }
 }
