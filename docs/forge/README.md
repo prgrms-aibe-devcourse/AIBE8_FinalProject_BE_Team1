@@ -12,6 +12,7 @@
 | 무기 구성 (종류·희귀도·이름·모습·설명) | **디자인 시안 v2** | `~/Developer/millennium-forge/src/main/resources/static/forge/design/roster.js` → 표로 뽑은 것: [weapons.md](weapons.md) |
 | 무기 그림 | 디자인 시안 v2 | 같은 폴더의 `weapon-art-v2.js`(도트 그림) · `forms.js`(모습별 도안) · `pixel.js` · 미리보기 `index.html` |
 
+- 무기의 대표 이름은 +20 모습의 이름이다 (`roster.js`에서 `name = forms[4]`). 화면은 단계마다 그 모습의 이름을 쓴다
 - 시안 미리보기: `millennium-forge/src/main/resources/static/forge` 폴더에서 `python3 -m http.server 8091`을 띄우고 http://localhost:8091/design/index.html
 - `static/forge/js/weapon-art.js`·`gallery.html`은 **v1 시제품 화면용**이다. 새 무기를 여기에 그리지 않는다. (2026-12-22에 다른 세션이 v1에 15종을 덧붙였다가, v2와 code가 겹쳐서 되돌렸다)
 - `millennium-forge` 폴더는 아직 git 커밋이 없다. 시안을 잃지 않게 커밋하고, 대장간 화면을 만들 때 그림 코드는 프론트 저장소로 옮긴다
