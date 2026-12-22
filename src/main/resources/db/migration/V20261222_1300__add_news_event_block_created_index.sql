@@ -1,0 +1,1 @@
+CREATE INDEX `idx_news_event_block_created` ON `news_event` (`block`, `created_at`);
