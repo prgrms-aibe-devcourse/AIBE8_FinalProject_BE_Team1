@@ -13,7 +13,7 @@
 | 무기 그림 | 디자인 시안 v2 | 같은 폴더의 `weapon-art-v2.js`(도트 그림) · `forms.js`(모습별 도안) · `pixel.js` · 미리보기 `index.html` |
 
 - 시안 미리보기: `millennium-forge/src/main/resources/static/forge` 폴더에서 `python3 -m http.server 8091`을 띄우고 http://localhost:8091/design/index.html
-- `static/forge/js/weapon-art.js`·`gallery.html`은 **v1 시제품 화면용**이다. 새 무기를 여기에 그리지 않는다. (2026-12-22에 다른 세션이 v1에 15종을 덧붙였는데, v2와 code가 겹치고 뜻이 달라서 쓰지 않는다. 예: `GALE`이 v2에서는 활, 덧붙인 쪽에서는 검)
+- `static/forge/js/weapon-art.js`·`gallery.html`은 **v1 시제품 화면용**이다. 새 무기를 여기에 그리지 않는다. (2026-12-22에 다른 세션이 v1에 15종을 덧붙였다가, v2와 code가 겹쳐서 되돌렸다)
 - `millennium-forge` 폴더는 아직 git 커밋이 없다. 시안을 잃지 않게 커밋하고, 대장간 화면을 만들 때 그림 코드는 프론트 저장소로 옮긴다
 
 ## 2. 서버에 들어간 규칙 (dev 기준)
@@ -98,7 +98,7 @@
 | | 서버 (v1) | v2 시안 | 정할 것 |
 | --- | --- | --- | --- |
 | 종류 | 검·도끼·지팡이 | + 활·단검 (5가지) | - |
-| 무기 | 18종 | 37종 ([weapons.md](weapons.md)) | 사라지는 v1 code(예: `MOONLIGHT`·`ELVEN`·`KNIGHT`·`PROMISE`)를 가진 기존 무기를 어떻게 옮길지 |
+| 무기 | 18종 | 61종 — 종류마다 일반 5 · 희귀 3 · 에픽 2 · 레전더리 1(지팡이만 2) · 특별 1 ([weapons.md](weapons.md)) | 사라지는 v1 code(예: `MOONLIGHT`·`ELVEN`·`KNIGHT`·`PROMISE`)를 가진 기존 무기를 어떻게 옮길지 |
 | 희귀도 | 일반·희귀·에픽 | + 레전더리·특별 | 만들 때 확률(1%보다 작은 값이 필요해 천분율로), 기본 전투력, 강화 배수 |
 | 특별 | 없음 | 종류마다 1종 (대파 검, 꽁꽁 언 고등어 등) | 어떻게 얻는지(만들기 확률? 이벤트?), 세기 |
 | 모습 | 4가지 (+16~20이 하나) | 5가지 (+16~19와 +20을 나눔) | 서버 `ForgeRule.tierOf`와 도감 칸 수를 5가지로 |
