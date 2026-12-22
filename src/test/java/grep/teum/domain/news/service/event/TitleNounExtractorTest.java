@@ -87,6 +87,14 @@ class TitleNounExtractorTest {
     }
 
     @Test
+    void 두_글자_이상인_동사와_형용사_조각은_길이가_아니라_품사_필터로_빠진다() {
+        assertThat(extractor.extract("삼성전자가 SK하이닉스 앞설 것…HBM 판도 바뀌나"))
+                .doesNotContain("앞설", "바뀌")
+                .contains("hbm", "판도");
+        assertThat(extractor.extract("AI 반도체 수요 놀라운 성장")).doesNotContain("놀라운").contains("ai", "성장");
+    }
+
+    @Test
     void 의존_명사가_빠진다() {
         assertThat(extractor.extract("할 수 있는 것은 다 했다는 정부")).containsExactly("정부");
     }
