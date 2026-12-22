@@ -339,7 +339,7 @@ class OmokBattleServiceTest {
         OmokGame game = omokGameRepository
                 .findById(omokGameRepository.findGameIdByMemberId(7L).orElseThrow())
                 .orElseThrow();
-        Instant disconnectedAt = game.getDeadline().minusSeconds(40);
+        Instant disconnectedAt = game.getDeadline().minusSeconds(13);
         game.disconnect(7L, disconnectedAt);
         Instant reconnectDeadline = disconnectedAt.plus(OmokGame.RECONNECT_TIME);
 
