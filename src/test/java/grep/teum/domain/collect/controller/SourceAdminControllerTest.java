@@ -1,6 +1,9 @@
 package grep.teum.domain.collect.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -8,6 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.api.ApiCollector;
 import grep.teum.domain.collect.dto.CollectResult;
+import grep.teum.domain.collect.entity.Source;
+import grep.teum.domain.collect.enums.SourceDomain;
+import grep.teum.domain.collect.enums.SourceFormat;
 import grep.teum.domain.collect.repository.SourceRepository;
 import grep.teum.global.security.JwtProvider;
 import java.util.UUID;
@@ -445,11 +451,133 @@ class SourceAdminControllerTest {
                 .andExpect(jsonPath("$.message").value("이미 등록된 slug입니다."));
     }
 
+    @Test
+    void 기술_블로그_출처를_끄면_회사_목록과_글_조회에서_빠진다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        Source source = saveTechBlog();
+
+        // when
+        ResultActions result = changeEnabled(accessToken, source.getId(), "{\"enabled\": false}");
+
+        // then
+        result.andExpect(status().isNoContent());
+        getCompanies()
+                .andExpect(jsonPath("$[?(@.name == '%s')]", source.getName()).isEmpty());
+        getArticles(source.getId())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TECH_BLOG_NOT_FOUND_EXCEPTION"));
+    }
+
+    @Test
+    void 꺼진_기술_블로그_출처를_켜면_회사_목록과_글_조회에_다시_나온다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        Source source = saveTechBlog();
+        source.changeEnabled(false);
+        sourceRepository.saveAndFlush(source);
+
+        // when
+        ResultActions result = changeEnabled(accessToken, source.getId(), "{\"enabled\": true}");
+
+        // then
+        result.andExpect(status().isNoContent());
+        getCompanies()
+                .andExpect(jsonPath("$[?(@.name == '%s')]", source.getName()).isNotEmpty());
+        getArticles(source.getId()).andExpect(status().isOk());
+    }
+
+    @Test
+    void 이미_꺼진_출처를_다시_꺼도_204를_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        Source source = saveTechBlog();
+        changeEnabled(accessToken, source.getId(), "{\"enabled\": false}");
+
+        // when
+        ResultActions result = changeEnabled(accessToken, source.getId(), "{\"enabled\": false}");
+
+        // then
+        result.andExpect(status().isNoContent());
+        assertThat(source.isEnabled()).isFalse();
+    }
+
+    @Test
+    void 없는_출처의_사용_여부를_바꾸면_404() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+
+        // when
+        ResultActions result = changeEnabled(accessToken, Long.MAX_VALUE, "{\"enabled\": false}");
+
+        // then
+        result.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SOURCE_NOT_FOUND_EXCEPTION"));
+    }
+
+    @Test
+    void 사용_여부를_넣지_않으면_400과_틀린_칸을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        Source source = saveTechBlog();
+
+        // when
+        ResultActions result = changeEnabled(accessToken, source.getId(), "{}");
+
+        // then
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.enabled").value("사용 여부를 입력해 주세요."));
+        assertThat(source.isEnabled()).isTrue();
+    }
+
+    @Test
+    void 일반_회원이_사용_여부를_바꾸면_403() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
+        Source source = saveTechBlog();
+
+        // when
+        ResultActions result = changeEnabled(accessToken, source.getId(), "{\"enabled\": false}");
+
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
+        assertThat(source.isEnabled()).isTrue();
+    }
+
     private ResultActions createSource(String accessToken, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/sources")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
+    }
+
+    private ResultActions changeEnabled(String accessToken, Long sourceId, String body) throws Exception {
+        return mockMvc.perform(patch("/api/admin/sources/{sourceId}/enabled", sourceId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private ResultActions getCompanies() throws Exception {
+        return mockMvc.perform(get("/api/public/tech-blogs"));
+    }
+
+    private ResultActions getArticles(Long sourceId) throws Exception {
+        return mockMvc.perform(get("/api/public/tech-blogs/{sourceId}/articles", sourceId));
+    }
+
+    private Source saveTechBlog() {
+        String id = UUID.randomUUID().toString();
+        return sourceRepository.saveAndFlush(new Source(
+                "테스트 출처 " + id,
+                "test-" + id,
+                "https://blog.example.com/" + id + "/rss",
+                SourceFormat.RSS_2_0,
+                SourceDomain.TECH_BLOG,
+                "0 0 * * * *",
+                null,
+                null,
+                Source.DEFAULT_SUMMARY_MAX_LENGTH));
     }
 
     private String sourceJson(String name) {
