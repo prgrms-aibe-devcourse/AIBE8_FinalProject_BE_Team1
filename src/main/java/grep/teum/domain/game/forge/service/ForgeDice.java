@@ -36,6 +36,7 @@ public class ForgeDice {
         int success = chances[0];
         int keep = success + chances[1];
         int down = keep + chances[2];
+        int destroy = down + chances[3];
         if (roll < success) {
             return EnhanceResult.SUCCESS;
         }
@@ -45,7 +46,10 @@ public class ForgeDice {
         if (roll < down) {
             return EnhanceResult.DOWN;
         }
-        return EnhanceResult.DESTROY;
+        if (roll < destroy) {
+            return EnhanceResult.DESTROY;
+        }
+        return EnhanceResult.JUMP;
     }
 
     // 0~9999 중 하나를 뽑아 희귀도별 확률(만분율) 구간에 맞춘다

@@ -7,10 +7,12 @@ import static org.mockito.BDDMockito.given;
 
 import grep.teum.domain.game.forge.dto.response.ForgeRankingResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeRankingResponse.Ranker;
+import grep.teum.domain.game.forge.entity.ForgeProfile;
 import grep.teum.domain.game.forge.entity.Weapon;
 import grep.teum.domain.game.forge.enums.EnhanceResult;
 import grep.teum.domain.game.forge.enums.Rarity;
 import grep.teum.domain.game.forge.enums.WeaponKind;
+import grep.teum.domain.game.forge.repository.ForgeProfileRepository;
 import grep.teum.domain.game.forge.repository.WeaponRepository;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
@@ -39,6 +41,9 @@ class ForgeRankingServiceTest {
 
     @Autowired
     private ForgeWeaponService forgeWeaponService;
+
+    @Autowired
+    private ForgeProfileRepository forgeProfileRepository;
 
     @Autowired
     private WeaponRepository weaponRepository;
@@ -89,6 +94,26 @@ class ForgeRankingServiceTest {
         assertThat(first.rarity()).isEqualTo(Rarity.EPIC);
         assertThat(first.name()).isEqualTo("금빛 태양검");
         assertThat(first.power()).isEqualTo(ForgeRule.power(Rarity.EPIC, 10));
+    }
+
+    @Test
+    void 같은_무기면_계정_보너스가_있는_사람이_위고_전투력도_보너스를_더해_보여_준다() {
+        smith("보너스순위A", "FRANK00031", weapon(WeaponKind.WANDERER, Rarity.COMMON, 10));
+        Long mastered = smith("보너스순위B", "FRANK00032", weapon(WeaponKind.WANDERER, Rarity.COMMON, 10));
+        ForgeProfile profile =
+                forgeProfileRepository.findByMemberIdForUpdate(mastered).orElseThrow();
+        for (int i = 0; i < 5; i++) {
+            profile.addMasteryBonus();
+        }
+        forgeProfileRepository.flush();
+
+        List<Ranker> rankers = rankersOf("보너스순위");
+
+        int power = ForgeRule.power(Rarity.COMMON, 10);
+        assertThat(rankers).extracting(Ranker::nickname).containsExactly("보너스순위B", "보너스순위A");
+        assertThat(rankers)
+                .extracting(Ranker::power)
+                .containsExactly(ForgeRule.boostedPower(power, profile.getPowerBonus()), power);
     }
 
     @Test

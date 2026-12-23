@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface DiscoveryRepository extends JpaRepository<Discovery, Long> {
 
+    boolean existsByMemberId(Long memberId);
+
     boolean existsByMemberIdAndKindAndTier(Long memberId, WeaponKind kind, int tier);
 
     List<Discovery> findAllByMemberIdOrderByIdAsc(Long memberId);

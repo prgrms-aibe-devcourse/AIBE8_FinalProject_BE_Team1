@@ -8,6 +8,9 @@ import java.util.List;
 /**
  * 대장간 규칙 전체. 화면은 이름·확률·비용·보상을 하드코딩하지 않고 이 응답을 쓴다.
  *
+ * <p>일반 무기를 종류마다 처음 +20으로 만들면
+ * 계정 전투력이 powerBonusPerMastery(천분율, powerBonusTotal = 100%)만큼 오른다.
+ *
  * <p>강화 확률은 천분율(chanceTotal = 100%), 무기를 만들 때 희귀도 확률은 만분율(forgeChanceTotal = 100%).
  */
 public record ForgeCatalogResponse(
@@ -18,6 +21,8 @@ public record ForgeCatalogResponse(
         long streakBonusGold,
         int streakBonusDays,
         int weaponLimit,
+        int powerBonusTotal,
+        int powerBonusPerMastery,
         int chanceTotal,
         int forgeChanceTotal,
         DuelRule duel) {
@@ -43,7 +48,7 @@ public record ForgeCatalogResponse(
             int awakenLevel,
             List<Step> enhanceTable) {}
 
-    public record Step(int level, long cost, int success, int keep, int down, int destroy) {}
+    public record Step(int level, long cost, int success, int keep, int down, int destroy, int jump) {}
 
     // luckPercent: 점수에 곱하는 운의 폭(±%). rewards: fromLevel 단계부터 받는 기본 보상
     public record DuelRule(

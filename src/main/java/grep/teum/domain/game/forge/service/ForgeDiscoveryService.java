@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 도감. 회원이 본 무기 모습(종류 × 모습 4가지)을 남긴다.
+ * 도감. 회원이 본 무기 모습(종류 × 모습 5가지)을 남긴다.
  *
  * <p>무기를 얻거나 새 모습에 오를 때 부른다. 부르는 쪽이 프로필 행을 잠근 상태라 같은 칸을 두 번 넣지 않는다.
  */
@@ -29,6 +29,11 @@ public class ForgeDiscoveryService {
                 .map(discovery -> new Entry(discovery.getKind(), discovery.getTier()))
                 .toList();
         return new ForgeCollectionResponse(discovered, WeaponKind.values().length * ForgeRule.FORMS_PER_KIND);
+    }
+
+    // 도감이 한 칸이라도 찼는지
+    public boolean hasDiscovered(Long memberId) {
+        return discoveryRepository.existsByMemberId(memberId);
     }
 
     // 무기의 지금 모습을 도감에 남긴다. 처음 보는 모습이면 true

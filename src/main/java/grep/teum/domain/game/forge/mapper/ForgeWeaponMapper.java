@@ -30,8 +30,8 @@ public class ForgeWeaponMapper {
                 weapon.getId().equals(representativeWeaponId));
     }
 
-    // ForgeRule.chancesAt의 순서: {성공, 유지, 하락, 파괴}
+    // ForgeRule.chancesAt의 순서: {성공, 유지, 하락, 파괴, 도약}
     private Chances toChances(int[] chances) {
-        return new Chances(chances[0], chances[1], chances[2], chances[3]);
+        return new Chances(chances[0], chances[1], chances[2], chances[3], chances[4]);
     }
 }

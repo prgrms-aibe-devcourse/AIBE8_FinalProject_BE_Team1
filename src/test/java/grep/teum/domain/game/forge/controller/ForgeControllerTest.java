@@ -58,13 +58,18 @@ class ForgeControllerTest {
                 .andExpect(jsonPath("$.rarities[2].enhanceTable.length()").value(19))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].level").value(1))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].cost").value(130))
-                .andExpect(jsonPath("$.rarities[2].enhanceTable[0].success").value(900))
+                .andExpect(jsonPath("$.rarities[2].enhanceTable[0].success").value(765))
                 .andExpect(jsonPath("$.chanceTotal").value(1000))
+                .andExpect(jsonPath("$.weaponLimit").value(5))
+                .andExpect(jsonPath("$.powerBonusTotal").value(1000))
+                .andExpect(jsonPath("$.powerBonusPerMastery").value(4))
                 .andExpect(jsonPath("$.duel.limitPerDay").value(10))
                 .andExpect(jsonPath("$.duel.defenseRewardLimitPerDay").value(10))
                 .andExpect(jsonPath("$.duel.luckPercent").value(5))
-                .andExpect(jsonPath("$.duel.rewards[2].fromLevel").value(15))
-                .andExpect(jsonPath("$.duel.rewards[2].draw").value(140000))
+                .andExpect(jsonPath("$.duel.rewards.length()").value(12))
+                .andExpect(jsonPath("$.duel.rewards[0].fromLevel").value(1))
+                .andExpect(jsonPath("$.duel.rewards[6].fromLevel").value(15))
+                .andExpect(jsonPath("$.duel.rewards[6].draw").value(1050000))
                 .andExpect(jsonPath("$.duel.winRewardPercents.length()").value(6))
                 .andExpect(jsonPath("$.duel.winRewardPercents[0].levelGap").value(-3))
                 .andExpect(jsonPath("$.duel.winRewardPercents[0].percent").value(30))
@@ -86,7 +91,8 @@ class ForgeControllerTest {
                 .andExpect(jsonPath("$.attendedToday").value(false))
                 .andExpect(jsonPath("$.attendanceStreak").value(0))
                 .andExpect(jsonPath("$.representativeWeaponId").isNumber())
-                .andExpect(jsonPath("$.remainingDuels").value(10));
+                .andExpect(jsonPath("$.remainingDuels").value(10))
+                .andExpect(jsonPath("$.powerBonus").value(0));
     }
 
     @Test
