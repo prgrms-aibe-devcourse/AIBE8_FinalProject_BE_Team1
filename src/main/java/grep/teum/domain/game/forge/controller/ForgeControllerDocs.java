@@ -42,7 +42,7 @@ public interface ForgeControllerDocs {
 
     @Operation(
             summary = "무기고",
-            description = "부서지지 않은 내 무기, 전투력 높은 순. 다음 강화 비용·확률(천분율, +20이면 null), 파는 값, 각성할 수 있는지, 대표 무기인지")
+            description = "부서지지 않은 내 무기, 만든 순. 다음 강화 비용·확률(천분율, +20이면 null), 파는 값, 각성할 수 있는지, 대표 무기인지")
     ResponseEntity<List<ForgeWeaponResponse>> getMyWeapons(LoginMember loginMember);
 
     @Operation(summary = "추억의 서고", description = "부서졌거나 각성해서 무기고에서 사라진 무기, 최근 것부터")
@@ -63,14 +63,24 @@ public interface ForgeControllerDocs {
 
     @Operation(
             summary = "각성",
-            description = "+20 무기를 같은 종류의 다음 희귀도로 바꾼다 (일반 → 에픽 +10, 희귀 → 에픽 +13, 에픽 → 레전더리 +14). 원래 무기는 추억의 서고로. "
-                    + "각성할 수 없으면 409 FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION")
+            description =
+                    "+20 무기를 같은 종류의 다음 희귀도로 바꾼다 (일반 → 에픽 +10, 희귀 → 에픽 +13, 에픽 → 레전더리 +14). 원래 무기는 추억의 서고로. 잠근 무기였으면 새 무기도 잠겨 있다. "
+                            + "각성할 수 없으면 409 FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION")
     ResponseEntity<ForgeWeaponResultResponse> awaken(LoginMember loginMember, Long weaponId);
 
     @Operation(
             summary = "무기 팔기",
-            description = "단계와 상관없이, 대표 무기도 팔 수 있다. +9까지는 강화비의 절반 정도, +10부터는 단계마다 정한 값(ForgeRule)을 받는다")
+            description = "단계와 상관없이, 대표 무기도 팔 수 있다. +9까지는 강화비의 절반 정도, +10부터는 단계마다 정한 값(ForgeRule)을 받는다. "
+                    + "잠근 무기면 409 FORGE_WEAPON_LOCKED_EXCEPTION")
     ResponseEntity<ForgeSellResponse> sell(LoginMember loginMember, Long weaponId);
+
+    @Operation(
+            summary = "무기 잠그기",
+            description = "잠근 무기는 팔 수 없다. 강화·각성은 할 수 있고, 강화하다 부서지는 것은 막지 못한다. 이미 잠겨 있어도 204. 내 무기고에 없는 무기면 404")
+    ResponseEntity<Void> lock(LoginMember loginMember, Long weaponId);
+
+    @Operation(summary = "무기 잠금 풀기", description = "이미 풀려 있어도 204. 내 무기고에 없는 무기면 404")
+    ResponseEntity<Void> unlock(LoginMember loginMember, Long weaponId);
 
     @Operation(summary = "대표 무기 바꾸기", description = "결투와 랭킹에 쓰는 무기. 내 무기고에 없는 무기면 404")
     ResponseEntity<Void> changeRepresentative(LoginMember loginMember, Long weaponId);

@@ -37,7 +37,10 @@ public interface WeaponRepository extends JpaRepository<Weapon, Long> {
     Slice<ForgeRankRow> findRankingOf(
             Collection<Long> memberIds, boolean noneExcluded, Collection<Long> excludedIds, Pageable pageable);
 
-    // 무기고: 전투력 높은 순, 같으면 먼저 만든 순
+    // 무기고: 만든 순. 강화하거나 팔아도 남은 무기의 순서가 바뀌지 않아, 이어서 팔 때 다른 무기가 끼어들지 않는다
+    List<Weapon> findAllByMemberIdAndStatusOrderByIdAsc(Long memberId, WeaponStatus status);
+
+    // 다음 대표 무기 고르기: 전투력 높은 순, 같으면 먼저 만든 순
     List<Weapon> findAllByMemberIdAndStatusOrderByPowerDescIdAsc(Long memberId, WeaponStatus status);
 
     // 추억의 서고: 최근에 부서지거나 각성한 순

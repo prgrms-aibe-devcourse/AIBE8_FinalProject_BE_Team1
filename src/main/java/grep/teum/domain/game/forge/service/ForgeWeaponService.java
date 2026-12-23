@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 무기고: 무기 목록·만들기·강화·각성·팔기·대표 무기, 추억의 서고.
+ * 무기고: 무기 목록·만들기·강화·각성·팔기·잠금·대표 무기, 추억의 서고.
  *
  * <p>골드나 무기를 바꾸는 메서드는 모두 ForgeProfileService.lockProfile로 시작한다. 같은 무기를 빠르게 두 번 강화해도
  * 한 번씩 차례로 처리되어 골드가 한 번씩만 빠진다.
@@ -37,10 +37,10 @@ public class ForgeWeaponService {
     private final ForgeDice forgeDice;
 
     // 처음 온 회원이 무기 목록부터 불러도 첫 무기가 보이도록 프로필을 먼저 준비한다
-    @Transactional
+    @ForgeTransactional
     public List<ForgeWeaponResponse> getMyWeapons(Long memberId) {
         Long representativeId = forgeProfileService.lockProfile(memberId).getRepresentativeWeaponId();
-        return weaponRepository.findAllByMemberIdAndStatusOrderByPowerDescIdAsc(memberId, WeaponStatus.ACTIVE).stream()
+        return weaponRepository.findAllByMemberIdAndStatusOrderByIdAsc(memberId, WeaponStatus.ACTIVE).stream()
                 .map(weapon -> forgeWeaponMapper.toResponse(weapon, representativeId))
                 .toList();
     }
@@ -55,7 +55,7 @@ public class ForgeWeaponService {
     }
 
     // 무기 만들기: 희귀도와 종류를 서버에서 뽑는다. 대표 무기가 없으면 새 무기가 대표 무기가 된다
-    @Transactional
+    @ForgeTransactional
     public ForgeWeaponResultResponse forge(Long memberId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         if (weaponRepository.countByMemberIdAndStatus(memberId, WeaponStatus.ACTIVE) >= ForgeRule.WEAPON_LIMIT) {
@@ -78,7 +78,7 @@ public class ForgeWeaponService {
 
     // 강화: 비용은 결과와 상관없이 낸다. 새 모습(+6·+11·+16·+20)에 오르면 도감에 남긴다.
     // 일반 무기를 종류마다 처음 +20으로 만들면(도감의 +20 칸이 처음 채워지면) 계정 전투력 보너스가 오른다
-    @Transactional
+    @ForgeTransactional
     public ForgeEnhanceResponse enhance(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getActiveWeapon(memberId, weaponId);
@@ -110,8 +110,9 @@ public class ForgeWeaponService {
                 newDiscovery);
     }
 
-    // 각성: +20 무기를 같은 종류의 다음 희귀도 무기로 바꾼다 (일반·희귀 → 에픽, 에픽 → 레전더리). 원래 무기는 추억의 서고로 간다
-    @Transactional
+    // 각성: +20 무기를 같은 종류의 다음 희귀도 무기로 바꾼다 (일반·희귀 → 에픽, 에픽 → 레전더리). 원래 무기는 추억의 서고로 간다.
+    // 잠근 무기였으면 새 무기도 잠근다 (아끼던 무기가 각성하자마자 풀려서 팔리지 않게)
+    @ForgeTransactional
     public ForgeWeaponResultResponse awaken(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getActiveWeapon(memberId, weaponId);
@@ -124,6 +125,9 @@ public class ForgeWeaponService {
         WeaponKind nextKind = forgeDice.rollKind(weapon.getKind().getType(), nextRarity);
         Weapon awakened = weaponRepository.save(
                 new Weapon(memberId, nextKind, nextRarity, weapon.getRarity().getAwakenLevel()));
+        if (weapon.isLocked()) {
+            awakened.lock();
+        }
         if (weapon.getId().equals(profile.getRepresentativeWeaponId())) {
             profile.changeRepresentative(awakened.getId());
         }
@@ -134,11 +138,14 @@ public class ForgeWeaponService {
                 newDiscovery);
     }
 
-    // 팔기: 단계와 상관없이, 대표 무기도 팔 수 있다. 무기 행을 지운다 (추억의 서고에도 남지 않는다)
-    @Transactional
+    // 팔기: 단계와 상관없이, 대표 무기도 팔 수 있다. 잠근 무기만 못 판다. 무기 행을 지운다 (추억의 서고에도 남지 않는다)
+    @ForgeTransactional
     public ForgeSellResponse sell(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getActiveWeapon(memberId, weaponId);
+        if (weapon.isLocked()) {
+            throw new BusinessException(ErrorCode.FORGE_WEAPON_LOCKED_EXCEPTION);
+        }
         long price = ForgeRule.sellPrice(weapon.getRarity(), weapon.getLevel());
         replaceRepresentative(profile, weapon);
         weaponRepository.delete(weapon);
@@ -146,7 +153,20 @@ public class ForgeWeaponService {
         return new ForgeSellResponse(price, profile.getGold());
     }
 
-    @Transactional
+    // 잠금도 프로필을 먼저 잠근다: 같은 순간에 온 팔기 요청과 차례로 처리된다. 이미 잠근 무기를 또 잠가도 그대로다
+    @ForgeTransactional
+    public void lock(Long memberId, Long weaponId) {
+        forgeProfileService.lockProfile(memberId);
+        getActiveWeapon(memberId, weaponId).lock();
+    }
+
+    @ForgeTransactional
+    public void unlock(Long memberId, Long weaponId) {
+        forgeProfileService.lockProfile(memberId);
+        getActiveWeapon(memberId, weaponId).unlock();
+    }
+
+    @ForgeTransactional
     public void changeRepresentative(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getActiveWeapon(memberId, weaponId);

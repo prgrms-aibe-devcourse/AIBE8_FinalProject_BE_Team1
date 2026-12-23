@@ -1,10 +1,13 @@
 package grep.teum.domain.game.forge.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
 import grep.teum.global.security.JwtProvider;
@@ -166,5 +169,27 @@ class ForgeControllerTest {
         mockMvc.perform(get("/api/forge/duels").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void 무기를_잠그면_팔기가_409고_풀면_팔린다() throws Exception {
+        String token = tokenOfNewMember();
+        String profile = mockMvc.perform(get("/api/forge/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        int weaponId = JsonPath.read(profile, "$.representativeWeaponId");
+
+        mockMvc.perform(put("/api/forge/weapons/{id}/lock", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/forge/weapons").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$[0].locked").value(true));
+        mockMvc.perform(post("/api/forge/weapons/{id}/sell", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FORGE_WEAPON_LOCKED_EXCEPTION"));
+        mockMvc.perform(delete("/api/forge/weapons/{id}/lock", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/forge/weapons/{id}/sell", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
     }
 }
