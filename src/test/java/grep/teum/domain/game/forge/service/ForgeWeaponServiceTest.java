@@ -101,18 +101,18 @@ class ForgeWeaponServiceTest {
     }
 
     @Test
-    void 무기고는_전투력_순이고_대표_무기와_다음_강화_비용_확률을_준다() {
+    void 무기고는_만든_순이고_대표_무기와_다음_강화_비용_확률을_준다() {
         Weapon strong = saveWeapon(memberId, WeaponKind.DAWN, Rarity.EPIC, 10);
 
         var weapons = forgeWeaponService.getMyWeapons(memberId);
 
-        assertThat(weapons).extracting(ForgeWeaponResponse::id).containsExactly(strong.getId(), starterId);
-        ForgeWeaponResponse epic = weapons.getFirst();
+        assertThat(weapons).extracting(ForgeWeaponResponse::id).containsExactly(starterId, strong.getId());
+        ForgeWeaponResponse epic = weapons.get(1);
         assertThat(epic.representative()).isFalse();
         assertThat(epic.nextCost()).isEqualTo(ForgeRule.enhanceCost(Rarity.EPIC, 10));
         assertThat(epic.nextChances()).isEqualTo(new ForgeWeaponResponse.Chances(297, 525, 120, 25, 33));
-        assertThat(weapons.get(1).representative()).isTrue();
-        assertThat(weapons.get(1).name()).isEqualTo("녹슨 장검");
+        assertThat(weapons.getFirst().representative()).isTrue();
+        assertThat(weapons.getFirst().name()).isEqualTo("녹슨 장검");
     }
 
     @Test
@@ -349,6 +349,52 @@ class ForgeWeaponServiceTest {
         assertThat(result.price()).isEqualTo(ForgeRule.sellPrice(Rarity.RARE, 5));
         assertThat(result.gold()).isEqualTo(200_000 + result.price());
         assertThat(weaponRepository.findById(weapon.getId())).isEmpty();
+    }
+
+    @Test
+    void 가운데_무기를_팔아도_남은_무기의_순서가_그대로다() {
+        Weapon weak = saveWeapon(memberId, WeaponKind.OAK, Rarity.COMMON, 1);
+        Weapon strong = saveWeapon(memberId, WeaponKind.HERO, Rarity.LEGENDARY, 12);
+
+        forgeWeaponService.sell(memberId, weak.getId());
+
+        assertThat(forgeWeaponService.getMyWeapons(memberId))
+                .extracting(ForgeWeaponResponse::id)
+                .containsExactly(starterId, strong.getId());
+    }
+
+    @Test
+    void 잠근_무기는_팔_수_없고_풀면_팔_수_있다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.FROST, Rarity.RARE, 5);
+        forgeWeaponService.lock(memberId, weapon.getId());
+
+        assertThat(errorOf(() -> forgeWeaponService.sell(memberId, weapon.getId())))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_LOCKED_EXCEPTION);
+        assertThat(weaponRepository.findById(weapon.getId())).isPresent();
+        assertThat(forgeProfileService.getProfile(memberId).gold()).isEqualTo(200_000);
+
+        forgeWeaponService.unlock(memberId, weapon.getId());
+        forgeWeaponService.sell(memberId, weapon.getId());
+        assertThat(weaponRepository.findById(weapon.getId())).isEmpty();
+    }
+
+    @Test
+    void 잠근_무기를_각성하면_새_무기도_잠겨_있다() {
+        Weapon weapon = saveWeapon(memberId, WeaponKind.FROST, Rarity.RARE, 20);
+        given(forgeDice.rollKind(any(), any())).willReturn(WeaponKind.STARGAZER);
+        forgeWeaponService.lock(memberId, weapon.getId());
+
+        assertThat(forgeWeaponService.awaken(memberId, weapon.getId()).weapon().locked())
+                .isTrue();
+    }
+
+    @Test
+    void 남의_무기는_잠글_수_없다() {
+        Long other = newMember("forge-lock@test.com", "잠금장인", "FORGELCK01");
+        Weapon others = saveWeapon(other, WeaponKind.FROST, Rarity.RARE, 5);
+
+        assertThat(errorOf(() -> forgeWeaponService.lock(memberId, others.getId())))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_NOT_FOUND_EXCEPTION);
     }
 
     @Test

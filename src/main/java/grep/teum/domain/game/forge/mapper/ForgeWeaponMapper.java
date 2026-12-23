@@ -27,7 +27,8 @@ public class ForgeWeaponMapper {
                 max ? null : toChances(ForgeRule.chancesAt(weapon.getRarity(), weapon.getLevel())),
                 ForgeRule.sellPrice(weapon.getRarity(), weapon.getLevel()),
                 weapon.isAwakenable(),
-                weapon.getId().equals(representativeWeaponId));
+                weapon.getId().equals(representativeWeaponId),
+                weapon.isLocked());
     }
 
     // ForgeRule.chancesAt의 순서: {성공, 유지, 하락, 파괴, 도약}
