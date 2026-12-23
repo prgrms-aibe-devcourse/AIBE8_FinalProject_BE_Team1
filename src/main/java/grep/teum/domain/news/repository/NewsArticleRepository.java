@@ -2,10 +2,12 @@ package grep.teum.domain.news.repository;
 
 import grep.teum.domain.news.dto.NewsListRow;
 import grep.teum.domain.news.entity.NewsArticle;
+import grep.teum.domain.news.entity.NewsEvent;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -86,4 +88,9 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
                 WHERE nt.article = na AND nt.keywordId = :keywordId)
             """)
     long countSubscribed(Long keywordId);
+
+    @Query("select na from NewsArticle na where na.event = :event and na.isRepresentative = true")
+    Optional<NewsArticle> findRepresentative(NewsEvent event);
+
+    List<NewsArticle> findAllByEvent(NewsEvent event);
 }
