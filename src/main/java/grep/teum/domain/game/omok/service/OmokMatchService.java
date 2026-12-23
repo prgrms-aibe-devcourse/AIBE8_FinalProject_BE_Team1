@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * 오목 대전 매칭. 기다리는 사람이 없으면 줄에 세우고, 있으면 그 사람과 판을 만든다. 먼저 기다린 사람이 흑이다.
+ * AI 대전(연습)은 줄에 서지 않고 바로 판을 만든다.
  *
  * <p>"대국 중인지 보기 → 대기 중인지 보기 → 기다리는 사람과 판 만들기(없으면 줄에 서기)"를 한 번에 한 사람만 하도록 잠근다.
  * 잠그지 않으면 두 사람이 동시에 눌렀을 때 같은 대기자를 둘 다 꺼내 판이 2개 생긴다. 그래서 줄에는 많아야 한 명이 선다.
@@ -30,16 +31,7 @@ public class OmokMatchService {
 
     @Synchronized
     public Optional<OmokMatchResult> match(Long memberId) {
-
-        // 이미 대국 중인가?
-        if (omokGameRepository.findGameIdByMemberId(memberId).isPresent()) {
-            throw new BusinessException(ErrorCode.OMOK_ALREADY_PLAYING_EXCEPTION);
-        }
-
-        // 이미 대기 줄에 있는가?
-        if (omokMatchRepository.isWaiting(memberId)) {
-            throw new BusinessException(ErrorCode.OMOK_ALREADY_WAITING_EXCEPTION);
-        }
+        validateCanStart(memberId);
 
         // 기다리는 사람이 없으면 줄에 서서 기다리기
         if (omokMatchRepository.getWaitingSize() == 0) {
@@ -54,18 +46,39 @@ public class OmokMatchService {
         GamePlayerResponse white = gameRecordService.getPlayer(memberId);
         omokMatchRepository.getWaitingMember();
 
-        // 판 번호 생성해 새로운 판 만들기. 끝난 판의 번호는 전적에 영구히 남으므로(unique) 잘라 쓰지 않는다
-        String gameId = UUID.randomUUID().toString();
-        OmokGame game = new OmokGame(gameId, blackMemberId, memberId, Instant.now());
-
-        // 판 저장
-        omokGameRepository.save(game);
-
-        // 두 회원 모두 판 번호 저장
-        omokGameRepository.saveGameIdByMember(blackMemberId, gameId);
-        omokGameRepository.saveGameIdByMember(memberId, gameId);
-
+        OmokGame game = createGame(blackMemberId, memberId);
+        omokGameRepository.saveGameIdByMember(memberId, game.getId());
         return Optional.of(new OmokMatchResult(game, black, white));
+    }
+
+    /**
+     * AI 대전(연습). 기다리지 않고 바로 판을 만든다. 회원이 흑이다.
+     */
+    @Synchronized
+    public OmokMatchResult matchWithAi(Long memberId) {
+        validateCanStart(memberId);
+        GamePlayerResponse player = gameRecordService.getPlayer(memberId);
+        // AI는 여러 판을 동시에 두므로 대국 중 기록을 남기지 않는다
+        OmokGame game = createGame(memberId, OmokGame.AI_MEMBER_ID);
+        return new OmokMatchResult(game, player, OmokAi.PLAYER);
+    }
+
+    private void validateCanStart(Long memberId) {
+        if (omokGameRepository.findGameIdByMemberId(memberId).isPresent()) {
+            throw new BusinessException(ErrorCode.OMOK_ALREADY_PLAYING_EXCEPTION);
+        }
+        if (omokMatchRepository.isWaiting(memberId)) {
+            throw new BusinessException(ErrorCode.OMOK_ALREADY_WAITING_EXCEPTION);
+        }
+    }
+
+    // 판을 만들어 저장하고 흑의 대국 중 기록을 남긴다. 끝난 판의 번호는 전적에 영구히 남으므로(unique) 잘라 쓰지 않는다
+    private OmokGame createGame(Long blackMemberId, Long whiteMemberId) {
+        String gameId = UUID.randomUUID().toString();
+        OmokGame game = new OmokGame(gameId, blackMemberId, whiteMemberId, Instant.now());
+        omokGameRepository.save(game);
+        omokGameRepository.saveGameIdByMember(blackMemberId, gameId);
+        return game;
     }
 
     @Synchronized

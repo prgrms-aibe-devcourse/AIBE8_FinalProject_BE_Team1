@@ -2,13 +2,16 @@ package grep.teum.domain.game.omok.service;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.OmokResumeResult;
+import grep.teum.domain.game.omok.dto.Position;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
+import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,9 +24,13 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class OmokBattleService {
 
+    // 사람이 둔 수를 볼 틈이 있도록 AI는 차례가 온 뒤 이만큼 지나야 둔다
+    public static final Duration AI_THINKING_TIME = Duration.ofSeconds(1);
+
     private final OmokGameRepository omokGameRepository;
     private final OmokMapper omokMapper;
     private final GameRecordService gameRecordService;
+    private final OmokAi omokAi;
 
     public OmokBoardResult move(Long memberId, Integer row, Integer col) {
         return changeGame(memberId, game -> {
@@ -41,9 +48,14 @@ public class OmokBattleService {
         return changeGame(memberId, game -> game.resignBy(memberId));
     }
 
-    // 마지막 수를 둔 사람이 상대에게 무르기를 요청한다. 판에 요청이 담겨 두 사람에게 간다
+    // 마지막 수를 둔 사람이 상대에게 무르기를 요청한다. 판에 요청이 담겨 두 사람에게 간다. AI는 바로 수락한다
     public OmokBoardResult requestUndo(Long memberId) {
-        return changeGame(memberId, game -> game.requestUndo(memberId));
+        return changeGame(memberId, game -> {
+            game.requestUndo(memberId);
+            if (game.isAgainstAi()) {
+                game.acceptUndo(OmokGame.AI_MEMBER_ID, Instant.now());
+            }
+        });
     }
 
     // 요청받은 사람이 수락하면 요청한 사람의 마지막 수를 빼고 그 사람 차례로 되돌린다
@@ -83,7 +95,11 @@ public class OmokBattleService {
                 stone,
                 board,
                 gameRecordService.getPlayer(board.blackMemberId()),
-                gameRecordService.getPlayer(board.whiteMemberId()));
+                getWhitePlayer(board.whiteMemberId()));
+    }
+
+    private GamePlayerResponse getWhitePlayer(Long whiteMemberId) {
+        return whiteMemberId.equals(OmokGame.AI_MEMBER_ID) ? OmokAi.PLAYER : gameRecordService.getPlayer(whiteMemberId);
     }
 
     // 접속·끊김은 대국 중이 아니어도 일어나서 예외 대신 빈 값을 준다.
@@ -120,6 +136,30 @@ public class OmokBattleService {
                 // 위에서 확인한 뒤 잠그기 전에 돌을 뒀거나 다시 접속했으면 마감이 바뀌어 있다. 잠근 채로 다시 확인한다.
                 // 끊긴 사람의 한 수 마감도 같이 지났으면 시간 초과가 아니라 연결 끊김으로 진다
                 if (game.leaveIfReconnectExpired(now) || game.timeOutIfExpired(now)) {
+                    endIfOver(game);
+                    changed.add(toResult(game));
+                }
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * AI 차례이고 생각하는 시간이 지난 판마다 AI가 한 수 둔다.
+     *
+     * @return 그래서 바뀐 판. 상대에게 새 판을 보내야 한다
+     */
+    public List<OmokBoardResult> moveAi(Instant now) {
+        List<OmokBoardResult> changed = new ArrayList<>();
+        for (OmokGame game : omokGameRepository.findAll()) {
+            // AI와 두는 판이 아니면 잠그지 않고 넘어간다
+            if (!game.isAgainstAi()) {
+                continue;
+            }
+            synchronized (game) {
+                if (game.getTurn() == Stone.WHITE && game.hasThoughtFor(AI_THINKING_TIME, now)) {
+                    Position position = omokAi.chooseMove(game.getBoard(), Stone.WHITE);
+                    game.place(Stone.WHITE, position.row(), position.col(), now);
                     endIfOver(game);
                     changed.add(toResult(game));
                 }

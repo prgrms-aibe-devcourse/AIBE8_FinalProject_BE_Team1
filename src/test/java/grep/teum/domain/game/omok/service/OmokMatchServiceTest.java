@@ -197,4 +197,38 @@ class OmokMatchServiceTest {
         assertThat(players).doesNotHaveDuplicates().hasSize(people);
         assertThat(omokMatchRepository.getWaitingSize()).isZero();
     }
+
+    @Test
+    void AI_대전은_기다리지_않고_바로_회원이_흑인_판이_생긴다() {
+        OmokMatchResult match = omokMatchService.matchWithAi(7L);
+
+        assertThat(match.game().getBlackMemberId()).isEqualTo(7L);
+        assertThat(match.game().isAgainstAi()).isTrue();
+        assertThat(match.white()).isEqualTo(OmokAi.PLAYER);
+        assertThat(omokGameRepository.findGameIdByMemberId(7L))
+                .contains(match.game().getId());
+    }
+
+    @Test
+    void AI_대전은_다른_사람의_매칭_대기를_건드리지_않는다() {
+        omokMatchService.match(7L);
+
+        omokMatchService.matchWithAi(12L);
+
+        assertThat(omokMatchRepository.isWaiting(7L)).isTrue();
+        assertThat(omokGameRepository.findGameIdByMemberId(7L)).isEmpty();
+    }
+
+    @Test
+    void 대기_중이거나_대국_중이면_AI_대전을_시작할_수_없다() {
+        omokMatchService.match(7L);
+        assertThatThrownBy(() -> omokMatchService.matchWithAi(7L))
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_ALREADY_WAITING_EXCEPTION);
+
+        omokMatchService.matchWithAi(12L);
+        assertThatThrownBy(() -> omokMatchService.matchWithAi(12L))
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.OMOK_ALREADY_PLAYING_EXCEPTION);
+    }
 }

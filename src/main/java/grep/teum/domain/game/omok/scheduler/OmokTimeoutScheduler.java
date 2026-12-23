@@ -1,9 +1,7 @@
 package grep.teum.domain.game.omok.scheduler;
 
 import grep.teum.domain.game.omok.controller.OmokBoardPublisher;
-import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.service.OmokBattleService;
-import java.io.IOException;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -27,20 +25,6 @@ public class OmokTimeoutScheduler {
     }
 
     void timeOutExpiredGames(Instant now) {
-        // 바뀐 판은 다음 확인 때 다시 나오지 않는다. 한 판을 못 보내거나 전적에 못 남겨도 나머지 판은 모두 처리하고, 실패는 그 뒤에 던진다
-        IllegalStateException failure = null;
-        for (OmokBoardResult result : omokBattleService.timeOutExpiredGames(now)) {
-            try {
-                omokBoardPublisher.publish(result);
-            } catch (IOException | RuntimeException e) {
-                if (failure == null) {
-                    failure = new IllegalStateException("시간 초과로 바뀐 판을 보내거나 전적에 남기지 못했다");
-                }
-                failure.addSuppressed(e);
-            }
-        }
-        if (failure != null) {
-            throw failure;
-        }
+        omokBoardPublisher.publishAll(omokBattleService.timeOutExpiredGames(now));
     }
 }

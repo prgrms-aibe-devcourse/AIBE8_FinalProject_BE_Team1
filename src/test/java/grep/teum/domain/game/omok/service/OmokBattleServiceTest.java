@@ -26,7 +26,7 @@ class OmokBattleServiceTest {
     private final OmokMatchService omokMatchService =
             new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
     private final OmokBattleService omokBattleService =
-            new OmokBattleService(omokGameRepository, new OmokMapper(), mock(GameRecordService.class));
+            new OmokBattleService(omokGameRepository, new OmokMapper(), mock(GameRecordService.class), new OmokAi());
 
     // 7번(흑)과 12번(백)이 매칭된 판에서 시작한다
     @BeforeEach
