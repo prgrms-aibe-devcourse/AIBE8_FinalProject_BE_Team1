@@ -97,6 +97,7 @@ public enum ErrorCode {
             HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값이 설정되지 않은 카테고리가 있습니다."),
     NEWSDATA_ETC_CATEGORY_CONFIGURED_EXCEPTION(
             HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값에 기타(ETC)는 설정할 수 없습니다."),
+    NEWS_PUBLISHER_GRADE_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "언론사 등급표에 같은 도메인이 두 등급에 있습니다."),
     NEWSDATA_PUBLISHED_AT_INVALID_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 기사의 발행 시각이 UTC 형식이 아닙니다."),
     NEWSDATA_LINK_INVALID_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 기사의 링크에서 언론사 도메인을 찾을 수 없습니다."),
 

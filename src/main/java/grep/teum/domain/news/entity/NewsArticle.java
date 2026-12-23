@@ -55,4 +55,12 @@ public class NewsArticle extends BaseEntity {
         this.event = event;
         this.isRepresentative = false;
     }
+
+    public void promote() {
+        this.isRepresentative = true;
+    }
+
+    public void demote() {
+        this.isRepresentative = false;
+    }
 }
