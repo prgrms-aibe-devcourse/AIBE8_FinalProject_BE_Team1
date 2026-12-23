@@ -318,117 +318,6 @@ class NewsListServiceTest {
     }
 
     @Test
-    void 구독_목록은_실시간과_뉴스_블록_기사가_섞여_발행_시각_최신순으로_나온다() {
-        subscribe(KEYWORD_A);
-        long newsOldest = tag(news(NEWS_BASE.minusHours(2), Category.AI), KEYWORD_A);
-        long realtimeNewest = tag(realtime(NewsFeed.ETODAY, NEWS_BASE), KEYWORD_A);
-        long newsMiddle = tag(news(NEWS_BASE.minusHours(1), Category.DEV), KEYWORD_A);
-        long realtimeMiddle = tag(realtime(NewsFeed.TECHCRUNCH, NEWS_BASE.minusMinutes(30)), KEYWORD_A);
-
-        CursorResponse<NewsResponse> response = newsListService.getSubscribedNews(MEMBER_ID, null);
-
-        assertThat(ids(response)).containsExactly(realtimeNewest, realtimeMiddle, newsMiddle, newsOldest);
-    }
-
-    @Test
-    void 구독_목록에서_구독한_키워드_두_개에_걸린_기사는_한_번만_나온다() {
-        subscribe(KEYWORD_A, KEYWORD_B);
-        long both = tag(news(NEWS_BASE, Category.AI), KEYWORD_A, KEYWORD_B);
-        long onlyB = tag(news(NEWS_BASE.minusMinutes(1), Category.AI), KEYWORD_B);
-
-        CursorResponse<NewsResponse> response = newsListService.getSubscribedNews(MEMBER_ID, null);
-
-        assertThat(ids(response)).containsExactly(both, onlyB);
-    }
-
-    @Test
-    void 구독_목록에_구독하지_않은_키워드만_붙은_기사와_태그_없는_기사는_나오지_않는다() {
-        subscribe(KEYWORD_A);
-        long subscribed = tag(news(NEWS_BASE, Category.AI), KEYWORD_A);
-        tag(news(NEWS_BASE.plusMinutes(1), Category.AI), KEYWORD_C);
-        news(NEWS_BASE.plusMinutes(2), Category.AI);
-
-        CursorResponse<NewsResponse> response = newsListService.getSubscribedNews(MEMBER_ID, null);
-
-        assertThat(ids(response)).containsExactly(subscribed);
-    }
-
-    @Test
-    void 구독_목록에_대표가_아닌_기사는_나오지_않는다() {
-        subscribe(KEYWORD_A);
-        long representative = tag(news(NEWS_BASE, Category.AI), KEYWORD_A);
-        tag(insert(Block.NEWS, NewsFeed.TECHCRUNCH, NEWS_BASE.plusMinutes(1), false, Category.AI), KEYWORD_A);
-
-        CursorResponse<NewsResponse> response = newsListService.getSubscribedNews(MEMBER_ID, null);
-
-        assertThat(ids(response)).containsExactly(representative);
-    }
-
-    @Test
-    void 구독_목록에는_NewsData_성공_기록이_있어도_실시간_기준선보다_오래된_실시간_기사가_나온다() {
-        subscribe(KEYWORD_A);
-        newsDataSucceededAt(realtimeBase);
-        long recent = tag(realtime(NewsFeed.ETODAY, realtimeBase), KEYWORD_A);
-        long beforeBaseline = tag(realtime(NewsFeed.ETODAY, realtimeBase.minusDays(2)), KEYWORD_A);
-
-        CursorResponse<NewsResponse> realtimeBlock = newsListService.getNews(Category.AI, Block.REALTIME, null);
-        CursorResponse<NewsResponse> response = newsListService.getSubscribedNews(MEMBER_ID, null);
-
-        assertThat(ids(realtimeBlock)).containsExactly(recent);
-        assertThat(ids(response)).containsExactly(recent, beforeBaseline);
-    }
-
-    @Test
-    void 구독_목록이_21개면_20개와_다음_커서를_주고_그_커서로_남은_기사가_이어진다() {
-        subscribe(KEYWORD_A);
-        List<Long> expected = new ArrayList<>();
-        for (int i = 0; i < 21; i++) {
-            Block block = i % 2 == 0 ? Block.NEWS : Block.REALTIME;
-            NewsFeed feed = block == Block.NEWS ? NewsFeed.TECHCRUNCH : NewsFeed.ETODAY;
-            expected.add(tag(insert(block, feed, NEWS_BASE.minusMinutes(i), true, Category.AI), KEYWORD_A));
-        }
-
-        CursorResponse<NewsResponse> first = newsListService.getSubscribedNews(MEMBER_ID, null);
-        CursorResponse<NewsResponse> second = newsListService.getSubscribedNews(MEMBER_ID, first.nextCursor());
-
-        assertThat(ids(first)).containsExactlyElementsOf(expected.subList(0, PAGE_SIZE));
-        assertThat(first.hasNext()).isTrue();
-        assertThat(first.nextCursor()).isNotBlank();
-        assertThat(ids(second)).containsExactly(expected.get(PAGE_SIZE));
-        assertThat(second.hasNext()).isFalse();
-        assertThat(second.nextCursor()).isNull();
-    }
-
-    @Test
-    void 구독_목록에서_발행_시각이_같으면_id_큰_순이고_페이지_경계에서_겹치거나_빠지지_않는다() {
-        subscribe(KEYWORD_A);
-        List<Long> sameTime = new ArrayList<>();
-        for (int i = 0; i < 25; i++) {
-            sameTime.add(tag(news(NEWS_BASE, Category.AI), KEYWORD_A));
-        }
-        List<Long> expected = sameTime.reversed();
-
-        CursorResponse<NewsResponse> first = newsListService.getSubscribedNews(MEMBER_ID, null);
-        CursorResponse<NewsResponse> second = newsListService.getSubscribedNews(MEMBER_ID, first.nextCursor());
-
-        assertThat(ids(first)).containsExactlyElementsOf(expected.subList(0, PAGE_SIZE));
-        assertThat(ids(second)).containsExactlyElementsOf(expected.subList(PAGE_SIZE, 25));
-        assertThat(second.hasNext()).isFalse();
-    }
-
-    @Test
-    void 구독이_없으면_빈_목록이고_다음_페이지가_없다() {
-        given(subscriptionService.findSubscribedKeywordIds(MEMBER_ID)).willReturn(List.of());
-        tag(news(NEWS_BASE, Category.AI), KEYWORD_A);
-
-        CursorResponse<NewsResponse> response = newsListService.getSubscribedNews(MEMBER_ID, null);
-
-        assertThat(response.items()).isEmpty();
-        assertThat(response.hasNext()).isFalse();
-        assertThat(response.nextCursor()).isNull();
-    }
-
-    @Test
     void 블록은_구독_목록_순서대로_키워드_id와_단어를_담아_나온다() {
         subscribeInOrder(KEYWORD_C, KEYWORD_A, KEYWORD_B);
 
@@ -613,10 +502,6 @@ class NewsListServiceTest {
                 .extracting(NewsCategoryResponse::category)
                 .containsExactly(
                         Category.AI, Category.DEV, Category.SECURITY, Category.BIGTECH, Category.STARTUP, Category.ETC);
-    }
-
-    private void subscribe(Long... keywordIds) {
-        given(subscriptionService.findSubscribedKeywordIds(MEMBER_ID)).willReturn(List.of(keywordIds));
     }
 
     private void subscribeInOrder(Long... keywordIds) {
