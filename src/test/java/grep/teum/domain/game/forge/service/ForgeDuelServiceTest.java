@@ -8,11 +8,13 @@ import static org.mockito.BDDMockito.given;
 import grep.teum.domain.game.forge.dto.response.ForgeDuelResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeDuelResultResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeProfileResponse;
+import grep.teum.domain.game.forge.entity.ForgeProfile;
 import grep.teum.domain.game.forge.entity.Weapon;
 import grep.teum.domain.game.forge.enums.DuelResult;
 import grep.teum.domain.game.forge.enums.EnhanceResult;
 import grep.teum.domain.game.forge.enums.Rarity;
 import grep.teum.domain.game.forge.enums.WeaponKind;
+import grep.teum.domain.game.forge.repository.ForgeProfileRepository;
 import grep.teum.domain.game.forge.repository.WeaponRepository;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
@@ -42,6 +44,9 @@ class ForgeDuelServiceTest {
 
     @Autowired
     private ForgeWeaponService forgeWeaponService;
+
+    @Autowired
+    private ForgeProfileRepository forgeProfileRepository;
 
     @Autowired
     private WeaponRepository weaponRepository;
@@ -122,9 +127,27 @@ class ForgeDuelServiceTest {
 
         ForgeDuelResultResponse result = forgeDuelService.duelWithDummy(memberId);
 
-        assertThat(result.duel().rewardGold()).isEqualTo(200_000);
+        assertThat(result.duel().rewardGold()).isEqualTo(1_500_000);
         assertThat(result.duel().myWeapon().power()).isEqualTo(ForgeRule.power(Rarity.EPIC, 15));
         assertThat(result.duel().opponentPower()).isEqualTo(ForgeRule.power(Rarity.EPIC, 15));
+    }
+
+    @Test
+    void 계정_보너스는_내_점수에만_붙고_보상_배수는_줄지_않는다() {
+        ForgeProfile profile =
+                forgeProfileRepository.findByMemberIdForUpdate(memberId).orElseThrow();
+        for (int i = 0; i < 25; i++) {
+            profile.addMasteryBonus();
+        }
+        given(forgeDice.rollDuelLuck()).willReturn(1.0);
+
+        ForgeDuelResultResponse result = forgeDuelService.duelWithDummy(memberId);
+
+        assertThat(result.duel().result()).isEqualTo(DuelResult.WIN);
+        assertThat(result.duel().myWeapon().power()).isEqualTo(110);
+        assertThat(result.duel().myScore()).isEqualByComparingTo(new BigDecimal("110.00"));
+        assertThat(result.duel().opponentPower()).isEqualTo(100);
+        assertThat(result.duel().rewardGold()).isEqualTo(5_000);
     }
 
     @Test

@@ -61,7 +61,7 @@ public class Duel extends BaseEntity {
 
     private Integer defenderLevel;
 
-    // 더미는 신청한 쪽과 같은 전투력
+    // 더미는 신청한 쪽 무기의 원래 전투력 (계정 보너스는 빠진다)
     @Column(nullable = false)
     private int defenderPower;
 
@@ -87,6 +87,7 @@ public class Duel extends BaseEntity {
     public static Duel againstDummy(
             Long challengerId,
             Weapon weapon,
+            int challengerPower,
             BigDecimal challengerScore,
             BigDecimal dummyScore,
             DuelResult result,
@@ -96,7 +97,7 @@ public class Duel extends BaseEntity {
         duel.challengerKind = weapon.getKind();
         duel.challengerRarity = weapon.getRarity();
         duel.challengerLevel = weapon.getLevel();
-        duel.challengerPower = weapon.getPower();
+        duel.challengerPower = challengerPower;
         duel.defenderPower = weapon.getPower();
         duel.challengerScore = challengerScore;
         duel.defenderScore = dummyScore;

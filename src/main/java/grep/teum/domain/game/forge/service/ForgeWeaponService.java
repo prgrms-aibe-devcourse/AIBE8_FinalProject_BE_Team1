@@ -54,7 +54,7 @@ public class ForgeWeaponService {
                 .toList();
     }
 
-    // 무기 만들기: 희귀도와 종류를 서버에서 뽑는다. 대표 무기가 없으면(부서졌으면) 새 무기가 대표 무기가 된다
+    // 무기 만들기: 희귀도와 종류를 서버에서 뽑는다. 대표 무기가 없으면 새 무기가 대표 무기가 된다
     @Transactional
     public ForgeWeaponResultResponse forge(Long memberId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
@@ -76,7 +76,8 @@ public class ForgeWeaponService {
                 newDiscovery);
     }
 
-    // 강화: 비용은 결과와 상관없이 낸다. 새 모습(+6·+11·+16)에 오르면 도감에 남긴다
+    // 강화: 비용은 결과와 상관없이 낸다. 새 모습(+6·+11·+16·+20)에 오르면 도감에 남긴다.
+    // 일반 무기를 종류마다 처음 +20으로 만들면(도감의 +20 칸이 처음 채워지면) 계정 전투력 보너스가 오른다
     @Transactional
     public ForgeEnhanceResponse enhance(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
@@ -90,13 +91,17 @@ public class ForgeWeaponService {
         EnhanceResult result = forgeDice.rollEnhance(weapon.getRarity(), weapon.getLevel());
         switch (result) {
             case SUCCESS -> weapon.levelUp();
+            case JUMP -> weapon.levelJump();
             case KEEP -> {}
             case DOWN -> weapon.levelDown();
             case DESTROY -> destroy(profile, weapon);
         }
 
-        boolean tierChanged = result == EnhanceResult.SUCCESS && weapon.getTier() > tierBefore;
+        boolean tierChanged = weapon.getTier() > tierBefore;
         boolean newDiscovery = tierChanged && forgeDiscoveryService.discover(weapon);
+        if (newDiscovery && weapon.isMaxLevel() && weapon.getRarity() == Rarity.COMMON) {
+            profile.addMasteryBonus();
+        }
         return new ForgeEnhanceResponse(
                 result,
                 forgeWeaponMapper.toResponse(weapon, profile.getRepresentativeWeaponId()),
@@ -129,15 +134,13 @@ public class ForgeWeaponService {
                 newDiscovery);
     }
 
-    // 팔기: 무기 행을 지운다 (추억의 서고에도 남지 않는다). 대표 무기는 팔 수 없다
+    // 팔기: 단계와 상관없이, 대표 무기도 팔 수 있다. 무기 행을 지운다 (추억의 서고에도 남지 않는다)
     @Transactional
     public ForgeSellResponse sell(Long memberId, Long weaponId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getActiveWeapon(memberId, weaponId);
-        if (weapon.getId().equals(profile.getRepresentativeWeaponId())) {
-            throw new BusinessException(ErrorCode.FORGE_REPRESENTATIVE_WEAPON_SELL_EXCEPTION);
-        }
         long price = ForgeRule.sellPrice(weapon.getRarity(), weapon.getLevel());
+        replaceRepresentative(profile, weapon);
         weaponRepository.delete(weapon);
         profile.earnGold(price);
         return new ForgeSellResponse(price, profile.getGold());
@@ -151,10 +154,24 @@ public class ForgeWeaponService {
     }
 
     private void destroy(ForgeProfile profile, Weapon weapon) {
+        replaceRepresentative(profile, weapon);
         weapon.destroy();
-        if (weapon.getId().equals(profile.getRepresentativeWeaponId())) {
-            profile.changeRepresentative(null);
+    }
+
+    // 사라질 무기가 대표 무기면 남은 무기 중 가장 센 것으로 바꾼다. 남은 무기가 없으면 대표 무기도 없다
+    private void replaceRepresentative(ForgeProfile profile, Weapon leaving) {
+        if (!leaving.getId().equals(profile.getRepresentativeWeaponId())) {
+            return;
         }
+        Long nextId =
+                weaponRepository
+                        .findAllByMemberIdAndStatusOrderByPowerDescIdAsc(profile.getMemberId(), WeaponStatus.ACTIVE)
+                        .stream()
+                        .map(Weapon::getId)
+                        .filter(id -> !id.equals(leaving.getId()))
+                        .findFirst()
+                        .orElse(null);
+        profile.changeRepresentative(nextId);
     }
 
     // 내 무기 중 무기고에 있는 것. 남의 무기, 부서졌거나 각성한 무기는 없는 것으로 본다

@@ -19,6 +19,7 @@ public class ForgeProfileMapper {
                 profile.getDuelWinCount(),
                 profile.getDuelDrawCount(),
                 profile.getDuelLoseCount(),
-                profile.remainingDuels(today));
+                profile.remainingDuels(today),
+                profile.getPowerBonus());
     }
 }

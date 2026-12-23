@@ -24,7 +24,7 @@ class ForgeRuleTest {
                 assertThat(Arrays.stream(chances).min().orElseThrow())
                         .as("%s +%d", rarity, level)
                         .isNotNegative();
-                assertThat(chances[0]).isLessThanOrEqualTo(ForgeRule.MAX_SUCCESS);
+                assertThat(chances[0] + chances[4]).isLessThanOrEqualTo(ForgeRule.MAX_SUCCESS);
             }
         }
     }
@@ -43,13 +43,14 @@ class ForgeRuleTest {
     }
 
     @Test
-    void 에픽은_기준표를_그대로_쓰고_플러스10부터는_성공만_0점9배다() {
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 5)).containsExactly(700, 295, 0, 5);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 9)).containsExactly(500, 475, 0, 25);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 10)).containsExactly(405, 465, 100, 30);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 19)).containsExactly(135, 525, 220, 120);
+    void 에픽은_기준표를_그대로_쓰고_성공의_10퍼센트는_도약이다() {
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 5)).containsExactly(558, 375, 0, 5, 62);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 9)).containsExactly(360, 580, 0, 20, 40);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 10)).containsExactly(297, 525, 120, 25, 33);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 18)).containsExactly(81, 605, 240, 65, 9);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 19)).containsExactly(65, 615, 250, 70, 0);
         assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 1)).isEqualTo(130);
-        assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 19)).isEqualTo(150_000);
+        assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 19)).isEqualTo(3_000_000);
     }
 
     @Test
@@ -105,14 +106,20 @@ class ForgeRuleTest {
     }
 
     @Test
-    void 결투_보상은_플러스10부터_크게_오르고_무승부는_승의_70퍼센트다() {
+    void 결투_보상은_플러스10부터_단계마다_오르고_무승부는_승의_70퍼센트다() {
         assertThat(ForgeRule.duelReward(9, DuelResult.WIN)).isEqualTo(5_000);
         assertThat(ForgeRule.duelReward(9, DuelResult.DRAW)).isEqualTo(3_500);
         assertThat(ForgeRule.duelReward(9, DuelResult.LOSE)).isEqualTo(1_000);
         assertThat(ForgeRule.duelReward(10, DuelResult.WIN)).isEqualTo(100_000);
-        assertThat(ForgeRule.duelReward(15, DuelResult.WIN)).isEqualTo(200_000);
-        assertThat(ForgeRule.duelReward(15, DuelResult.DRAW)).isEqualTo(140_000);
-        assertThat(ForgeRule.duelReward(15, DuelResult.LOSE)).isEqualTo(40_000);
+        assertThat(ForgeRule.duelReward(15, DuelResult.WIN)).isEqualTo(1_500_000);
+        assertThat(ForgeRule.duelReward(15, DuelResult.DRAW)).isEqualTo(1_050_000);
+        assertThat(ForgeRule.duelReward(15, DuelResult.LOSE)).isEqualTo(300_000);
+        assertThat(ForgeRule.duelReward(20, DuelResult.WIN)).isEqualTo(10_000_000);
+        for (int level = 10; level <= ForgeRule.MAX_LEVEL; level++) {
+            assertThat(ForgeRule.duelReward(level, DuelResult.WIN))
+                    .as("+%d", level)
+                    .isGreaterThan(ForgeRule.duelReward(level - 1, DuelResult.WIN));
+        }
     }
 
     @Test
@@ -162,6 +169,44 @@ class ForgeRuleTest {
         assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, oneLevelUp)).isEqualTo(150_000);
         assertThat(ForgeRule.duelReward(10, DuelResult.DRAW, me, oneLevelUp)).isEqualTo(70_000);
         assertThat(ForgeRule.duelReward(10, DuelResult.LOSE, me, oneLevelUp)).isEqualTo(20_000);
+    }
+
+    @Test
+    void 파는_값은_플러스9까지_강화비의_절반이고_플러스10부터_한_번도_실패하지_않은_강화비보다_많다() {
+        for (Rarity rarity : Rarity.values()) {
+            long spent = ForgeRule.FORGE_COST;
+            for (int level = 1; level <= ForgeRule.MAX_LEVEL; level++) {
+                if (level >= 10) {
+                    assertThat(ForgeRule.sellPrice(rarity, level))
+                            .as(rarity + " +" + level)
+                            .isGreaterThan(spent);
+                }
+                if (level > 1) {
+                    assertThat(ForgeRule.sellPrice(rarity, level))
+                            .as(rarity + " +" + level)
+                            .isGreaterThan(ForgeRule.sellPrice(rarity, level - 1));
+                }
+                if (level < ForgeRule.MAX_LEVEL) {
+                    spent += ForgeRule.enhanceCost(rarity, level);
+                }
+            }
+        }
+        assertThat(ForgeRule.sellPrice(Rarity.COMMON, 5)).isEqualTo(720);
+        assertThat(ForgeRule.sellPrice(Rarity.COMMON, 10)).isEqualTo(15_000);
+        assertThat(ForgeRule.sellPrice(Rarity.RARE, 10)).isEqualTo(19_500);
+    }
+
+    @Test
+    void 일반_무기를_모두_플러스20으로_만들면_전투력이_10퍼센트_오른다() {
+        long commons = Arrays.stream(WeaponKind.values())
+                .filter(kind -> kind.getRarity() == Rarity.COMMON)
+                .count();
+        int fullBonus = (int) commons * ForgeRule.POWER_BONUS_PER_MASTERY;
+
+        assertThat(fullBonus).isEqualTo(100);
+        assertThat(ForgeRule.boostedPower(253, 0)).isEqualTo(253);
+        assertThat(ForgeRule.boostedPower(253, 4)).isEqualTo(254);
+        assertThat(ForgeRule.boostedPower(430, fullBonus)).isEqualTo(473);
     }
 
     @Test

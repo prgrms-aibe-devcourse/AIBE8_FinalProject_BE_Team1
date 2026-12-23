@@ -27,12 +27,14 @@ public interface TechFeedSubscriptionControllerDocs {
 
     @Operation(
             summary = "구독한 키워드별 글 블록",
-            description = "구독한 키워드마다 글 전체 수(totalCount)와 최신 글 5개. 순서는 내 구독 목록과 같다. 구독이 없으면 []. 지금은 Hacker News 글만")
+            description =
+                    "구독한 키워드마다 글 전체 수(totalCount)와 최신 글 5개. 순서는 내 구독 목록과 같다. 구독이 없으면 []. totalCount는 Hacker News · GeekNews 글을 더한 수")
     ResponseEntity<List<TechFeedSubscribedBlockResponse>> getSubscribedBlocks(LoginMember loginMember);
 
     @Operation(
             summary = "구독한 키워드 하나의 글 목록",
-            description = "그 키워드가 붙은 글 전체를 최신순으로 20개씩. 틀린 커서는 400, 구독하지 않은 키워드는 404. 지금은 Hacker News 글만")
+            description =
+                    "그 키워드가 붙은 글 전체를 최신순으로 20개씩. 틀린 커서는 400, 구독하지 않은 키워드는 404. Hacker News · GeekNews 글을 섞어 최신순(같은 시각이면 GeekNews 먼저)")
     ResponseEntity<CursorResponse<TechFeedArticleResponse>> getKeywordArticles(
             LoginMember loginMember, Long keywordId, String cursor);
 }

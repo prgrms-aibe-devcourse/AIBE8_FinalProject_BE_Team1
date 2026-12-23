@@ -38,34 +38,43 @@ class ForgeDiceTest {
 
     @Test
     void 강화는_뽑은_수가_확률표의_어느_구간에_드는지로_정한다() {
-        // 에픽 +10: 성공 405, 유지 465, 하락 100, 파괴 30
+        // 에픽 +10: 성공 297, 유지 525, 하락 120, 파괴 25, 도약 33
         assertThat(diceRolling(0).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.SUCCESS);
-        assertThat(diceRolling(404).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.SUCCESS);
-        assertThat(diceRolling(405).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
-        assertThat(diceRolling(869).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
-        assertThat(diceRolling(870).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
-        assertThat(diceRolling(969).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
-        assertThat(diceRolling(970).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DESTROY);
-        assertThat(diceRolling(999).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DESTROY);
+        assertThat(diceRolling(296).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.SUCCESS);
+        assertThat(diceRolling(297).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
+        assertThat(diceRolling(821).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
+        assertThat(diceRolling(822).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
+        assertThat(diceRolling(941).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
+        assertThat(diceRolling(942).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DESTROY);
+        assertThat(diceRolling(966).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DESTROY);
+        assertThat(diceRolling(967).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.JUMP);
+        assertThat(diceRolling(999).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.JUMP);
     }
 
     @Test
-    void 하락과_파괴가_없는_단계는_마지막_수도_유지다() {
-        assertThat(diceRolling(999).rollEnhance(Rarity.EPIC, 1)).isEqualTo(EnhanceResult.KEEP);
+    void 하락과_파괴가_없는_단계에서는_유지_다음이_바로_도약이다() {
+        // 에픽 +1: 성공 765, 유지 150, 도약 85
+        assertThat(diceRolling(914).rollEnhance(Rarity.EPIC, 1)).isEqualTo(EnhanceResult.KEEP);
+        assertThat(diceRolling(915).rollEnhance(Rarity.EPIC, 1)).isEqualTo(EnhanceResult.JUMP);
+    }
+
+    @Test
+    void 플러스19에서는_도약이_없어_마지막_수도_파괴다() {
+        assertThat(diceRolling(999).rollEnhance(Rarity.EPIC, 19)).isEqualTo(EnhanceResult.DESTROY);
     }
 
     @Test
     void 희귀도는_만분율_구간으로_뽑는다() {
-        // 만분율: 일반 8500 · 희귀 1300 · 에픽 170 · 레전더리 25 · 특별 5
+        // 만분율: 일반 7890 · 희귀 1600 · 에픽 400 · 레전더리 90 · 특별 20
         assertThat(diceRolling(0).rollRarity()).isEqualTo(Rarity.COMMON);
-        assertThat(diceRolling(8_499).rollRarity()).isEqualTo(Rarity.COMMON);
-        assertThat(diceRolling(8_500).rollRarity()).isEqualTo(Rarity.RARE);
-        assertThat(diceRolling(9_799).rollRarity()).isEqualTo(Rarity.RARE);
-        assertThat(diceRolling(9_800).rollRarity()).isEqualTo(Rarity.EPIC);
-        assertThat(diceRolling(9_969).rollRarity()).isEqualTo(Rarity.EPIC);
-        assertThat(diceRolling(9_970).rollRarity()).isEqualTo(Rarity.LEGENDARY);
-        assertThat(diceRolling(9_994).rollRarity()).isEqualTo(Rarity.LEGENDARY);
-        assertThat(diceRolling(9_995).rollRarity()).isEqualTo(Rarity.SPECIAL);
+        assertThat(diceRolling(7_889).rollRarity()).isEqualTo(Rarity.COMMON);
+        assertThat(diceRolling(7_890).rollRarity()).isEqualTo(Rarity.RARE);
+        assertThat(diceRolling(9_489).rollRarity()).isEqualTo(Rarity.RARE);
+        assertThat(diceRolling(9_490).rollRarity()).isEqualTo(Rarity.EPIC);
+        assertThat(diceRolling(9_889).rollRarity()).isEqualTo(Rarity.EPIC);
+        assertThat(diceRolling(9_890).rollRarity()).isEqualTo(Rarity.LEGENDARY);
+        assertThat(diceRolling(9_979).rollRarity()).isEqualTo(Rarity.LEGENDARY);
+        assertThat(diceRolling(9_980).rollRarity()).isEqualTo(Rarity.SPECIAL);
         assertThat(diceRolling(9_999).rollRarity()).isEqualTo(Rarity.SPECIAL);
     }
 

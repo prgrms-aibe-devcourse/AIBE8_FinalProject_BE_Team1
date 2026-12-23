@@ -36,13 +36,6 @@ public class NewsController implements NewsControllerDocs {
     }
 
     @Override
-    @GetMapping("/news/subscriptions")
-    public ResponseEntity<CursorResponse<NewsResponse>> getSubscribedNews(
-            @AuthenticationPrincipal LoginMember loginMember, @RequestParam(required = false) String cursor) {
-        return ResponseEntity.ok(newsListService.getSubscribedNews(loginMember.memberId(), cursor));
-    }
-
-    @Override
     @GetMapping("/news/subscriptions/blocks")
     public ResponseEntity<List<NewsSubscribedBlockResponse>> getSubscribedBlocks(
             @AuthenticationPrincipal LoginMember loginMember) {
