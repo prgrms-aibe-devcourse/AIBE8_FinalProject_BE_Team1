@@ -40,7 +40,7 @@ public class ForgeDuelService {
 
     // 더미와 결투: 더미는 내 대표 무기의 원래 전투력이다. 나는 계정 보너스만큼 더 세서, 보너스가 없으면 승률이 약 50%이고
     // 보너스가 쌓일수록 잘 이긴다. 보상 배수는 무기끼리의 단계 차이로 정하므로 보너스가 있어도 줄지 않는다
-    @Transactional
+    @ForgeTransactional
     public ForgeDuelResultResponse duelWithDummy(Long memberId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getRepresentativeWeapon(profile);
