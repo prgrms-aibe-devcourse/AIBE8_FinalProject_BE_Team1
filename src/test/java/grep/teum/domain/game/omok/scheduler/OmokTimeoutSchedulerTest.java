@@ -18,6 +18,7 @@ import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
+import grep.teum.domain.game.omok.service.OmokAi;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
@@ -39,7 +40,7 @@ class OmokTimeoutSchedulerTest {
     private final OmokMatchService omokMatchService =
             new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
     private final OmokBattleService omokBattleService =
-            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService);
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService, new OmokAi());
     private final OmokTimeoutScheduler scheduler = new OmokTimeoutScheduler(
             omokBattleService,
             new OmokBoardPublisher(

@@ -20,6 +20,7 @@ import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
+import grep.teum.domain.game.omok.service.OmokAi;
 import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokMatchService;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
@@ -55,7 +56,7 @@ class OmokWebSocketHandlerTest {
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
             omokSessionRepository,
             omokMatchService,
-            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService),
+            new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService, new OmokAi()),
             omokSocketSender,
             new OmokBoardPublisher(omokSocketSender, gameRecordService),
             jsonMapper);
@@ -106,6 +107,15 @@ class OmokWebSocketHandlerTest {
         handler.handleTextMessage(seven, MATCH);
 
         verify(seven, never()).sendMessage(any());
+    }
+
+    @Test
+    void AI_대전을_누르면_바로_흑으로_MATCHED를_받고_상대는_AI다() throws Exception {
+        WebSocketSession seven = connect(7L);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"MATCH_AI\"}"));
+
+        assertThat(sentTo(seven)).contains("\"type\":\"MATCHED\"", "\"stone\":\"BLACK\"", "오목 AI");
     }
 
     @Test
@@ -479,7 +489,7 @@ class OmokWebSocketHandlerTest {
     void 끊김을_적기_전에_다시_접속해도_다시_접속한_사람이_지지_않는다() throws Exception {
         // 7번의 옛 연결이 끊기며 "남은 연결 없음"을 본 직후, 끊김을 적기 전에 멈추게 한다
         OmokBattleService pausingBattleService =
-                spy(new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService));
+                spy(new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService, new OmokAi()));
         CountDownLatch closeChecked = new CountDownLatch(1);
         CountDownLatch resume = new CountDownLatch(1);
         doAnswer(invocation -> {

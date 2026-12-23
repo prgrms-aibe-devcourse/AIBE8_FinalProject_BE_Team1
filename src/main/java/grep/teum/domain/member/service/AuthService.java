@@ -103,7 +103,7 @@ public class AuthService {
     // 이메일·잠금·비밀번호를 확인한다. 비밀번호가 맞으면 실패 횟수를 0으로 돌린다
     private Member authenticate(LoginRequest request, LocalDateTime now) {
         Member member = memberRepository
-                .findByEmail(request.getEmail())
+                .findByEmailForUpdate(request.getEmail())
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED_EXCEPTION));
         validateNotLocked(member, now);
         validatePassword(member, request.getPassword(), now);
@@ -128,7 +128,8 @@ public class AuthService {
         return new LoginResult(accessToken, refreshToken);
     }
 
-    // 로그인한 회원에게 비밀번호를 다시 물을 때(탈퇴) 쓴다. 틀린 횟수는 로그인과 함께 세고 똑같이 잠근다
+    // 로그인한 회원에게 비밀번호를 다시 물을 때(비밀번호 변경·탈퇴) 쓴다. 틀린 횟수는 로그인과 함께 세고 똑같이 잠근다
+    // 부르는 쪽은 회원을 findByIdForUpdate로 읽어 와야 한다. 그래야 동시에 틀려도 횟수가 빠지지 않는다
     // 부르는 쪽 트랜잭션에 참여하므로, 여기서도 BusinessException으로 되돌리지 않게 해야 실패 횟수가 저장된다
     @Transactional(noRollbackFor = BusinessException.class)
     public void validatePassword(Member member, String rawPassword) {
