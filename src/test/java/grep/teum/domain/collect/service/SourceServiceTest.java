@@ -140,6 +140,38 @@ class SourceServiceTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_EXCEPTION));
     }
 
+    @Test
+    void 출처를_끄고_다시_켜면_DB의_사용_여부가_바뀐다() {
+        // given
+        Long sourceId = saveSource().getId();
+
+        // when
+        sourceService.changeEnabled(sourceId, false);
+        boolean enabledAfterOff = isEnabled(sourceId);
+        sourceService.changeEnabled(sourceId, true);
+        boolean enabledAfterOn = isEnabled(sourceId);
+
+        // then
+        assertThat(enabledAfterOff).isFalse();
+        assertThat(enabledAfterOn).isTrue();
+    }
+
+    @Test
+    void 없는_출처의_사용_여부를_바꾸면_출처를_찾을_수_없다는_예외를_던진다() {
+        // given
+        Long sourceId = Long.MAX_VALUE;
+
+        // when & then
+        assertThatThrownBy(() -> sourceService.changeEnabled(sourceId, false))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
+    }
+
+    private boolean isEnabled(Long sourceId) {
+        return sourceRepository.findById(sourceId).orElseThrow().isEnabled();
+    }
+
     private Source saveSource() {
         Source source = sourceRepository.save(new Source(
                 "테스트 출처 " + UUID.randomUUID(),

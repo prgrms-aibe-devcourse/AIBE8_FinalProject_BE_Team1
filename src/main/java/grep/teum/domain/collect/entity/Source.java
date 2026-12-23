@@ -85,4 +85,8 @@ public class Source extends BaseEntity {
         this.summaryMaxLength = summaryMaxLength;
         this.enabled = true;
     }
+
+    public void changeEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 }

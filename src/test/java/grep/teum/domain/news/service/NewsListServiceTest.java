@@ -1,16 +1,26 @@
 package grep.teum.domain.news.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import grep.teum.domain.collect.service.CollectLogService;
+import grep.teum.domain.keyword.dto.response.MySubscriptionsResponse;
+import grep.teum.domain.keyword.dto.response.MySubscriptionsResponse.SubscriptionItem;
 import grep.teum.domain.keyword.service.SubscriptionService;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
+import grep.teum.domain.news.dto.response.NewsSubscribedBlockResponse;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsFeed;
 import grep.teum.domain.news.service.newsdata.NewsDataCollector;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -18,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 class NewsListServiceTest {
 
     private static final int PAGE_SIZE = 20;
+    private static final int BLOCK_SIZE = 5;
     private static final long SOURCE_ID = 990_145L;
     private static final LocalDateTime NEWS_BASE = LocalDateTime.of(2026, 12, 1, 12, 0);
     private static final long MEMBER_ID = 990_252L;
@@ -417,6 +429,183 @@ class NewsListServiceTest {
     }
 
     @Test
+    void 블록은_구독_목록_순서대로_키워드_id와_단어를_담아_나온다() {
+        subscribeInOrder(KEYWORD_C, KEYWORD_A, KEYWORD_B);
+
+        List<NewsSubscribedBlockResponse> blocks = newsListService.getSubscribedBlocks(MEMBER_ID);
+
+        assertThat(blocks)
+                .extracting(NewsSubscribedBlockResponse::keywordId)
+                .containsExactly(KEYWORD_C, KEYWORD_A, KEYWORD_B);
+        assertThat(blocks)
+                .extracting(NewsSubscribedBlockResponse::word)
+                .containsExactly(word(KEYWORD_C), word(KEYWORD_A), word(KEYWORD_B));
+    }
+
+    @Test
+    void 블록마다_대표_기사가_발행_시각_최신순으로_최대_5개_나온다() {
+        subscribeInOrder(KEYWORD_A);
+        List<Long> expected = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            Block block = i % 2 == 0 ? Block.NEWS : Block.REALTIME;
+            NewsFeed feed = block == Block.NEWS ? NewsFeed.TECHCRUNCH : NewsFeed.ETODAY;
+            expected.add(tag(insert(block, feed, NEWS_BASE.minusMinutes(i), true, Category.AI), KEYWORD_A));
+        }
+
+        NewsSubscribedBlockResponse block =
+                newsListService.getSubscribedBlocks(MEMBER_ID).getFirst();
+
+        assertThat(blockIds(block)).containsExactlyElementsOf(expected.subList(0, BLOCK_SIZE));
+        assertThat(block.totalCount()).isEqualTo(7);
+    }
+
+    @Test
+    void 블록에서_사건에_묶여_대표가_아닌_기사는_기사에도_totalCount에도_들어가지_않는다() {
+        subscribeInOrder(KEYWORD_A);
+        long newer = tag(news(NEWS_BASE.minusMinutes(1), Category.AI), KEYWORD_A);
+        long older = tag(news(NEWS_BASE.minusMinutes(2), Category.AI), KEYWORD_A);
+        tag(insert(Block.NEWS, NewsFeed.TECHCRUNCH, NEWS_BASE, false, Category.AI), KEYWORD_A);
+        tag(insert(Block.NEWS, NewsFeed.TECHCRUNCH, NEWS_BASE.plusMinutes(1), false, Category.AI), KEYWORD_A);
+
+        NewsSubscribedBlockResponse block =
+                newsListService.getSubscribedBlocks(MEMBER_ID).getFirst();
+
+        assertThat(blockIds(block)).containsExactly(newer, older);
+        assertThat(block.totalCount()).isEqualTo(2);
+    }
+
+    @Test
+    void 블록의_totalCount는_키워드별_목록을_끝까지_받았을_때의_기사_수와_같다() {
+        subscribeInOrder(KEYWORD_A);
+        for (int i = 0; i < 23; i++) {
+            tag(news(NEWS_BASE.minusMinutes(i), Category.AI), KEYWORD_A);
+        }
+        for (int i = 0; i < 4; i++) {
+            tag(insert(Block.NEWS, NewsFeed.TECHCRUNCH, NEWS_BASE.minusMinutes(i), false, Category.AI), KEYWORD_A);
+        }
+        tag(news(NEWS_BASE, Category.AI), KEYWORD_B);
+
+        NewsSubscribedBlockResponse block =
+                newsListService.getSubscribedBlocks(MEMBER_ID).getFirst();
+        List<Long> all =
+                allKeywordPages(KEYWORD_A).stream().flatMap(List::stream).toList();
+
+        assertThat(all).doesNotHaveDuplicates();
+        assertThat(block.totalCount()).isEqualTo(23).isEqualTo(all.size());
+    }
+
+    @Test
+    void 블록에서_구독한_키워드_두_개에_걸린_기사는_두_블록에_다_나온다() {
+        subscribeInOrder(KEYWORD_A, KEYWORD_B);
+        long both = tag(news(NEWS_BASE, Category.AI), KEYWORD_A, KEYWORD_B);
+        long onlyA = tag(news(NEWS_BASE.minusMinutes(1), Category.AI), KEYWORD_A);
+
+        List<NewsSubscribedBlockResponse> blocks = newsListService.getSubscribedBlocks(MEMBER_ID);
+
+        assertThat(blockIds(blocks.get(0))).containsExactly(both, onlyA);
+        assertThat(blocks.get(0).totalCount()).isEqualTo(2);
+        assertThat(blockIds(blocks.get(1))).containsExactly(both);
+        assertThat(blocks.get(1).totalCount()).isEqualTo(1);
+    }
+
+    @Test
+    void 블록은_구독이_없으면_빈_배열이다() {
+        subscribeInOrder();
+        tag(news(NEWS_BASE, Category.AI), KEYWORD_A);
+
+        assertThat(newsListService.getSubscribedBlocks(MEMBER_ID)).isEmpty();
+    }
+
+    @Test
+    void 기사가_없는_키워드도_totalCount_0과_빈_기사로_블록이_나온다() {
+        subscribeInOrder(KEYWORD_A, KEYWORD_B);
+        tag(news(NEWS_BASE, Category.AI), KEYWORD_A);
+
+        List<NewsSubscribedBlockResponse> blocks = newsListService.getSubscribedBlocks(MEMBER_ID);
+
+        assertThat(blocks).hasSize(2);
+        assertThat(blocks.get(1).keywordId()).isEqualTo(KEYWORD_B);
+        assertThat(blocks.get(1).totalCount()).isZero();
+        assertThat(blocks.get(1).articles()).isEmpty();
+    }
+
+    @Test
+    void 키워드별_목록이_21개_이상이면_20개와_다음_커서를_주고_그_커서로_나머지가_겹치거나_빠지지_않고_이어진다() {
+        subscribeInOrder(KEYWORD_A, KEYWORD_B);
+        List<Long> expected = new ArrayList<>();
+        for (int i = 0; i < 23; i++) {
+            Block block = i % 2 == 0 ? Block.NEWS : Block.REALTIME;
+            NewsFeed feed = block == Block.NEWS ? NewsFeed.TECHCRUNCH : NewsFeed.ETODAY;
+            expected.add(tag(insert(block, feed, NEWS_BASE.minusMinutes(i), true, Category.AI), KEYWORD_A));
+        }
+        tag(news(NEWS_BASE.plusMinutes(1), Category.AI), KEYWORD_B);
+
+        CursorResponse<NewsResponse> first = newsListService.getKeywordNews(MEMBER_ID, KEYWORD_A, null);
+        CursorResponse<NewsResponse> second = newsListService.getKeywordNews(MEMBER_ID, KEYWORD_A, first.nextCursor());
+
+        assertThat(ids(first)).containsExactlyElementsOf(expected.subList(0, PAGE_SIZE));
+        assertThat(first.hasNext()).isTrue();
+        assertThat(first.nextCursor()).isNotBlank();
+        assertThat(ids(second)).containsExactlyElementsOf(expected.subList(PAGE_SIZE, 23));
+        assertThat(second.hasNext()).isFalse();
+        assertThat(second.nextCursor()).isNull();
+    }
+
+    @Test
+    void 키워드별_목록에서_발행_시각이_같으면_id_큰_순이고_페이지_경계에서_겹치거나_빠지지_않는다() {
+        subscribeInOrder(KEYWORD_A);
+        List<Long> sameTime = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            sameTime.add(tag(news(NEWS_BASE, Category.AI), KEYWORD_A));
+        }
+        List<Long> expected = sameTime.reversed();
+
+        CursorResponse<NewsResponse> first = newsListService.getKeywordNews(MEMBER_ID, KEYWORD_A, null);
+        CursorResponse<NewsResponse> second = newsListService.getKeywordNews(MEMBER_ID, KEYWORD_A, first.nextCursor());
+
+        assertThat(ids(first)).containsExactlyElementsOf(expected.subList(0, PAGE_SIZE));
+        assertThat(ids(second)).containsExactlyElementsOf(expected.subList(PAGE_SIZE, 25));
+        assertThat(second.hasNext()).isFalse();
+    }
+
+    @Test
+    void 블록의_기사_5개는_키워드별_목록_첫_페이지의_앞_5개와_같다() {
+        subscribeInOrder(KEYWORD_A);
+        for (int i = 0; i < 8; i++) {
+            tag(news(NEWS_BASE.minusMinutes(i % 3), Category.AI), KEYWORD_A);
+        }
+
+        NewsSubscribedBlockResponse block =
+                newsListService.getSubscribedBlocks(MEMBER_ID).getFirst();
+        CursorResponse<NewsResponse> first = newsListService.getKeywordNews(MEMBER_ID, KEYWORD_A, null);
+
+        assertThat(block.articles()).hasSize(BLOCK_SIZE);
+        assertThat(block.articles()).containsExactlyElementsOf(first.items().subList(0, BLOCK_SIZE));
+    }
+
+    @Test
+    void 키워드별_목록은_구독하지_않은_키워드면_SUBSCRIPTION_NOT_FOUND_EXCEPTION() {
+        subscribeInOrder(KEYWORD_A);
+        tag(news(NEWS_BASE, Category.AI), KEYWORD_C);
+
+        assertThatThrownBy(() -> newsListService.getKeywordNews(MEMBER_ID, KEYWORD_C, null))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.SUBSCRIPTION_NOT_FOUND_EXCEPTION);
+    }
+
+    @Test
+    void 키워드별_목록은_구독하지_않은_키워드여도_틀린_커서면_NEWS_INVALID_CURSOR_EXCEPTION이_먼저_난다() {
+        subscribeInOrder(KEYWORD_A);
+
+        assertThatThrownBy(() -> newsListService.getKeywordNews(MEMBER_ID, KEYWORD_C, "@@broken@@"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.NEWS_INVALID_CURSOR_EXCEPTION);
+        verify(subscriptionService, never()).isSubscribed(MEMBER_ID, KEYWORD_C);
+    }
+
+    @Test
     void 카테고리_목록은_선언_순서대로_6개다() {
         List<NewsCategoryResponse> categories = newsListService.getCategories();
 
@@ -428,6 +617,35 @@ class NewsListServiceTest {
 
     private void subscribe(Long... keywordIds) {
         given(subscriptionService.findSubscribedKeywordIds(MEMBER_ID)).willReturn(List.of(keywordIds));
+    }
+
+    private void subscribeInOrder(Long... keywordIds) {
+        List<SubscriptionItem> items = Arrays.stream(keywordIds)
+                .map(keywordId -> new SubscriptionItem(keywordId, word(keywordId), Category.AI, false))
+                .toList();
+        given(subscriptionService.getMySubscriptions(MEMBER_ID)).willReturn(new MySubscriptionsResponse(10, items));
+        given(subscriptionService.isSubscribed(eq(MEMBER_ID), anyLong()))
+                .willAnswer(invocation -> List.of(keywordIds).contains(invocation.getArgument(1, Long.class)));
+    }
+
+    private String word(Long keywordId) {
+        return "키워드" + keywordId;
+    }
+
+    private List<Long> blockIds(NewsSubscribedBlockResponse block) {
+        return block.articles().stream().map(NewsResponse::id).toList();
+    }
+
+    private List<List<Long>> allKeywordPages(Long keywordId) {
+        List<List<Long>> pages = new ArrayList<>();
+        String cursor = null;
+        CursorResponse<NewsResponse> response;
+        do {
+            response = newsListService.getKeywordNews(MEMBER_ID, keywordId, cursor);
+            pages.add(ids(response));
+            cursor = response.nextCursor();
+        } while (response.hasNext());
+        return pages;
     }
 
     private long tag(long articleId, long... keywordIds) {

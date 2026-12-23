@@ -3,6 +3,7 @@ package grep.teum.domain.news.controller;
 import grep.teum.domain.news.controller.docs.NewsControllerDocs;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
+import grep.teum.domain.news.dto.response.NewsSubscribedBlockResponse;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.service.NewsListService;
@@ -12,10 +13,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
@@ -42,5 +40,21 @@ public class NewsController implements NewsControllerDocs {
     public ResponseEntity<CursorResponse<NewsResponse>> getSubscribedNews(
             @AuthenticationPrincipal LoginMember loginMember, @RequestParam(required = false) String cursor) {
         return ResponseEntity.ok(newsListService.getSubscribedNews(loginMember.memberId(), cursor));
+    }
+
+    @Override
+    @GetMapping("/news/subscriptions/blocks")
+    public ResponseEntity<List<NewsSubscribedBlockResponse>> getSubscribedBlocks(
+            @AuthenticationPrincipal LoginMember loginMember) {
+        return ResponseEntity.ok(newsListService.getSubscribedBlocks(loginMember.memberId()));
+    }
+
+    @Override
+    @GetMapping("/news/subscriptions/{keywordId}/articles")
+    public ResponseEntity<CursorResponse<NewsResponse>> getKeywordNews(
+            @AuthenticationPrincipal LoginMember loginMember,
+            @PathVariable Long keywordId,
+            @RequestParam(required = false) String cursor) {
+        return ResponseEntity.ok(newsListService.getKeywordNews(loginMember.memberId(), keywordId, cursor));
     }
 }

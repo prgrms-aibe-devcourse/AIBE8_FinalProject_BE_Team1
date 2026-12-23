@@ -1,6 +1,7 @@
 package grep.teum.domain.collect.controller;
 
 import grep.teum.domain.collect.dto.request.SourceCreateRequest;
+import grep.teum.domain.collect.dto.request.SourceEnabledChangeRequest;
 import grep.teum.domain.collect.dto.response.SourceCreateResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.ResponseEntity;
@@ -17,4 +18,11 @@ public interface SourceAdminControllerDocs {
                     + "이미 등록된 URL은 409 SOURCE_URL_DUPLICATED_EXCEPTION. "
                     + "이미 등록된 collectorKey는 409 SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION")
     ResponseEntity<SourceCreateResponse> createSource(SourceCreateRequest request);
+
+    @Operation(
+            summary = "출처 사용 여부 변경",
+            description = "출처를 켜거나 끄고 204를 준다. 이미 같은 상태여도 204를 준다. ADMIN만 쓸 수 있고 다른 회원은 403 FORBIDDEN_EXCEPTION. "
+                    + "끈 출처는 다음 수집부터 멈추고 기술 블로그는 회사 목록과 글 조회에서도 빠진다. 저장한 글은 지우지 않는다. "
+                    + "enabled가 없으면 400 INVALID_INPUT_EXCEPTION이고 없는 출처는 404 SOURCE_NOT_FOUND_EXCEPTION")
+    ResponseEntity<Void> changeEnabled(Long sourceId, SourceEnabledChangeRequest request);
 }

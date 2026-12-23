@@ -27,4 +27,8 @@ public class NewsEvent extends BaseEntity {
         this.block = block;
         this.repNouns = repNouns;
     }
+
+    public void changeRepNouns(String repNouns) {
+        this.repNouns = repNouns;
+    }
 }

@@ -64,6 +64,7 @@ public enum ErrorCode {
     FORGE_DUEL_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "오늘 결투 횟수를 다 썼습니다. 내일 다시 겨뤄 주세요."),
     FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "대표 무기가 없습니다. 무기고에서 대표 무기를 정해 주세요."),
     FORGE_REPRESENTATIVE_WEAPON_SELL_EXCEPTION(HttpStatus.CONFLICT, "대표 무기는 팔 수 없습니다. 다른 무기를 대표로 정해 주세요."),
+    ARCADE_SCORE_OUT_OF_RANGE_EXCEPTION(HttpStatus.BAD_REQUEST, "그 게임에서 낼 수 없는 점수입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
@@ -83,6 +84,7 @@ public enum ErrorCode {
     KEYWORD_TERM_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "단어나 별칭 하나가 키워드 두 개를 가리킵니다."),
     KEYWORD_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독할 수 있는 키워드가 아닙니다."),
     SUBSCRIPTION_LIMIT_EXCEEDED_EXCEPTION(HttpStatus.CONFLICT, "구독은 10개까지 할 수 있습니다."),
+    SUBSCRIPTION_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독하지 않은 키워드입니다."),
     NEWS_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
     NEWSDATA_UNAUTHORIZED_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io API 키가 없거나 올바르지 않습니다."),
     NEWSDATA_FORBIDDEN_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 플랜에서 쓸 수 없는 요청입니다."),
@@ -95,6 +97,7 @@ public enum ErrorCode {
             HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값이 설정되지 않은 카테고리가 있습니다."),
     NEWSDATA_ETC_CATEGORY_CONFIGURED_EXCEPTION(
             HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값에 기타(ETC)는 설정할 수 없습니다."),
+    NEWS_PUBLISHER_GRADE_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "언론사 등급표에 같은 도메인이 두 등급에 있습니다."),
     NEWSDATA_PUBLISHED_AT_INVALID_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 기사의 발행 시각이 UTC 형식이 아닙니다."),
     NEWSDATA_LINK_INVALID_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io 기사의 링크에서 언론사 도메인을 찾을 수 없습니다."),
 

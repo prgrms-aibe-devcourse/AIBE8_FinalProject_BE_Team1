@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 class NewsControllerTest {
 
     private static final Long MEMBER_ID = 990_252L;
+    private static final Long KEYWORD_ID = 990_901L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -94,5 +95,44 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.items").isArray())
                 .andExpect(jsonPath("$.hasNext").isBoolean())
                 .andExpect(jsonPath("$.nextCursor").hasJsonPath());
+    }
+
+    @Test
+    void 로그인하지_않으면_구독한_키워드_블록은_401() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions/blocks")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 로그인하지_않으면_키워드별_기사_목록은_401() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions/{keywordId}/articles", KEYWORD_ID))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 로그인하면_구독한_키워드_블록을_배열로_받는다() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions/blocks").header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void 구독하지_않은_키워드의_기사_목록은_404() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions/{keywordId}/articles", KEYWORD_ID)
+                        .header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SUBSCRIPTION_NOT_FOUND_EXCEPTION"));
+    }
+
+    @Test
+    void 키워드별_기사_목록의_커서를_해석할_수_없으면_400() throws Exception {
+        mockMvc.perform(get("/api/news/subscriptions/{keywordId}/articles", KEYWORD_ID)
+                        .param("cursor", "@@broken@@")
+                        .header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("NEWS_INVALID_CURSOR_EXCEPTION"));
+    }
+
+    private String bearer() {
+        return "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, "USER");
     }
 }
