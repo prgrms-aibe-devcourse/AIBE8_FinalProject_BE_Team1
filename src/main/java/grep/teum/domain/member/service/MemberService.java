@@ -115,7 +115,7 @@ public class MemberService {
     // 현재 비밀번호를 틀린 횟수는 로그인과 함께 세므로 BusinessException으로는 되돌리지 않는다
     @Transactional(noRollbackFor = BusinessException.class)
     public void changePassword(Long memberId, String currentPassword, String newPassword) {
-        Member member = getMember(memberId);
+        Member member = getMemberForUpdate(memberId);
         if (member.getPassword() == null) {
             throw new BusinessException(ErrorCode.PASSWORD_NOT_SET_EXCEPTION);
         }
@@ -127,7 +127,7 @@ public class MemberService {
     // 비밀번호를 틀린 횟수는 예외를 던져도 저장해야 하므로 BusinessException으로는 되돌리지 않는다
     @Transactional(noRollbackFor = BusinessException.class)
     public void withdraw(Long memberId, String rawPassword) {
-        Member member = getMember(memberId);
+        Member member = getMemberForUpdate(memberId);
         // 구글로만 가입한 회원은 비밀번호가 없어서 확인하지 않는다
         if (member.getPassword() != null) {
             authService.validatePassword(member, rawPassword);
@@ -143,6 +143,14 @@ public class MemberService {
                 memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(Member.WITHDRAWAL_GRACE_PERIOD));
         members.forEach(Member::clearPersonalInfo);
         return members.size();
+    }
+
+    // 비밀번호를 확인하는 요청이 쓴다. 행을 잠가서, 동시에 틀려도 실패 횟수를 빠짐없이 센다
+    private Member getMemberForUpdate(Long memberId) {
+        return memberRepository
+                .findByIdForUpdate(memberId)
+                .filter(member -> !member.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND_EXCEPTION));
     }
 
     private void validateNicknameChangeable(Member member, LocalDateTime now) {
