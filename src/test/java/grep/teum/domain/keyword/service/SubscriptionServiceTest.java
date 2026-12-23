@@ -234,23 +234,6 @@ class SubscriptionServiceTest {
         assertThat(subscribedCount()).isEqualTo(LIMIT);
     }
 
-    @Test
-    void 구독한_키워드_id는_그_회원의_것만_구독한_순서대로_나온다() {
-        subscriptionService.subscribe(MEMBER_ID, keywords.get(1).getDisplayWord());
-        subscriptionService.subscribe(OTHER_MEMBER_ID, keywords.get(2).getDisplayWord());
-        subscriptionService.subscribe(MEMBER_ID, keywords.get(0).getDisplayWord());
-
-        assertThat(subscriptionService.findSubscribedKeywordIds(MEMBER_ID))
-                .containsExactly(keywords.get(1).getId(), keywords.get(0).getId());
-        assertThat(subscriptionService.findSubscribedKeywordIds(OTHER_MEMBER_ID))
-                .containsExactly(keywords.get(2).getId());
-    }
-
-    @Test
-    void 구독이_없으면_구독한_키워드_id는_빈_목록이다() {
-        assertThat(subscriptionService.findSubscribedKeywordIds(MEMBER_ID)).isEmpty();
-    }
-
     private List<Object> subscribeConcurrently(List<String> words) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(words.size());
         CountDownLatch ready = new CountDownLatch(words.size());

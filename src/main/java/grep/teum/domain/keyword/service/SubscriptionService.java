@@ -68,12 +68,6 @@ public class SubscriptionService {
         return new MySubscriptionsResponse(LIMIT, subscriptions);
     }
 
-    public List<Long> findSubscribedKeywordIds(Long memberId) {
-        return subscriptionRepository.findAllByMemberIdOrderByIdAsc(memberId).stream()
-                .map(subscription -> subscription.getKeyword().getId())
-                .toList();
-    }
-
     public boolean isSubscribed(Long memberId, Long keywordId) {
         return subscriptionRepository.existsByMemberIdAndKeywordId(memberId, keywordId);
     }
