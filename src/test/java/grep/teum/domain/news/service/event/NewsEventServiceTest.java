@@ -5,12 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import grep.teum.domain.news.entity.NewsArticle;
 import grep.teum.domain.news.entity.NewsEvent;
 import grep.teum.domain.news.enums.Block;
+import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.repository.NewsEventRepository;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +30,12 @@ class NewsEventServiceTest {
     private static final String SADD_LONG = "'사드기밀 유출' 정의용-정경두 1심 선고유예…서주석 집행유예 2년";
     private static final String SADD_SHORT = "사드기밀 유출 정의용 정경두 1심 선고유예";
     private static final String US_CHIP_EXPORT = "미국 반도체 수출 규제 강화";
+    private static final long SOURCE_ID = 990_312L;
+    private static final String UNGRADED = "reuters.com";
+    private static final String GRADE_1 = "it.chosun.com";
+    private static final String GRADE_2 = "news1.kr";
+    private static final String NO_SUMMARY = "";
+    private static final String SUMMARY = "요약";
 
     @Autowired
     private NewsEventService newsEventService;
@@ -35,9 +44,13 @@ class NewsEventServiceTest {
     private NewsEventRepository newsEventRepository;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private NewsArticleRepository newsArticleRepository;
 
-    private long nextArticleId = 990_279_000L;
+    @Autowired
+    private TitleNounExtractor titleNounExtractor;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void 같은_사건의_두_기사는_한_사건으로_묶이고_먼저_들어온_기사만_대표다() {
@@ -138,6 +151,7 @@ class NewsEventServiceTest {
     @Test
     void 생긴_지_23시간_된_사건과는_묶인다() {
         long recentEventId = insertEvent("규제 미국 반도체", LocalDateTime.now().minusHours(23));
+        insertRepresentative(recentEventId);
 
         NewsArticle article = assign(US_CHIP_EXPORT);
 
@@ -188,14 +202,134 @@ class NewsEventServiceTest {
         assertThat(article.getEvent().getRepNouns()).isEqualTo(noun);
     }
 
+    @Test
+    void 묶일_때_등급이_높은_새_기사가_대표가_되고_옛_대표는_대표가_아니며_대표_명사가_새_기사_명사로_바뀐다() {
+        NewsArticle current = register(SADD_LONG, SUMMARY, UNGRADED, PUBLISHED_AT);
+        String previousRepNouns = current.getEvent().getRepNouns();
+
+        NewsArticle challenger = register(SADD_SHORT, NO_SUMMARY, GRADE_1, PUBLISHED_AT.plusHours(1));
+
+        assertThat(challenger.getEvent()).isSameAs(current.getEvent());
+        assertThat(challenger.isRepresentative()).isTrue();
+        assertThat(current.isRepresentative()).isFalse();
+        assertThat(challenger.getEvent().getRepNouns())
+                .isEqualTo(repNounsOf(SADD_SHORT))
+                .isNotEqualTo(previousRepNouns);
+    }
+
+    @Test
+    void 묶일_때_등급이_같으면_요약_있는_새_기사가_대표가_된다() {
+        NewsArticle current = register(SADD_LONG, NO_SUMMARY, GRADE_2, PUBLISHED_AT);
+
+        NewsArticle challenger = register(SADD_SHORT, SUMMARY, GRADE_2, PUBLISHED_AT.plusHours(1));
+
+        assertRepresentativeChanged(current, challenger);
+    }
+
+    @Test
+    void 묶일_때_등급과_요약이_같으면_먼저_발행된_새_기사가_대표가_된다() {
+        NewsArticle current = register(SADD_LONG, SUMMARY, GRADE_2, PUBLISHED_AT);
+
+        NewsArticle challenger = register(SADD_SHORT, SUMMARY, GRADE_2, PUBLISHED_AT.minusMinutes(1));
+
+        assertRepresentativeChanged(current, challenger);
+    }
+
+    @Test
+    void 묶일_때_등급과_요약과_발행_시각이_같으면_articleId가_작은_새_기사가_대표가_된다() {
+        long smallerId = insertArticle(SUMMARY, PUBLISHED_AT);
+        long largerId = insertArticle(SUMMARY, PUBLISHED_AT);
+        NewsArticle current = register(largerId, SADD_LONG, SUMMARY, GRADE_2, Block.NEWS, PUBLISHED_AT);
+
+        NewsArticle challenger = register(smallerId, SADD_SHORT, SUMMARY, GRADE_2, Block.NEWS, PUBLISHED_AT);
+
+        assertThat(smallerId).isLessThan(largerId);
+        assertRepresentativeChanged(current, challenger);
+    }
+
+    @Test
+    void 묶일_때_등급과_요약과_발행_시각이_같고_articleId가_큰_새_기사면_대표와_대표_명사가_그대로다() {
+        NewsArticle current = register(SADD_LONG, SUMMARY, GRADE_2, PUBLISHED_AT);
+        String previousRepNouns = current.getEvent().getRepNouns();
+
+        NewsArticle challenger = register(SADD_SHORT, SUMMARY, GRADE_2, PUBLISHED_AT);
+
+        assertRepresentativeKept(current, challenger, previousRepNouns);
+    }
+
+    @Test
+    void 묶일_때_등급이_낮은_새_기사는_요약이_있고_먼저_발행돼도_대표가_되지_않고_대표_명사가_그대로다() {
+        NewsArticle current = register(SADD_LONG, NO_SUMMARY, GRADE_1, PUBLISHED_AT);
+        String previousRepNouns = current.getEvent().getRepNouns();
+
+        NewsArticle challenger = register(SADD_SHORT, SUMMARY, UNGRADED, PUBLISHED_AT.minusHours(1));
+
+        assertRepresentativeKept(current, challenger, previousRepNouns);
+    }
+
+    @Test
+    void 묶일_때_요약이_없는_새_기사는_먼저_발행돼도_요약_있는_대표를_바꾸지_않는다() {
+        NewsArticle current = register(SADD_LONG, SUMMARY, GRADE_2, PUBLISHED_AT);
+        String previousRepNouns = current.getEvent().getRepNouns();
+
+        NewsArticle challenger = register(SADD_SHORT, NO_SUMMARY, GRADE_2, PUBLISHED_AT.minusHours(1));
+
+        assertRepresentativeKept(current, challenger, previousRepNouns);
+    }
+
+    private void assertRepresentativeChanged(NewsArticle current, NewsArticle challenger) {
+        assertThat(challenger.getEvent()).isSameAs(current.getEvent());
+        assertThat(challenger.isRepresentative()).isTrue();
+        assertThat(current.isRepresentative()).isFalse();
+        assertThat(challenger.getEvent().getRepNouns()).isEqualTo(repNounsOf(SADD_SHORT));
+    }
+
+    private void assertRepresentativeKept(NewsArticle current, NewsArticle challenger, String previousRepNouns) {
+        assertThat(challenger.getEvent()).isSameAs(current.getEvent());
+        assertThat(current.isRepresentative()).isTrue();
+        assertThat(challenger.isRepresentative()).isFalse();
+        assertThat(current.getEvent().getRepNouns()).isEqualTo(previousRepNouns);
+    }
+
+    private String repNounsOf(String title) {
+        return String.join(" ", new TreeSet<>(titleNounExtractor.extract(title)));
+    }
+
     private NewsArticle assign(String title) {
         return assign(title, Block.NEWS);
     }
 
     private NewsArticle assign(String title, Block block) {
-        NewsArticle article = new NewsArticle(nextArticleId++, "Reuters", "reuters.com", block, PUBLISHED_AT);
-        newsEventService.assign(article, title);
-        return article;
+        return register(insertArticle(NO_SUMMARY, PUBLISHED_AT), title, NO_SUMMARY, UNGRADED, block, PUBLISHED_AT);
+    }
+
+    private NewsArticle register(String title, String summary, String domain, LocalDateTime publishedAt) {
+        return register(insertArticle(summary, publishedAt), title, summary, domain, Block.NEWS, publishedAt);
+    }
+
+    private NewsArticle register(
+            long articleId, String title, String summary, String domain, Block block, LocalDateTime publishedAt) {
+        NewsArticle article = new NewsArticle(articleId, "테스트 언론사", domain, block, publishedAt);
+        newsEventService.assign(article, title, summary);
+        return newsArticleRepository.save(article);
+    }
+
+    private long insertArticle(String summary, LocalDateTime publishedAt) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(
+                connection -> {
+                    PreparedStatement statement = connection.prepareStatement("""
+                            INSERT INTO article (source_id, guid, title, summary, link, published_at, created_at, updated_at)
+                            VALUES (?, ?, '제목', ?, 'https://example.com', ?, NOW(6), NOW(6))
+                            """, Statement.RETURN_GENERATED_KEYS);
+                    statement.setLong(1, SOURCE_ID);
+                    statement.setString(2, UUID.randomUUID().toString());
+                    statement.setString(3, summary);
+                    statement.setObject(4, publishedAt);
+                    return statement;
+                },
+                keyHolder);
+        return keyHolder.getKey().longValue();
     }
 
     private NewsEvent saveEvent(String repNouns) {
@@ -217,6 +351,15 @@ class NewsEventServiceTest {
                 },
                 keyHolder);
         return keyHolder.getKey().longValue();
+    }
+
+    private void insertRepresentative(long eventId) {
+        jdbcTemplate.update("""
+                INSERT INTO news_article
+                    (article_id, event_id, publisher_name, publisher_domain, block, is_representative, published_at,
+                     created_at, updated_at)
+                VALUES (?, ?, '테스트 언론사', ?, 'NEWS', true, ?, NOW(6), NOW(6))
+                """, insertArticle(SUMMARY, PUBLISHED_AT), eventId, GRADE_1, PUBLISHED_AT);
     }
 
     private static String letters(int number) {
