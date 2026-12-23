@@ -31,14 +31,6 @@ public interface NewsControllerDocs {
     ResponseEntity<List<NewsCategoryResponse>> getCategories();
 
     @Operation(
-            summary = "구독한 키워드가 붙은 기사 목록",
-            description = "로그인 필요. 대표 기사만, 실시간과 뉴스 블록 구분 없이 발행 시각 최신순(같으면 id) 20개씩 준다."
-                    + " 실시간 기준선과 카테고리 조건 없음. 키워드 여러 개에 걸린 기사는 한 번만. 구독이 없으면 빈 목록. 캐시 없음."
-                    + " 비로그인은 401, 커서를 해석할 수 없으면 400")
-    ResponseEntity<CursorResponse<NewsResponse>> getSubscribedNews(
-            LoginMember loginMember, @Parameter(description = "첫 페이지는 비운다. 다음 페이지는 응답의 nextCursor") String cursor);
-
-    @Operation(
             summary = "구독한 키워드별 기사 블록",
             description = "로그인 필요. 구독한 키워드마다 블록 하나를 내 구독 목록 순서로 준다."
                     + " 블록에는 키워드 id와 단어, 그 키워드가 붙은 대표 기사 전체 수(totalCount), 발행 시각 최신순 대표 기사 5개가 들어간다."
