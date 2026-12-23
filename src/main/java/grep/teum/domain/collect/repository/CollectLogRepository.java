@@ -12,4 +12,7 @@ public interface CollectLogRepository extends JpaRepository<CollectLog, Long> {
 
     // 출처 ID(sourceId)와 수집 상태(status)로 수집 로그(CollectLog)를 조회
     Optional<CollectLog> findFirstBySourceIdAndStatusOrderByStartedAtDesc(Long sourceId, CollectStatus status);
+
+    // 출처 ID로 조회하되 넘긴 상태(status)의 로그는 빼고 시작 시간이 가장 최근인 한 건을 조회
+    Optional<CollectLog> findFirstBySourceIdAndStatusNotOrderByStartedAtDesc(Long sourceId, CollectStatus status);
 }
