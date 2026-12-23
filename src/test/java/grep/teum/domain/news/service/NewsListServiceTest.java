@@ -458,6 +458,20 @@ class NewsListServiceTest {
     }
 
     @Test
+    void 키워드별_목록에는_NewsData_성공_기록이_있어도_실시간_기준선보다_오래된_실시간_기사가_나온다() {
+        subscribeInOrder(KEYWORD_A);
+        newsDataSucceededAt(realtimeBase);
+        long recent = tag(realtime(NewsFeed.ETODAY, realtimeBase), KEYWORD_A);
+        long beforeBaseline = tag(realtime(NewsFeed.ETODAY, realtimeBase.minusDays(2)), KEYWORD_A);
+
+        CursorResponse<NewsResponse> realtimeBlock = newsListService.getNews(Category.AI, Block.REALTIME, null);
+        CursorResponse<NewsResponse> response = newsListService.getKeywordNews(MEMBER_ID, KEYWORD_A, null);
+
+        assertThat(ids(realtimeBlock)).containsExactly(recent);
+        assertThat(ids(response)).containsExactly(recent, beforeBaseline);
+    }
+
+    @Test
     void 블록의_기사_5개는_키워드별_목록_첫_페이지의_앞_5개와_같다() {
         subscribeInOrder(KEYWORD_A);
         for (int i = 0; i < 8; i++) {
