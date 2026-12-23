@@ -54,7 +54,7 @@ public class NewsArticleService {
             return NewsArticleCreateResult.excluded();
         }
 
-        newsEventService.assign(newsArticle, title);
+        newsEventService.assign(newsArticle, title, summary);
         NewsArticle savedArticle = newsArticleRepository.save(newsArticle);
         Set<Category> categories = toCategories(matchResult);
 

@@ -98,6 +98,14 @@ public class SourceService {
         return sourceMapper.toCreateResponse(source);
     }
 
+    @Transactional
+    public void changeEnabled(Long sourceId, boolean enabled) {
+        Source source = sourceRepository
+                .findById(sourceId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
+        source.changeEnabled(enabled);
+    }
+
     private void validateFormatFields(SourceCreateRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         if (request.getFormat() == SourceFormat.API) {

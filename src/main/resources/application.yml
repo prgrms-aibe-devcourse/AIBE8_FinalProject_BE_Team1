@@ -43,6 +43,10 @@ teum:
     list-cache:
       enabled: true
       ttl: 10m
+    publisher-grades:
+      1: etnews.com, it.chosun.com, ddaily.co.kr, techm.kr, itdaily.kr, datanet.co.kr, venturesquare.net, koreaittimes.com, itbiznews.com
+      2: news1.kr, newsis.com, yonhapnewstv.co.kr, donga.com, joongang.co.kr, segye.com, dailian.co.kr, khan.co.kr, munhwa.com, nocutnews.co.kr, chosun.com, monthly.chosun.com, pressian.com, seoul.co.kr, sisajournal.com, newscj.com, ohmynews.com, kmib.co.kr, newdaily.co.kr, huffingtonpost.kr, epochtimes.kr, kbs.co.kr, news.kbs.co.kr, mbn.co.kr, ichannela.com
+      3: edaily.co.kr, fnnews.com, hankyung.com, ajunews.com, heraldcorp.com, biz.heraldcorp.com, asiae.co.kr, view.asiae.co.kr, metroseoul.co.kr, mk.co.kr, asiatime.co.kr, ekn.kr, wowtv.co.kr, sentv.co.kr, newspim.com, biz.chosun.com, joseilbo.com, queen.co.kr
   jwt:
     # 회원·계정 정책: Access Token 15분, Refresh Token 14일
     access-token-expiration: 15m
