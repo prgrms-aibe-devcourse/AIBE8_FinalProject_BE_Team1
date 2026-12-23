@@ -56,7 +56,7 @@ public class ForgeProfileService {
     // 회원의 프로필 행을 잠그고 돌려준다. 처음 온 회원이면 빈 프로필과 첫 무기를 만든다.
     // 없는 행을 먼저 잠그면(select … for update) 그 자리가 잠겨 프로필을 만드는 insert가 기다리게 되므로,
     // 잠그지 않는 조회로 있는지 보고, 없으면 만든 뒤에 잠근다.
-    // 무기 행이 하나도 없으면 처음 온 것이다 (대표 무기는 팔 수 없고, 부서지거나 각성한 무기도 행이 남는다)
+    // 도감이 비어 있으면 처음 온 것이다 (첫 무기를 받을 때 한 칸이 채워지고, 무기를 팔거나 부숴도 지워지지 않는다)
     @Transactional
     public ForgeProfile lockProfile(Long memberId) {
         if (!forgeProfileRepository.existsByMemberId(memberId)) {
@@ -64,7 +64,7 @@ public class ForgeProfileService {
         }
         ForgeProfile profile =
                 forgeProfileRepository.findByMemberIdForUpdate(memberId).orElseThrow();
-        if (profile.getRepresentativeWeaponId() == null && !weaponRepository.existsByMemberId(memberId)) {
+        if (profile.getRepresentativeWeaponId() == null && !forgeDiscoveryService.hasDiscovered(memberId)) {
             giveStarterWeapon(profile);
         }
         return profile;

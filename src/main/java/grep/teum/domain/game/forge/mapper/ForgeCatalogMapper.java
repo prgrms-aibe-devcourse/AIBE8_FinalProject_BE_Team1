@@ -20,9 +20,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class ForgeCatalogMapper {
 
-    // 결투 기본 보상이 바뀌는 단계 (ForgeRule.duelReward)
-    private static final List<Integer> DUEL_REWARD_LEVELS = List.of(1, 10, 15);
-
     public ForgeCatalogResponse toResponse() {
         return new ForgeCatalogResponse(
                 Arrays.stream(WeaponKind.values()).map(this::toKind).toList(),
@@ -32,6 +29,8 @@ public class ForgeCatalogMapper {
                 ForgeRule.STREAK_BONUS_GOLD,
                 ForgeRule.STREAK_BONUS_DAYS,
                 ForgeRule.WEAPON_LIMIT,
+                ForgeRule.POWER_BONUS_TOTAL,
+                ForgeRule.POWER_BONUS_PER_MASTERY,
                 ForgeRule.CHANCE_TOTAL,
                 ForgeRule.FORGE_CHANCE_TOTAL,
                 toDuelRule());
@@ -64,12 +63,20 @@ public class ForgeCatalogMapper {
 
     private Step toStep(Rarity rarity, int level) {
         int[] chances = ForgeRule.chancesAt(rarity, level);
-        return new Step(level, ForgeRule.enhanceCost(rarity, level), chances[0], chances[1], chances[2], chances[3]);
+        return new Step(
+                level,
+                ForgeRule.enhanceCost(rarity, level),
+                chances[0],
+                chances[1],
+                chances[2],
+                chances[3],
+                chances[4]);
     }
 
     private DuelRule toDuelRule() {
-        List<DuelReward> rewards = DUEL_REWARD_LEVELS.stream()
-                .map(level -> new DuelReward(
+        List<DuelReward> rewards = IntStream.rangeClosed(ForgeRule.MIN_LEVEL, ForgeRule.MAX_LEVEL)
+                .filter(this::startsNewDuelReward)
+                .mapToObj(level -> new DuelReward(
                         level,
                         ForgeRule.duelReward(level, DuelResult.WIN),
                         ForgeRule.duelReward(level, DuelResult.DRAW),
@@ -85,5 +92,11 @@ public class ForgeCatalogMapper {
                 (int) Math.round(ForgeRule.DUEL_LUCK * 100),
                 rewards,
                 winRewardPercents);
+    }
+
+    // 결투 기본 보상이 바로 앞 단계와 달라지는 단계인지. 규칙표에는 바뀌는 단계만 담는다
+    private boolean startsNewDuelReward(int level) {
+        return level == ForgeRule.MIN_LEVEL
+                || ForgeRule.duelReward(level, DuelResult.WIN) != ForgeRule.duelReward(level - 1, DuelResult.WIN);
     }
 }
