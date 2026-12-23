@@ -22,6 +22,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -97,6 +98,20 @@ public class ForgeController implements ForgeControllerDocs {
     public ResponseEntity<ForgeSellResponse> sell(
             @AuthenticationPrincipal LoginMember loginMember, @PathVariable Long weaponId) {
         return ResponseEntity.ok(forgeWeaponService.sell(loginMember.memberId(), weaponId));
+    }
+
+    @Override
+    @PutMapping("/weapons/{weaponId}/lock")
+    public ResponseEntity<Void> lock(@AuthenticationPrincipal LoginMember loginMember, @PathVariable Long weaponId) {
+        forgeWeaponService.lock(loginMember.memberId(), weaponId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @DeleteMapping("/weapons/{weaponId}/lock")
+    public ResponseEntity<Void> unlock(@AuthenticationPrincipal LoginMember loginMember, @PathVariable Long weaponId) {
+        forgeWeaponService.unlock(loginMember.memberId(), weaponId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
