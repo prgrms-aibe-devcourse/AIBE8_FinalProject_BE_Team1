@@ -14,6 +14,7 @@
 | 지운 메서드 | `NewsController.getSubscribedNews`, `NewsControllerDocs.getSubscribedNews`, `NewsListService.getSubscribedNews` |
 | 지운 메서드 | `SubscriptionService.findSubscribedKeywordIds`: 옛 API만 불렀다 |
 | 지운 테스트 | `NewsControllerTest`의 `/api/news/subscriptions` 2개, `NewsListServiceTest`의 `getSubscribedNews` 8개와 `subscribe(...)` 도움 메서드, `SubscriptionServiceTest`의 `findSubscribedKeywordIds` 2개 |
+| 옮긴 테스트 | 옛 "구독 목록에는 실시간 기준선이 걸리지 않는다"를 같은 데이터로 `getKeywordNews`에 다시 씀 |
 | 남긴 것 | `NewsArticleRepository.findSubscribed`, `NewsListService.subscribedNextCursor`: 블록 API와 키워드별 목록 API가 같이 쓴다 |
 
 ## 흐름
@@ -39,6 +40,5 @@ GET /api/news/subscriptions (지움)
 
 - 지금 배포된 FE는 아직 옛 API를 부른다. 배포 서버 FE가 #226으로 바뀐 뒤에 머지한다.
 - `findSubscribed`는 키워드 id 목록을 받지만, 남은 호출은 모두 키워드 하나(`List.of(keywordId)`)만 넘긴다. 시그니처는 이슈 범위대로 그대로 두었다.
-- 지운 서비스 테스트 중 "구독 목록에는 실시간 기준선이 걸리지 않는다"를 따로 보던 테스트는 키워드별 목록 쪽에 같은 테스트가 없다. 블록 섞임, 대표만, 같은 시각 정렬은 남은 테스트가 본다.
 - `CursorResponse.empty()`는 이제 main 코드에서 부르는 곳이 없다. global 패키지라 손대지 않았다.
 - 노션 API 명세서에서 옛 API를 지우는 일은 따로 해야 한다.
