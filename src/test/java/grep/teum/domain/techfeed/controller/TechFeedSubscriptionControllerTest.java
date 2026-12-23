@@ -10,6 +10,7 @@ import grep.teum.domain.keyword.dto.response.KeywordFileResponse.KeywordItem;
 import grep.teum.domain.keyword.service.KeywordService;
 import grep.teum.domain.techfeed.entity.HnItem;
 import grep.teum.domain.techfeed.entity.HnItemTag;
+import grep.teum.domain.techfeed.repository.GeekNewsTagRepository;
 import grep.teum.domain.techfeed.repository.HnItemRepository;
 import grep.teum.domain.techfeed.repository.HnItemTagRepository;
 import grep.teum.global.security.JwtProvider;
@@ -47,6 +48,9 @@ class TechFeedSubscriptionControllerTest {
 
     @Autowired
     private HnItemTagRepository hnItemTagRepository;
+
+    @Autowired
+    private GeekNewsTagRepository geekNewsTagRepository;
 
     private String accessToken;
     private KeywordItem keyword;
@@ -141,6 +145,7 @@ class TechFeedSubscriptionControllerTest {
     private HnItem saveTaggedItem() {
         hnItemTagRepository.deleteAllInBatch();
         hnItemRepository.deleteAllInBatch();
+        geekNewsTagRepository.deleteAllInBatch();
         HnItem item = hnItemRepository.save(
                 new HnItem(7_300_001L, "subscribed title", null, LocalDateTime.of(2026, 12, 21, 9, 0), null));
         hnItemTagRepository.save(new HnItemTag(item, keyword.keywordId()));
