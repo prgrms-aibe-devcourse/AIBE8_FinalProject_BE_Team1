@@ -110,6 +110,15 @@ class OmokWebSocketHandlerTest {
     }
 
     @Test
+    void AI_대전을_누르면_바로_흑으로_MATCHED를_받고_상대는_AI다() throws Exception {
+        WebSocketSession seven = connect(7L);
+
+        handler.handleTextMessage(seven, new TextMessage("{\"type\":\"MATCH_AI\"}"));
+
+        assertThat(sentTo(seven)).contains("\"type\":\"MATCHED\"", "\"stone\":\"BLACK\"", "오목 AI");
+    }
+
+    @Test
     void 두_명이_누르면_먼저_누른_사람은_흑_나중_사람은_백으로_MATCHED를_받는다() throws Exception {
         WebSocketSession seven = connect(7L);
         WebSocketSession twelve = connect(12L);

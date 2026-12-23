@@ -47,8 +47,7 @@ class OmokAiSchedulerTest {
     private final OmokSocketSender omokSocketSender =
             new OmokSocketSender(omokSessionRepository, JsonMapper.builder().build());
     private final OmokBoardPublisher omokBoardPublisher = new OmokBoardPublisher(omokSocketSender, gameRecordService);
-    private final OmokAiScheduler scheduler =
-            new OmokAiScheduler(omokMatchService, omokBattleService, omokSocketSender, omokBoardPublisher);
+    private final OmokAiScheduler scheduler = new OmokAiScheduler(omokBattleService, omokBoardPublisher);
 
     private WebSocketSession connect(Long memberId) {
         WebSocketSession session = mock(WebSocketSession.class);
@@ -62,52 +61,12 @@ class OmokAiSchedulerTest {
         return captor.getValue().getPayload();
     }
 
-    // 기다리기 시작한 회원을 시간이 지난 것으로 보고 AI와 붙인다
-    private OmokGame matchWithAi(Long memberId) throws IOException {
-        omokMatchService.match(memberId);
-        scheduler.matchWithAi(afterWait());
-        String gameId = omokGameRepository.findGameIdByMemberId(memberId).orElseThrow();
-        return omokGameRepository.findById(gameId).orElseThrow();
-    }
-
-    private Instant afterWait() {
-        return Instant.now().plus(OmokMatchService.AI_MATCH_WAIT);
+    private OmokGame matchWithAi(Long memberId) {
+        return omokMatchService.matchWithAi(memberId).game();
     }
 
     private Instant afterThinking() {
         return Instant.now().plus(OmokBattleService.AI_THINKING_TIME);
-    }
-
-    @Test
-    void 기다린_시간이_모자라면_AI와_붙이지_않는다() throws IOException {
-        WebSocketSession session = connect(MEMBER_ID);
-        omokMatchService.match(MEMBER_ID);
-
-        scheduler.matchWithAi(Instant.now());
-
-        verify(session, never()).sendMessage(any());
-        assertThat(omokGameRepository.findAll()).isEmpty();
-    }
-
-    @Test
-    void 오래_기다리면_회원이_흑인_AI_판이_생기고_상대가_AI라고_알린다() throws IOException {
-        WebSocketSession session = connect(MEMBER_ID);
-
-        OmokGame game = matchWithAi(MEMBER_ID);
-
-        assertThat(game.getBlackMemberId()).isEqualTo(MEMBER_ID);
-        assertThat(game.isAgainstAi()).isTrue();
-        assertThat(lastSentTo(session)).contains("\"type\":\"MATCHED\"", "\"stone\":\"BLACK\"", "오목 AI");
-    }
-
-    @Test
-    void 기다리다_취소하면_AI와_붙이지_않는다() throws IOException {
-        omokMatchService.match(MEMBER_ID);
-        omokMatchService.cancel(MEMBER_ID);
-
-        scheduler.matchWithAi(afterWait());
-
-        assertThat(omokGameRepository.findAll()).isEmpty();
     }
 
     @Test

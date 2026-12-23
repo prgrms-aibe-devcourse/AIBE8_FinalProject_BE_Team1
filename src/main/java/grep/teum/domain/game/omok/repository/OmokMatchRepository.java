@@ -1,8 +1,6 @@
 package grep.teum.domain.game.omok.repository;
 
-import java.time.Instant;
 import java.util.ArrayDeque;
-import java.util.Optional;
 import java.util.Queue;
 import org.springframework.stereotype.Repository;
 
@@ -14,14 +12,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class OmokMatchRepository {
 
-    private final Queue<Waiting> waiting = new ArrayDeque<>();
+    private final Queue<Long> waiting = new ArrayDeque<>();
 
-    public void addWaiting(Long memberId, Instant now) {
-        waiting.offer(new Waiting(memberId, now));
+    public void addWaiting(Long memberId) {
+        waiting.offer(memberId);
     }
 
     public boolean isWaiting(Long memberId) {
-        return waiting.stream().anyMatch(member -> member.memberId().equals(memberId));
+        return waiting.contains(memberId);
     }
 
     public int getWaitingSize() {
@@ -30,23 +28,14 @@ public class OmokMatchRepository {
 
     // 맨 앞에서 기다리는 회원. 줄에서 빼지 않는다
     public Long peekWaitingMember() {
-        return waiting.element().memberId();
+        return waiting.peek();
     }
 
     public Long getWaitingMember() {
-        return waiting.remove().memberId();
+        return waiting.poll();
     }
 
     public void removeWaiting(Long memberId) {
-        waiting.removeIf(member -> member.memberId().equals(memberId));
+        waiting.remove(memberId);
     }
-
-    // 맨 앞에서 기다리는 회원이 이 시각이나 그 전부터 기다렸으면 그 회원. 줄에서 빼지 않는다
-    public Optional<Long> findWaitingSince(Instant time) {
-        return Optional.ofNullable(waiting.peek())
-                .filter(member -> !member.since().isAfter(time))
-                .map(Waiting::memberId);
-    }
-
-    private record Waiting(Long memberId, Instant since) {}
 }

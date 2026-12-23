@@ -4,30 +4,28 @@
 
 ## 한 줄 요약
 
-매칭을 누르고 10초 동안 상대가 없으면 중수 AI와 판이 시작된다.
+사람 매칭과 따로, 기다리지 않고 중수 AI와 바로 두는 AI 대전(연습)을 만든다.
 
 ## 한 일
 
 | 종류 | 내용 |
 | --- | --- |
+| 메시지 | `{"type":"MATCH_AI"}` — AI 대전(연습)을 시작한다. 응답은 사람 매칭과 같은 MATCHED |
 | 새 클래스 | `OmokAi` — 네 수 앞까지 읽고 둘 자리를 고른다 |
 | 새 클래스 | `OmokPatternTable` · `OmokPattern` — 한 줄의 모양(5, 열린 4, 열린 3 …)과 점수 |
-| 새 클래스 | `OmokAiScheduler` — 1초마다 오래 기다린 회원을 AI와 붙이고, AI 차례인 판에 한 수 둔다 |
-| 바뀐 것 | `OmokMatchRepository` — 줄에 선 시각을 같이 적는다 |
+| 새 클래스 | `OmokAiScheduler` — 1초마다 AI 차례인 판에 한 수 둔다 |
 | 바뀐 것 | `OmokBoardResult.isRecordable()` — AI와 둔 판은 전적·점수·연승에 남기지 않는다 |
 | 바뀐 것 | `OmokBoardPublisher.publishAll()` — `OmokTimeoutScheduler`에 있던 "여러 판 보내기"를 옮겨 두 스케줄러가 같이 쓴다 |
 
-메시지 형식(MATCHED · BOARD · RESUMED)은 그대로다. 상대 닉네임이 "오목 AI"로 간다.
+서버가 보내는 메시지 형식(MATCHED · BOARD · RESUMED)은 그대로다. 상대 닉네임이 "오목 AI"로 간다.
 
 ## 흐름
 
 ```
-MATCH → 상대가 없으면 줄에 선다 (선 시각을 적는다)
-
-1초마다 OmokAiScheduler.matchWithAi()
-     → OmokMatchService.matchWithAi()
-          ① 10초 넘게 기다린 회원이 없으면 끝
-          ② 줄에서 빼고 판을 만든다 (회원 흑, AI 백)
+MATCH_AI → OmokMatchService.matchWithAi()
+          ① 대국 중이면 ERROR OMOK_ALREADY_PLAYING_EXCEPTION
+          ② 사람 매칭을 기다리는 중이면 ERROR OMOK_ALREADY_WAITING_EXCEPTION
+          ③ 판을 만든다 (회원 흑, AI 백)
      → 회원에게 MATCHED
 
 1초마다 OmokAiScheduler.moveAi()
@@ -59,8 +57,8 @@ private static final int SIMILAR_SCORE_GAP = 800;
 
 ### `OmokMatchService.matchWithAi()`
 
-- 하는 일: 오래 기다린 회원을 줄에서 빼고 AI와 두는 판을 만든다
-- 왜: `match()` · `cancel()`과 같은 잠금을 써서, 사람과 매칭되는 순간이나 취소하는 순간에 AI 판이 따로 생기지 않는다
+- 하는 일: 줄에 서지 않고 바로 AI와 두는 판을 만든다
+- 왜: 사람을 기다리는 사람이 원치 않게 AI와 붙지 않도록 매칭과 나눴다. `match()`와 같은 잠금을 써서 한 회원에게 판이 두 개 생기지 않는다
 
 ## 헷갈리기 쉬운 것
 
@@ -69,11 +67,11 @@ private static final int SIMILAR_SCORE_GAP = 800;
 ## 확인 결과
 
 - 한 수 앞만 보는 단순 AI(흑)와 100판: 60승 39패 1무. 한 수 계산은 최대 약 26ms
-- 서버를 띄워 WebSocket으로 한 판: 10.4초에 MATCHED, 무르기 수락, 14수에 AI 승리, `omok_record` · `omok_stat` 0건
+- 서버를 띄워 WebSocket으로 한 판: MATCH_AI를 보내자 바로 MATCHED, 무르기 수락, 10수에 AI 승리, `omok_record` · `omok_stat` 0건
 
 ## 한계·다음 이슈
 
-- 프론트 화면에서는 아직 확인하지 않았다.
+- 프론트에 `MATCH_AI`를 보내는 [AI 대전(연습)] 버튼이 필요하다. 사람 매칭을 기다리는 중이면 `CANCEL`을 먼저 보낸다.
 - 사람을 상대로 한 승률은 재지 않았다. 난이도는 `SEARCH_DEPTH`로 조절한다.
 - 무르기는 상대가 두기 전에만 된다. AI는 1~2초 만에 둬서 요청할 틈이 짧다.
 - 티어별 난이도는 없다.

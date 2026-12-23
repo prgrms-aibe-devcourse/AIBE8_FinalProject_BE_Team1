@@ -13,7 +13,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.stereotype.Component;
 
 /**
- * 상대가 없을 때 대신 두는 중수 AI. 놓을 만한 자리 몇 곳만 골라 네 수 앞까지 읽는다 (알파-베타).
+ * AI 대전(연습)의 상대인 중수 AI. 놓을 만한 자리 몇 곳만 골라 네 수 앞까지 읽는다 (알파-베타).
  *
  * <p>5와 열린 4는 놓치지 않지만, 네 수보다 긴 연속 공격은 읽지 못해서 사람이 이길 수 있다.
  */
