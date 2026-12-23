@@ -3,8 +3,10 @@ package grep.teum.domain.collect.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import grep.teum.domain.collect.dto.CollectResult;
+import grep.teum.domain.collect.dto.response.CollectStatusResponse;
 import grep.teum.domain.collect.entity.CollectLog;
 import grep.teum.domain.collect.entity.Source;
+import grep.teum.domain.collect.enums.CollectStatus;
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.collect.enums.SourceFormat;
 import grep.teum.domain.collect.enums.TriggerType;
@@ -87,6 +89,99 @@ class CollectLogServiceTest {
 
         // then
         assertThat(startedAt).isEmpty();
+    }
+
+    @Test
+    void 마지막_수집이_실패했어도_마지막_성공_시각을_함께_돌려준다() {
+        // given
+        Source source = saveSource();
+        saveSuccessLog(source, STARTED_AT);
+        saveFailedLog(source, STARTED_AT.plusHours(1));
+
+        // when
+        CollectStatusResponse response = findStatus(source);
+
+        // then
+        assertThat(response)
+                .isEqualTo(new CollectStatusResponse(
+                        source.getId(),
+                        source.getName(),
+                        SourceDomain.NEWS,
+                        true,
+                        CollectStatus.FAILED,
+                        STARTED_AT.plusHours(1),
+                        STARTED_AT.plusHours(1).plusMinutes(1),
+                        "테스트 실패",
+                        STARTED_AT));
+    }
+
+    @Test
+    void 건너뛴_기록이_가장_늦어도_실제로_수집한_마지막_결과를_돌려준다() {
+        // given
+        Source source = saveSource();
+        saveFailedLog(source, STARTED_AT);
+        collectLogRepository.save(
+                CollectLog.locked(source.getId(), TriggerType.SCHEDULED, "이미 수집 중인 출처입니다.", STARTED_AT.plusMinutes(5)));
+
+        // when
+        CollectStatusResponse response = findStatus(source);
+
+        // then
+        assertThat(response.lastStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(response.lastStartedAt()).isEqualTo(STARTED_AT);
+        assertThat(response.lastErrorMessage()).isEqualTo("테스트 실패");
+    }
+
+    @Test
+    void 수집한_적_없는_출처는_마지막_수집_값과_마지막_성공_시각이_null이다() {
+        // given
+        Source source = saveSource();
+
+        // when
+        CollectStatusResponse response = findStatus(source);
+
+        // then
+        assertThat(response)
+                .isEqualTo(new CollectStatusResponse(
+                        source.getId(), source.getName(), SourceDomain.NEWS, true, null, null, null, null, null));
+    }
+
+    @Test
+    void 꺼진_출처도_수집_상태를_돌려준다() {
+        // given
+        Source source = saveSource();
+        saveSuccessLog(source, STARTED_AT);
+        source.changeEnabled(false);
+        sourceRepository.saveAndFlush(source);
+
+        // when
+        CollectStatusResponse response = findStatus(source);
+
+        // then
+        assertThat(response.enabled()).isFalse();
+        assertThat(response.lastStatus()).isEqualTo(CollectStatus.SUCCESS);
+    }
+
+    @Test
+    void 출처를_id_순서로_돌려준다() {
+        // given
+        Source first = saveSource();
+        Source second = saveSource();
+
+        // when
+        List<CollectStatusResponse> responses = collectLogService.getCollectStatuses();
+
+        // then
+        assertThat(responses)
+                .extracting(CollectStatusResponse::sourceId)
+                .containsSubsequence(first.getId(), second.getId());
+    }
+
+    private CollectStatusResponse findStatus(Source source) {
+        return collectLogService.getCollectStatuses().stream()
+                .filter(response -> response.sourceId().equals(source.getId()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private Source saveSource() {
