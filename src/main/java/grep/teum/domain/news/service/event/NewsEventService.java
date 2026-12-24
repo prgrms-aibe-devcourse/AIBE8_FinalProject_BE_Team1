@@ -31,7 +31,9 @@ public class NewsEventService {
     private static final double MIN_RATIO = 0.4;
     private static final int REP_NOUNS_MAX_LENGTH = 500;
     private static final String NOUN_DELIMITER = " ";
-    private static final Set<String> GENERIC_NOUNS = Set.of("투자", "유치", "시리즈", "출시", "선정", "지원", "확대");
+    private static final Set<String> GENERIC_NOUNS = Set.of(
+            "투자", "유치", "시리즈", "출시", "선정", "지원", "확대", "ai", "기술", "사업", "개발", "산업", "내년", "전망", "관리", "시스템", "전환",
+            "활용", "실무", "데이터", "센터", "플랫", "피지컬");
     private static final Comparator<RepCandidate> BETTER_FIRST = Comparator.comparingInt(RepCandidate::grade)
             .thenComparing(RepCandidate::hasSummary, Comparator.reverseOrder())
             .thenComparing(candidate -> candidate.article().getPublishedAt())
@@ -57,10 +59,10 @@ public class NewsEventService {
             return;
         }
 
-        Optional<NewsEvent> matched = findBestMatch(article.getBlock(), keyNouns);
+        Optional<EventMatch> matched = findBestMatch(article.getBlock(), keyNouns);
 
         if (matched.isPresent()) {
-            join(article, summary, nouns, matched.get());
+            join(article, title, summary, nouns, matched.get());
             return;
         }
 
@@ -90,8 +92,16 @@ public class NewsEventService {
         return newsEventRepository.deleteAllEmpty();
     }
 
-    private void join(NewsArticle article, String summary, Set<String> nouns, NewsEvent event) {
+    private void join(NewsArticle article, String title, String summary, Set<String> nouns, EventMatch match) {
+        NewsEvent event = match.event();
         article.joinEvent(event);
+        log.info(
+                "사건 합류 eventId={} articleId={} title={} repNouns=[{}] common=[{}]",
+                event.getId(),
+                article.getArticleId(),
+                title,
+                event.getRepNouns(),
+                String.join(NOUN_DELIMITER, new TreeSet<>(match.common())));
         Optional<NewsArticle> current = newsArticleRepository.findRepresentative(event);
 
         if (current.isPresent() && !isBetter(article, summary, current.get())) {
@@ -151,16 +161,15 @@ public class NewsEventService {
                 event.getRepNouns());
     }
 
-    private Optional<NewsEvent> findBestMatch(Block block, Set<String> keyNouns) {
+    private Optional<EventMatch> findBestMatch(Block block, Set<String> keyNouns) {
         LocalDateTime since = LocalDateTime.now().minus(WINDOW);
 
         return newsEventRepository.findAllByBlockAndCreatedAtAfter(block, since).stream()
                 .map(event -> EventMatch.of(event, keyNouns, withoutGeneric(toNounSet(event.getRepNouns()))))
-                .filter(match -> match.common() >= MIN_COMMON && match.ratio() >= MIN_RATIO)
+                .filter(match -> match.common().size() >= MIN_COMMON && match.ratio() >= MIN_RATIO)
                 .max(Comparator.comparingDouble(EventMatch::ratio)
-                        .thenComparing(EventMatch::common)
-                        .thenComparing(match -> match.event().getId(), Comparator.reverseOrder()))
-                .map(EventMatch::event);
+                        .thenComparing(match -> match.common().size())
+                        .thenComparing(match -> match.event().getId(), Comparator.reverseOrder()));
     }
 
     private Set<String> withoutGeneric(Set<String> nouns) {
@@ -192,7 +201,7 @@ public class NewsEventService {
         return Set.of(repNouns.split(NOUN_DELIMITER));
     }
 
-    private record EventMatch(NewsEvent event, int common, double ratio) {
+    private record EventMatch(NewsEvent event, Set<String> common, double ratio) {
 
         static EventMatch of(NewsEvent event, Set<String> nouns, Set<String> eventNouns) {
             Set<String> common = new HashSet<>(nouns);
@@ -201,7 +210,7 @@ public class NewsEventService {
             int smaller = Math.min(nouns.size(), eventNouns.size());
             double ratio = smaller == 0 ? 0 : (double) common.size() / smaller;
 
-            return new EventMatch(event, common.size(), ratio);
+            return new EventMatch(event, common, ratio);
         }
     }
 
