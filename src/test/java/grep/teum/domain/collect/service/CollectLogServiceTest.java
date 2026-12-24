@@ -143,7 +143,7 @@ class CollectLogServiceTest {
         // given
         Source source = saveSource();
         saveSuccessLog(source, STARTED_AT);
-        source.changeEnabled(false);
+        source.disable(STARTED_AT);
         sourceRepository.saveAndFlush(source);
 
         // when

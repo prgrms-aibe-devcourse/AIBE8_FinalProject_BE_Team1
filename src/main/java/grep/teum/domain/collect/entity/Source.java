@@ -4,6 +4,7 @@ import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.collect.enums.SourceFormat;
 import grep.teum.global.entity.BaseEntity;
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -61,6 +62,9 @@ public class Source extends BaseEntity {
     @Column(nullable = false)
     private boolean enabled;
 
+    // 켜져 있거나 끈 시각을 모르면 NULL
+    private LocalDateTime disabledAt;
+
     public Source(
             String name,
             String slug,
@@ -83,7 +87,14 @@ public class Source extends BaseEntity {
         this.enabled = true;
     }
 
-    public void changeEnabled(boolean enabled) {
-        this.enabled = enabled;
+    public void enable() {
+        this.enabled = true;
+        this.disabledAt = null;
+    }
+
+    public void disable(LocalDateTime disabledAt) {
+        // 이미 끈 출처를 또 꺼도 삭제가 미뤄지지 않게 처음 시각을 유지한다
+        if (this.enabled || this.disabledAt == null) this.disabledAt = disabledAt;
+        this.enabled = false;
     }
 }

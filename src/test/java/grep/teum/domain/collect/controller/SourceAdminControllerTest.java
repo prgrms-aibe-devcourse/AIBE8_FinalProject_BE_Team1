@@ -430,7 +430,7 @@ class SourceAdminControllerTest {
         // given
         String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
         Source source = saveTechBlog();
-        source.changeEnabled(false);
+        source.disable(LocalDateTime.now());
         sourceRepository.saveAndFlush(source);
 
         // when
