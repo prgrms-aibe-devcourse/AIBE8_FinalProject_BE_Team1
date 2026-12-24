@@ -27,7 +27,8 @@ public interface SourceAdminControllerDocs {
     @Operation(
             summary = "출처 사용 여부 변경",
             description = "출처를 켜거나 끄고 204를 준다. 이미 같은 상태여도 204를 준다. ADMIN만 쓸 수 있고 다른 회원은 403 FORBIDDEN_EXCEPTION. "
-                    + "끈 출처는 다음 수집부터 멈추고 기술 블로그는 회사 목록과 글 조회에서도 빠진다. 저장한 글은 지우지 않는다. "
+                    + "끈 출처는 다음 수집부터 멈추고 기술 블로그는 회사 목록과 글 조회에서도 빠진다. "
+                    + "기술 블로그는 끈 지 3일이 지나면 새벽 4시에 출처와 저장한 글을 지우고 되돌릴 수 없다. 그 전에 다시 켜면 지우지 않는다. "
                     + "enabled가 없으면 400 INVALID_INPUT_EXCEPTION이고 없는 출처는 404 SOURCE_NOT_FOUND_EXCEPTION")
     ResponseEntity<Void> changeEnabled(Long sourceId, SourceEnabledChangeRequest request);
 

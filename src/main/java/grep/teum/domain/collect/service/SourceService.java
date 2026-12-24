@@ -8,30 +8,37 @@ import grep.teum.domain.collect.entity.Source;
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.collect.enums.SourceFormat;
 import grep.teum.domain.collect.mapper.SourceMapper;
+import grep.teum.domain.collect.repository.ArticleRepository;
 import grep.teum.domain.collect.repository.SourceRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class SourceService {
 
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final String URL_UNIQUE_KEY = "uk_source_url";
     private static final String NAME_UNIQUE_KEY = "uk_source_name";
     private static final String COLLECTOR_KEY_UNIQUE_KEY = "uk_source_collector_key";
     private static final String SLUG_UNIQUE_KEY = "uk_source_slug";
 
     private final SourceRepository sourceRepository;
+    private final ArticleRepository articleRepository;
     private final SourceMapper sourceMapper;
     private final ApiCollectorRegistry apiCollectorRegistry;
 
@@ -86,7 +93,29 @@ public class SourceService {
     @Transactional
     public void changeEnabled(Long sourceId, boolean enabled) {
         Source source = getSource(sourceId);
-        source.changeEnabled(enabled);
+        if (enabled) {
+            source.enable();
+        } else {
+            source.disable(LocalDateTime.now(SEOUL));
+        }
+    }
+
+    @Transactional
+    public int deleteTechBlogsDisabledBefore(LocalDateTime cutoff) {
+        List<Source> sources =
+                sourceRepository.findAllByDomainAndEnabledFalseAndDisabledAtBefore(SourceDomain.TECH_BLOG, cutoff);
+
+        for (Source source : sources) {
+            int deletedArticles = articleRepository.deleteAllBySourceId(source.getId());
+            sourceRepository.delete(source);
+            log.info(
+                    "꺼진 출처 삭제 sourceId={} name={} disabledAt={} 글={}",
+                    source.getId(),
+                    source.getName(),
+                    source.getDisabledAt(),
+                    deletedArticles);
+        }
+        return sources.size();
     }
 
     private Source getSource(Long sourceId) {
