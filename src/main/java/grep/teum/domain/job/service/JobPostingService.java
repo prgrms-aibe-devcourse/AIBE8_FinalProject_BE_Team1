@@ -64,6 +64,16 @@ public class JobPostingService {
         return new JobPostingSaveResult(savedCount, updatedCount, postings.size() - savedCount - updatedCount);
     }
 
+    /**
+     * 마감 시각이 cutoff보다 이른 공고를 직군·지역과 함께 지우고, 지운 공고 수를 돌려준다. (채용공고 정책 POL-JOB-14)
+     */
+    @Transactional
+    public int deleteExpiredPostings(LocalDateTime cutoff) {
+        jobPostingRepository.deleteCategoriesByDeadlineBefore(cutoff);
+        jobPostingRepository.deleteRegionsByDeadlineBefore(cutoff);
+        return jobPostingRepository.deleteAllByDeadlineBefore(cutoff);
+    }
+
     // 한 목록 안에 같은 번호가 또 나오면 첫 번째만 쓴다
     private Map<String, CollectedJobPosting> firstByExternalId(List<CollectedJobPosting> postings) {
         Map<String, CollectedJobPosting> postingsByExternalId = new LinkedHashMap<>();

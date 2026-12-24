@@ -3,11 +3,13 @@ package grep.teum.domain.job.repository;
 import grep.teum.domain.job.entity.JobPosting;
 import grep.teum.domain.job.enums.ExperienceLevel;
 import grep.teum.domain.job.enums.JobCategory;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
@@ -31,4 +33,24 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     @EntityGraph(attributePaths = {"regions"})
     List<JobPosting> findAllWithRegionsByIdIn(Collection<Long> ids);
+
+    // 벌크 DELETE에는 cascade가 걸리지 않는다. FK가 걸린 직군·지역을 먼저 지운다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from JobPostingCategory c
+            where c.jobPosting.id in (select p.id from JobPosting p where p.deadline < :cutoff)
+            """)
+    int deleteCategoriesByDeadlineBefore(LocalDateTime cutoff);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from JobPostingRegion c
+            where c.jobPosting.id in (select p.id from JobPosting p where p.deadline < :cutoff)
+            """)
+    int deleteRegionsByDeadlineBefore(LocalDateTime cutoff);
+
+    // 상시채용은 deadline이 NULL이라 비교에서 빠진다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from JobPosting p where p.deadline < :cutoff")
+    int deleteAllByDeadlineBefore(LocalDateTime cutoff);
 }
