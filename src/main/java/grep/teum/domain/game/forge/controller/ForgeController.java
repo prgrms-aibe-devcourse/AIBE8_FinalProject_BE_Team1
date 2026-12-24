@@ -142,6 +142,13 @@ public class ForgeController implements ForgeControllerDocs {
     }
 
     @Override
+    @PostMapping("/duels/friends/{memberId}")
+    public ResponseEntity<ForgeDuelResultResponse> duelWithFriend(
+            @AuthenticationPrincipal LoginMember loginMember, @PathVariable Long memberId) {
+        return ResponseEntity.ok(forgeDuelService.duelWithFriend(loginMember.memberId(), memberId));
+    }
+
+    @Override
     @GetMapping("/duels")
     public ResponseEntity<List<ForgeDuelResponse>> getMyDuels(@AuthenticationPrincipal LoginMember loginMember) {
         return ResponseEntity.ok(forgeDuelService.getMyDuels(loginMember.memberId()));

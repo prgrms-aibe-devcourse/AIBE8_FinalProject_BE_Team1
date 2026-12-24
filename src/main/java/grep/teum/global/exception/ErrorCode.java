@@ -48,6 +48,7 @@ public enum ErrorCode {
     FRIEND_CODE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "없는 코드입니다."),
     OWN_FRIEND_CODE_EXCEPTION(HttpStatus.BAD_REQUEST, "본인 코드입니다."),
     ALREADY_FRIEND_EXCEPTION(HttpStatus.CONFLICT, "이미 친구인 회원의 코드입니다."),
+    NOT_FRIEND_EXCEPTION(HttpStatus.FORBIDDEN, "친구가 아닌 회원입니다."),
     OMOK_GAME_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "오목 판을 찾을 수 없습니다."),
     OMOK_NOT_YOUR_TURN_EXCEPTION(HttpStatus.CONFLICT, "상대 차례입니다."),
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
@@ -68,6 +69,7 @@ public enum ErrorCode {
     FORGE_WEAPON_LOCKED_EXCEPTION(HttpStatus.CONFLICT, "잠근 무기는 팔 수 없습니다. 잠금을 풀고 다시 시도해 주세요."),
     FORGE_DUEL_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "오늘 결투 횟수를 다 썼습니다. 내일 다시 겨뤄 주세요."),
     FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "대표 무기가 없습니다. 무기고에서 대표 무기를 정해 주세요."),
+    FORGE_OPPONENT_NO_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "상대에게 대표 무기가 없어 겨룰 수 없습니다."),
     ARCADE_SCORE_OUT_OF_RANGE_EXCEPTION(HttpStatus.BAD_REQUEST, "그 게임에서 낼 수 없는 점수입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
