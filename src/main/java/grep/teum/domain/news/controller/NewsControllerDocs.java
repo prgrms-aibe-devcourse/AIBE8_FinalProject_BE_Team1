@@ -1,4 +1,4 @@
-package grep.teum.domain.news.controller.docs;
+package grep.teum.domain.news.controller;
 
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;

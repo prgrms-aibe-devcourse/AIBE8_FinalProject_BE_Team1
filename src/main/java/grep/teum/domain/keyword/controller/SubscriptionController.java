@@ -1,6 +1,5 @@
 package grep.teum.domain.keyword.controller;
 
-import grep.teum.domain.keyword.controller.docs.SubscriptionControllerDocs;
 import grep.teum.domain.keyword.dto.SubscribeResult;
 import grep.teum.domain.keyword.dto.request.SubscribeRequest;
 import grep.teum.domain.keyword.dto.response.MySubscriptionsResponse;

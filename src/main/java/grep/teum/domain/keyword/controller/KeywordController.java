@@ -1,6 +1,5 @@
 package grep.teum.domain.keyword.controller;
 
-import grep.teum.domain.keyword.controller.docs.KeywordControllerDocs;
 import grep.teum.domain.keyword.dto.response.KeywordFileResponse;
 import grep.teum.domain.keyword.service.KeywordService;
 import java.util.List;
