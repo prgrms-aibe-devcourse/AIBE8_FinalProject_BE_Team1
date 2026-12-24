@@ -2,10 +2,13 @@ package grep.teum.domain.collect.scheduler;
 
 import grep.teum.domain.collect.entity.CollectLog;
 import grep.teum.domain.collect.entity.Source;
+import grep.teum.domain.collect.enums.CollectStatus;
 import grep.teum.domain.collect.enums.TriggerType;
 import grep.teum.domain.collect.repository.CollectLogRepository;
 import grep.teum.domain.collect.repository.SourceRepository;
 import grep.teum.domain.collect.service.CollectService;
+import grep.teum.global.exception.ErrorCode;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -37,6 +40,19 @@ public class CollectScheduler {
     private final CollectService collectService;
     private final ExecutorService executor = Executors.newFixedThreadPool(
             THREAD_COUNT, Thread.ofPlatform().name("collect-", 0).factory());
+
+    // ApplicationReadyEvent보다 먼저 예약 수집이 시작될 수 있어 여기서 정리한다
+    // shortcut: 서버 한 대일 때만 맞다. 서버를 늘리면 다른 서버가 수집 중인 기록을 구분해야 한다
+    @PostConstruct
+    void failInterruptedCollects() {
+        List<CollectLog> interruptedLogs = collectLogRepository.findAllByStatus(CollectStatus.RUNNING);
+        LocalDateTime now = LocalDateTime.now(SEOUL);
+
+        for (CollectLog interruptedLog : interruptedLogs) {
+            interruptedLog.fail(ErrorCode.COLLECT_INTERRUPTED_EXCEPTION.getMessage(), now);
+        }
+        collectLogRepository.saveAll(interruptedLogs);
+    }
 
     @Scheduled(cron = "0 * * * * *")
     public void collectDueSources() {
