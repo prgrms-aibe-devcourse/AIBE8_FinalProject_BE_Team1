@@ -96,10 +96,11 @@ class ForgeFriendDuelServiceTest {
         assertThat(result.duel().opponentNickname()).isEqualTo("방어장인");
         assertThat(result.duel().dummy()).isFalse();
         assertThat(result.duel().defended()).isFalse();
-        assertThat(result.gold()).isEqualTo(5_000);
+        assertThat(result.rounds()).hasSize(ForgeRule.DUEL_ROUNDS);
+        assertThat(result.gold()).isEqualTo(10_000);
         assertThat(result.remainingDuels()).isEqualTo(ForgeRule.DUEL_LIMIT_PER_DAY - 1);
         ForgeProfileResponse friendProfile = forgeProfileService.getProfile(friend.getId());
-        assertThat(friendProfile.gold()).isEqualTo(1_000);
+        assertThat(friendProfile.gold()).isEqualTo(2_000);
         assertThat(friendProfile.duelLosses()).isEqualTo(1);
         assertThat(friendProfile.remainingDuels()).isEqualTo(ForgeRule.DUEL_LIMIT_PER_DAY);
     }
@@ -120,7 +121,7 @@ class ForgeFriendDuelServiceTest {
         assertThat(friends.opponentPower()).isEqualTo(ForgeRule.power(Rarity.EPIC, 15));
         assertThat(friends.myScore()).isEqualByComparingTo(mine.opponentScore());
         assertThat(friends.opponentScore()).isEqualByComparingTo(mine.myScore());
-        assertThat(friends.rewardGold()).isEqualTo(1_000);
+        assertThat(friends.rewardGold()).isEqualTo(2_000);
     }
 
     @Test
@@ -130,9 +131,9 @@ class ForgeFriendDuelServiceTest {
 
         ForgeDuelResultResponse result = forgeDuelService.duelWithFriend(me.getId(), friend.getId());
 
-        assertThat(result.duel().rewardGold()).isEqualTo(1_000);
-        // 3단계 넘게 약한 상대를 이겨 +15 승 보상 1,500,000의 30%
-        assertThat(forgeProfileService.getProfile(friend.getId()).gold()).isEqualTo(450_000);
+        assertThat(result.duel().rewardGold()).isEqualTo(2_000);
+        // 3단계 넘게 약한 상대를 이겨 +15 승 보상 3,000,000의 30%
+        assertThat(forgeProfileService.getProfile(friend.getId()).gold()).isEqualTo(900_000);
     }
 
     @Test
@@ -177,7 +178,7 @@ class ForgeFriendDuelServiceTest {
         forgeDuelService.duelWithFriend(another.getId(), friend.getId());
 
         ForgeProfileResponse friendProfile = forgeProfileService.getProfile(friend.getId());
-        assertThat(friendProfile.gold()).isEqualTo(10 * 3_500);
+        assertThat(friendProfile.gold()).isEqualTo(10 * 7_000);
         assertThat(friendProfile.duelDraws()).isEqualTo(11);
         assertThat(forgeDuelService.getMyDuels(friend.getId()).getFirst().rewardGold())
                 .isZero();

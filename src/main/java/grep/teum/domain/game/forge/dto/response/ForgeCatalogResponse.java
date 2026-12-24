@@ -50,7 +50,7 @@ public record ForgeCatalogResponse(
 
     public record Step(int level, long cost, int success, int keep, int down, int destroy, int jump) {}
 
-    // luckPercent: 점수에 곱하는 운의 폭(±%). rewards: fromLevel 단계부터 받는 기본 보상
+    // luckPercent: 타격 한 번에 곱하는 운의 폭(±%). rewards: fromLevel 단계부터 받는 기본 보상
     public record DuelRule(
             int limitPerDay,
             int defenseRewardLimitPerDay,

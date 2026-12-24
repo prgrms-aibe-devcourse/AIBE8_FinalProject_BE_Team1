@@ -3,6 +3,7 @@ package grep.teum.domain.game.forge.service;
 import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.game.forge.dto.response.ForgeDuelResponse;
 import grep.teum.domain.game.forge.dto.response.ForgeDuelResultResponse;
+import grep.teum.domain.game.forge.dto.response.ForgeDuelResultResponse.DuelRound;
 import grep.teum.domain.game.forge.entity.Duel;
 import grep.teum.domain.game.forge.entity.Duel.Fighter;
 import grep.teum.domain.game.forge.entity.ForgeProfile;
@@ -21,7 +22,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,8 +50,8 @@ public class ForgeDuelService {
     private final FriendService friendService;
     private final MemberService memberService;
 
-    // 더미와 결투: 더미는 내 대표 무기의 원래 전투력이다. 나는 계정 보너스만큼 더 세서, 보너스가 없으면 승률이 약 50%이고
-    // 보너스가 쌓일수록 잘 이긴다. 보상 배수는 무기끼리의 단계 차이로 정하므로 보너스가 있어도 줄지 않는다
+    // 더미와 결투: 더미는 내 대표 무기와 같은 무기로 싸우되 실력이 조금 낮고, 나는 계정 보너스만큼 더 세다.
+    // 보상 배수는 무기끼리의 단계 차이로 정하므로 더미가 약하거나 보너스가 있어도 줄지 않는다
     @ForgeTransactional
     public ForgeDuelResultResponse duelWithDummy(Long memberId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
@@ -59,17 +62,22 @@ public class ForgeDuelService {
 
         int power = weapon.getPower();
         int myPower = ForgeRule.boostedPower(power, profile.getPowerBonus());
-        BigDecimal myScore = rollScore(myPower);
-        BigDecimal dummyScore = rollScore(power);
+        int dummyPower = ForgeRule.dummyPower(power);
+        List<DuelRound> rounds = fight(myPower, dummyPower);
+        BigDecimal myScore = averageOf(rounds, DuelRound::myHit);
+        BigDecimal dummyScore = averageOf(rounds, DuelRound::opponentHit);
         DuelResult result = judge(myScore, dummyScore);
         long reward = ForgeRule.duelReward(weapon.getLevel(), result, power, power);
         profile.earnGold(reward);
         profile.recordDuel(result);
 
-        Duel duel =
-                duelRepository.save(Duel.againstDummy(memberId, weapon, myPower, myScore, dummyScore, result, reward));
+        Duel duel = duelRepository.save(
+                Duel.againstDummy(new Fighter(weapon, myPower, myScore, reward), dummyPower, dummyScore, result));
         return new ForgeDuelResultResponse(
-                forgeDuelMapper.toResponse(duel, memberId, null), profile.getGold(), profile.remainingDuels(today));
+                forgeDuelMapper.toResponse(duel, memberId, null),
+                rounds,
+                profile.getGold(),
+                profile.remainingDuels(today));
     }
 
     // 친구와 결투: 상대가 접속해 있지 않아도 대표 무기끼리 바로 겨루고, 두 사람 모두 자기 무기 단계 기준으로 보상을 받는다.
@@ -95,8 +103,9 @@ public class ForgeDuelService {
 
         int myPower = ForgeRule.boostedPower(weapon.getPower(), profile.getPowerBonus());
         int friendPower = ForgeRule.boostedPower(friendWeapon.getPower(), friendProfile.getPowerBonus());
-        BigDecimal myScore = rollScore(myPower);
-        BigDecimal friendScore = rollScore(friendPower);
+        List<DuelRound> rounds = fight(myPower, friendPower);
+        BigDecimal myScore = averageOf(rounds, DuelRound::myHit);
+        BigDecimal friendScore = averageOf(rounds, DuelRound::opponentHit);
         DuelResult result = judge(myScore, friendScore);
 
         long reward = ForgeRule.duelReward(weapon.getLevel(), result, weapon.getPower(), friendWeapon.getPower());
@@ -114,6 +123,7 @@ public class ForgeDuelService {
                 result));
         return new ForgeDuelResultResponse(
                 forgeDuelMapper.toResponse(duel, memberId, friendNickname),
+                rounds,
                 profile.getGold(),
                 profile.remainingDuels(today));
     }
@@ -145,7 +155,18 @@ public class ForgeDuelService {
                 .filter(Weapon::isActive);
     }
 
-    private BigDecimal rollScore(int power) {
+    private List<DuelRound> fight(int myPower, int opponentPower) {
+        return IntStream.range(0, ForgeRule.DUEL_ROUNDS)
+                .mapToObj(round -> new DuelRound(rollHit(myPower), rollHit(opponentPower)))
+                .toList();
+    }
+
+    private BigDecimal averageOf(List<DuelRound> rounds, Function<DuelRound, BigDecimal> hit) {
+        BigDecimal total = rounds.stream().map(hit).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return total.divide(BigDecimal.valueOf(rounds.size()), SCORE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal rollHit(int power) {
         return BigDecimal.valueOf(power * forgeDice.rollDuelLuck()).setScale(SCORE_SCALE, RoundingMode.HALF_UP);
     }
 
