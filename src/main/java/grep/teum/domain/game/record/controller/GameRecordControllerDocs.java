@@ -1,11 +1,13 @@
 package grep.teum.domain.game.record.controller;
 
+import grep.teum.domain.game.record.dto.response.FriendOmokRecordResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
 import grep.teum.domain.game.record.dto.response.OmokRankingResponse;
 import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.constraints.PositiveOrZero;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 /**
@@ -22,6 +24,12 @@ public interface GameRecordControllerDocs {
                     + "점수는 1000점에서 시작해 승 +20, 패 -15(0 밑으로 안 내려감), 무 0. "
                     + "티어: INTERN ~999, JUNIOR 1000~, MID 1200~, SENIOR 1400~, STAFF 1600~, PRINCIPAL 1800~")
     ResponseEntity<MyGameRecordResponse> getMyRecord(LoginMember loginMember);
+
+    @Operation(
+            summary = "친구와의 오목 상대 전적",
+            description =
+                    "친구 대국을 한 번이라도 둔 상대마다 승·패·무(나 기준). 둔 적 없는 친구는 목록에 없다. " + "친구 대국은 점수·전체 전적·랭킹·최근 5판에 들어가지 않는다")
+    ResponseEntity<List<FriendOmokRecordResponse>> getFriendRecords(LoginMember loginMember);
 
     @Operation(
             summary = "오목 랭킹",

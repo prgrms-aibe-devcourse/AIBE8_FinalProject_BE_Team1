@@ -10,12 +10,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.game.omok.controller.OmokBoardPublisher;
 import grep.teum.domain.game.omok.controller.OmokSocketSender;
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
+import grep.teum.domain.game.omok.repository.OmokInviteRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokAi;
@@ -23,6 +25,7 @@ import grep.teum.domain.game.omok.service.OmokBattleService;
 import grep.teum.domain.game.omok.service.OmokGame;
 import grep.teum.domain.game.omok.service.OmokMatchService;
 import grep.teum.domain.game.record.service.GameRecordService;
+import grep.teum.domain.member.service.MemberService;
 import java.io.IOException;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -37,8 +40,14 @@ class OmokTimeoutSchedulerTest {
     private final OmokSessionRepository omokSessionRepository = new OmokSessionRepository();
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final GameRecordService gameRecordService = mock(GameRecordService.class);
-    private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
+    private final OmokMatchService omokMatchService = new OmokMatchService(
+            omokGameRepository,
+            new OmokMatchRepository(),
+            new OmokInviteRepository(),
+            new OmokSessionRepository(),
+            mock(GameRecordService.class),
+            mock(FriendService.class),
+            mock(MemberService.class));
     private final OmokBattleService omokBattleService =
             new OmokBattleService(omokGameRepository, new OmokMapper(), gameRecordService, new OmokAi());
     private final OmokTimeoutScheduler scheduler = new OmokTimeoutScheduler(

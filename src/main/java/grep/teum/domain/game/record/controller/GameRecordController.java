@@ -1,9 +1,11 @@
 package grep.teum.domain.game.record.controller;
 
+import grep.teum.domain.game.record.dto.response.FriendOmokRecordResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
 import grep.teum.domain.game.record.dto.response.OmokRankingResponse;
 import grep.teum.domain.game.record.service.GameRecordService;
 import grep.teum.global.security.LoginMember;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +25,13 @@ public class GameRecordController implements GameRecordControllerDocs {
     @GetMapping("/me")
     public ResponseEntity<MyGameRecordResponse> getMyRecord(@AuthenticationPrincipal LoginMember loginMember) {
         return ResponseEntity.ok(gameRecordService.getMyRecord(loginMember.memberId()));
+    }
+
+    @Override
+    @GetMapping("/friends")
+    public ResponseEntity<List<FriendOmokRecordResponse>> getFriendRecords(
+            @AuthenticationPrincipal LoginMember loginMember) {
+        return ResponseEntity.ok(gameRecordService.getFriendRecords(loginMember.memberId()));
     }
 
     @Override
