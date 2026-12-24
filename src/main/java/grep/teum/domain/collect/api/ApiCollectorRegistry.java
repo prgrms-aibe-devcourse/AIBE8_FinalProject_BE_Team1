@@ -8,9 +8,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
-/**
- * 등록된 ApiCollector 구현을 collectorKey로 찾는다.
- */
 @Component
 public class ApiCollectorRegistry {
 
