@@ -84,18 +84,6 @@ class CollectLogServiceTest {
     }
 
     @Test
-    void 없는_수집기_키이면_빈_값을_돌려준다() {
-        // given
-        String collectorKey = newCollectorKey();
-
-        // when
-        Optional<LocalDateTime> startedAt = collectLogService.findLastSuccessStartedAt(collectorKey);
-
-        // then
-        assertThat(startedAt).isEmpty();
-    }
-
-    @Test
     void 마지막_수집이_실패했어도_마지막_성공_시각을_함께_돌려준다() {
         // given
         Source source = saveSource();

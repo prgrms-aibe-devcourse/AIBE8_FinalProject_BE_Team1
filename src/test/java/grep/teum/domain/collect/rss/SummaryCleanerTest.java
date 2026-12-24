@@ -103,18 +103,6 @@ class SummaryCleanerTest {
     }
 
     @Test
-    void 요약이_null이면_본문으로_요약을_만든다() {
-        // given
-        String content = "<p>아톰 본문</p>";
-
-        // when
-        String result = SummaryCleaner.clean(null, content, 150);
-
-        // then
-        assertThat(result).isEqualTo("아톰 본문");
-    }
-
-    @Test
     void 요약과_본문이_모두_비면_null을_돌려준다() {
         // given
         String summary = "…";

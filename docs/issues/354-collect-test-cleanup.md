@@ -4,7 +4,7 @@
 
 ## 한 줄 요약
 
-공통 수집에서 겹치는 테스트 9개를 지우고 입력값만 다른 테스트를 합쳤다.
+공통 수집에서 겹치는 테스트 11개를 지우고 입력값만 다른 테스트를 합쳤다.
 
 ## 지운 테스트
 
@@ -19,6 +19,8 @@
 | ArticleServiceTest | 모든 ID가 없으면 빈 목록 | 없는 ID를 빼는 테스트가 확인한다. |
 | ArticleServiceTest | 같은 링크가 있으면 true | 다른 출처의 같은 링크 테스트가 확인한다. |
 | CollectSchedulerTest | 수집 시각인 출처가 없는 경우 | 시각이 된 출처만 수집하는 테스트가 확인한다. |
+| SummaryCleanerTest | 요약이 null이면 본문으로 요약 | 요약이 말줄임표뿐인 테스트가 본문으로 넘어가는 동작을 확인한다. |
+| CollectLogServiceTest | 없는 수집기 키이면 빈 값 | 성공 기록이 없는 테스트가 조회 결과가 없는 경우를 확인한다. |
 
 ## 합친 테스트
 
@@ -29,6 +31,7 @@
 | SourceAdminControllerTest | 수집 상태와 기록 조회의 401 2개 |
 | SourceServiceTest | 이름이 null인 경우와 공백인 경우 |
 | ArticleServiceInputTest | size가 1보다 작은 경우와 100보다 큰 경우 |
+| ValidCronValidatorTest | 자리 수가 틀린 경우와 범위를 넘은 경우와 매크로인 경우 |
 
 확인하는 입력값은 줄이지 않았다.
 
