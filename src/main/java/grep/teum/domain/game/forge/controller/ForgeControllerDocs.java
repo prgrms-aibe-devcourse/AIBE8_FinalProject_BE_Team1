@@ -98,8 +98,9 @@ public interface ForgeControllerDocs {
 
     @Operation(
             summary = "결투 (더미)",
-            description = "내 대표 무기와 같은 전투력의 더미와 겨룬다. 나는 계정 전투력 보너스를 더한다. "
-                    + "점수 = 전투력 × 운(0.95~1.05), 소수점 둘째 자리까지 비교해 같으면 무승부. "
+            description = "내 대표 무기와 같은 무기를 든 더미(전투력 94%)와 겨룬다. 나는 계정 전투력 보너스를 더한다. "
+                    + "5번 치고받아 타격(전투력 × 운 0.9~1.1)의 평균이 점수고, 소수점 둘째 자리까지 비교해 같으면 무승부. "
+                    + "rounds에 타격을 순서대로 준다. "
                     + "보상은 내 대표 무기 단계 기준. 하루 10번(한국 자정 기준, 친구 결투와 합쳐서), 넘으면 409 FORGE_DUEL_LIMIT_EXCEPTION. "
                     + "대표 무기가 없으면 409 FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION")
     ResponseEntity<ForgeDuelResultResponse> duel(LoginMember loginMember);
