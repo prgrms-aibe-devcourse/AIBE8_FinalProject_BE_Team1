@@ -15,7 +15,7 @@
 | 영역 | 하는 일 | 패키지 | 담당 |
 | --- | --- | --- | --- |
 | 회원·인증 | 이메일 가입·로그인, JWT(Access 15분 / Refresh 14일, HttpOnly 쿠키), 구글 로그인, 탈퇴(2주 유예) | `member` | 영서 |
-| 친구·신고·커뮤니티·게임 | 친구 코드로 친구 추가, 신고·제재, 자유게시판, 미니게임 기록 | `friend`, `report`, `community`, `game` | 영서 |
+| 친구·차단·신고·커뮤니티·게임 | 친구 코드로 친구 추가, 회원 차단, 신고·제재, 자유게시판, 미니게임 기록 | `friend`, `block`, `report`, `community`, `game` | 영서 |
 | 공통 수집 | 출처 목록에 등록한 RSS·Atom 피드를 주기마다 가져와 정제하고 중복을 거름, 수집할 때마다 실행 결과를 수집 기록으로 남김 | `collect` | 현정 |
 | 기술 블로그 | 기술 블로그 9곳의 글을 회사별 목록으로 | `blog` | 현정 |
 | 뉴스 | 이투데이·TechCrunch(RSS)와 NewsData.io 수집, 카테고리·태그 지정, 같은 사건 묶기, 카테고리 목록 | `news` | 태민 |
@@ -81,7 +81,7 @@ grep.teum
 │   ├── exception/   ErrorCode, BusinessException, GlobalExceptionHandler
 │   └── entity/      BaseEntity (생성·수정 시각)
 └── domain/     도메인별 코드 (엔티티 하나당 패키지 하나, DTO만 dto/, 파일이 많으면 기능별 하위 패키지)
-    └── member, friend, report, community, game, collect, blog, news, keyword, techfeed, job
+    └── member, friend, block, report, community, game, collect, blog, news, keyword, techfeed, job
 ```
 
 - 다른 도메인의 데이터는 그 도메인 Service 메서드로만 가져옵니다. (예: 회원은 `memberService.getMember()`)
