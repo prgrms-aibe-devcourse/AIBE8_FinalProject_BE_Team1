@@ -24,7 +24,8 @@ public final class SummaryCleaner {
 
         String text = Jsoup.parse(html).text().strip();
         text = WORDPRESS_FOOTER.matcher(text).replaceFirst("");
-        text = cut(text, maxLength == null ? COLUMN_MAX_LENGTH : Math.min(maxLength, COLUMN_MAX_LENGTH));
+        int limit = maxLength == null ? COLUMN_MAX_LENGTH : Math.min(maxLength, COLUMN_MAX_LENGTH);
+        text = cut(text, limit);
 
         if (text.isEmpty() || text.equals(ELLIPSIS)) return null;
 

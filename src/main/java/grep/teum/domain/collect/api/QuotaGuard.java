@@ -10,16 +10,14 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
-/**
- * API 출처의 호출 수를 Redis로 세고 한도를 넘으면 막는다. 수집기는 API를 부르기 전마다 tryAcquire를 부른다.
- * 하루 한도는 source.daily_limit, 짧은 시간 한도(예: NewsData 15분 30번)는 수집기가 값을 넘긴다.
- */
 @Component
 @RequiredArgsConstructor
 public class QuotaGuard {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final long NO_LIMIT = -1;
+    private static final long DAILY_LIMIT_CODE = 1;
+    private static final long RATE_LIMIT_CODE = 2;
 
     // 두 한도를 확인하고 둘 다 통과할 때만 두 카운터를 올린다. 한 스크립트라 동시에 불러도 한도를 넘지 않는다
     // 반환: {0} 허락 · {1} 하루 한도 · {2, 남은 ms} 짧은 시간 한도
@@ -46,17 +44,14 @@ public class QuotaGuard {
 
     private final StringRedisTemplate redisTemplate;
 
-    // 하루 한도만 있는 출처
     public QuotaDecision tryAcquire(ApiCollectContext context) {
         return tryAcquire(context.sourceId(), context.dailyLimit(), NO_LIMIT, Duration.ZERO);
     }
 
-    // 하루 한도와 짧은 시간 한도가 함께 있는 출처
     public QuotaDecision tryAcquire(ApiCollectContext context, int rateLimit, Duration ratePeriod) {
         return tryAcquire(context.sourceId(), context.dailyLimit(), rateLimit, ratePeriod);
     }
 
-    // 오늘 호출 수. 실행 시작과 끝의 차이로 collect_log.call_count를 계산한다
     public int todayCount(Long sourceId) {
         String count = redisTemplate.opsForValue().get(dailyKey(sourceId, LocalDate.now(SEOUL)));
         return count == null ? 0 : Integer.parseInt(count);
@@ -74,10 +69,10 @@ public class QuotaGuard {
                 String.valueOf(ratePeriod.toMillis()));
 
         long code = (Long) result.get(0);
-        if (code == 1) {
+        if (code == DAILY_LIMIT_CODE) {
             return new QuotaDecision(QuotaStatus.DAILY_LIMIT_EXCEEDED, tomorrow);
         }
-        if (code == 2) {
+        if (code == RATE_LIMIT_CODE) {
             long remainingMillis = (Long) result.get(1);
             return new QuotaDecision(QuotaStatus.RATE_LIMIT_EXCEEDED, now.plus(Duration.ofMillis(remainingMillis)));
         }

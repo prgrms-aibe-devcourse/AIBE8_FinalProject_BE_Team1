@@ -1,6 +1,7 @@
 package grep.teum.domain.collect.service;
 
 import grep.teum.domain.collect.api.ApiCollectContext;
+import grep.teum.domain.collect.api.ApiCollector;
 import grep.teum.domain.collect.api.ApiCollectorRegistry;
 import grep.teum.domain.collect.api.QuotaGuard;
 import grep.teum.domain.collect.dto.CollectCompletedEvent;
@@ -46,9 +47,11 @@ public class CollectService {
                 .findById(sourceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
         if (!source.isEnabled()) throw new BusinessException(ErrorCode.SOURCE_DISABLED_EXCEPTION);
-        if (!runningSourceIds.add(sourceId))
-            return collectLogRepository.save(CollectLog.locked(
-                    sourceId, triggerType, ErrorCode.COLLECT_LOCKED_EXCEPTION.getMessage(), LocalDateTime.now(SEOUL)));
+        if (!runningSourceIds.add(sourceId)) {
+            CollectLog lockedLog = CollectLog.locked(
+                    sourceId, triggerType, ErrorCode.COLLECT_LOCKED_EXCEPTION.getMessage(), LocalDateTime.now(SEOUL));
+            return collectLogRepository.save(lockedLog);
+        }
 
         try {
             return run(source, triggerType);
@@ -76,8 +79,9 @@ public class CollectService {
             collectLog.fail(e.getClass().getSimpleName(), LocalDateTime.now(SEOUL));
         }
         CollectLog finished = collectLogRepository.save(collectLog);
-        if (source.getFormat() != SourceFormat.API)
+        if (source.getFormat() != SourceFormat.API) {
             eventPublisher.publishEvent(new CollectCompletedEvent(sourceId, List.copyOf(newArticleIds)));
+        }
         return finished;
     }
 
@@ -87,10 +91,12 @@ public class CollectService {
         try {
             ApiCollectContext context =
                     new ApiCollectContext(source.getId(), collectLog.getId(), source.getUrl(), source.getDailyLimit());
-            return apiCollectorRegistry.get(source.getCollectorKey()).collect(context);
+            ApiCollector collector = apiCollectorRegistry.get(source.getCollectorKey());
+            return collector.collect(context);
         } finally {
             int after = quotaGuard.todayCount(source.getId());
-            if (startDate.equals(LocalDate.now(SEOUL))) collectLog.recordCallCount(after - before);
+            boolean sameDay = startDate.equals(LocalDate.now(SEOUL));
+            if (sameDay) collectLog.recordCallCount(after - before);
         }
     }
 }

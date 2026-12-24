@@ -23,13 +23,15 @@ public class TechBlogController implements TechBlogControllerDocs {
     @Override
     @GetMapping
     public ResponseEntity<List<TechBlogCompanyResponse>> getCompanies() {
-        return ResponseEntity.ok(techBlogService.getCompanies());
+        List<TechBlogCompanyResponse> responses = techBlogService.getCompanies();
+        return ResponseEntity.ok(responses);
     }
 
     @Override
     @GetMapping("/{sourceId}/articles")
     public ResponseEntity<CursorResponse<TechBlogArticleResponse>> getArticles(
             @PathVariable Long sourceId, @RequestParam(required = false) String cursor) {
-        return ResponseEntity.ok(techBlogService.getArticles(sourceId, cursor));
+        CursorResponse<TechBlogArticleResponse> response = techBlogService.getArticles(sourceId, cursor);
+        return ResponseEntity.ok(response);
     }
 }

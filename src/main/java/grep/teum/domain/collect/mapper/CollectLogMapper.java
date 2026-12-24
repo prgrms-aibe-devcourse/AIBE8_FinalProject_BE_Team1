@@ -12,6 +12,8 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface CollectLogMapper {
 
+    CollectLogResponse toResponse(CollectLog collectLog);
+
     List<CollectLogResponse> toResponseList(List<CollectLog> collectLogs);
 
     @Mapping(target = "sourceId", source = "source.id")

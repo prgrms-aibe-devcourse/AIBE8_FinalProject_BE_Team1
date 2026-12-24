@@ -24,11 +24,6 @@ public class RssCollector {
     private final RssReader rssReader;
     private final ArticleService articleService;
 
-    private static ArticleSaveRequest toRequest(Long sourceId, FeedItem item, String summary) {
-        LocalDateTime publishedAt = item.publishedAt() != null ? item.publishedAt() : LocalDateTime.now(SEOUL);
-        return new ArticleSaveRequest(sourceId, item.guid(), item.title(), summary, item.link(), publishedAt);
-    }
-
     public CollectResult collect(Source source, List<Long> newArticleIds) {
         List<FeedItem> items = rssReader.read(source.getUrl());
         Set<String> savedGuids = findSavedGuids(source.getId(), items);
@@ -41,8 +36,10 @@ public class RssCollector {
                 continue;
             }
             String summary = SummaryCleaner.clean(item.summary(), item.content(), source.getSummaryMaxLength());
+            ArticleSaveRequest request = toRequest(source.getId(), item, summary);
             try {
-                newArticleIds.add(articleService.saveWithoutDuplicateCheck(toRequest(source.getId(), item, summary)));
+                Long articleId = articleService.saveWithoutDuplicateCheck(request);
+                newArticleIds.add(articleId);
                 saved++;
             } catch (BusinessException e) {
                 if (e.getErrorCode() != ErrorCode.INVALID_INPUT_EXCEPTION) throw e;
@@ -60,5 +57,10 @@ public class RssCollector {
         List<String> guids =
                 items.stream().map(FeedItem::guid).filter(Objects::nonNull).toList();
         return articleService.findSavedGuids(sourceId, guids);
+    }
+
+    private ArticleSaveRequest toRequest(Long sourceId, FeedItem item, String summary) {
+        LocalDateTime publishedAt = item.publishedAt() != null ? item.publishedAt() : LocalDateTime.now(SEOUL);
+        return new ArticleSaveRequest(sourceId, item.guid(), item.title(), summary, item.link(), publishedAt);
     }
 }
