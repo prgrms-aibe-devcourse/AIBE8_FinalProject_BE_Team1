@@ -1,4 +1,4 @@
-package grep.teum.domain.news.dto;
+package grep.teum.domain.news.dto.newsdata;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import grep.teum.domain.news.enums.NewsFeed;

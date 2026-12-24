@@ -1,7 +1,7 @@
 package grep.teum.domain.news.service.newsdata;
 
-import grep.teum.domain.news.dto.NewsDataQuery;
-import grep.teum.domain.news.dto.NewsDataResponse;
+import grep.teum.domain.news.dto.newsdata.NewsDataQuery;
+import grep.teum.domain.news.dto.newsdata.NewsDataResponse;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.LocalDateTime;

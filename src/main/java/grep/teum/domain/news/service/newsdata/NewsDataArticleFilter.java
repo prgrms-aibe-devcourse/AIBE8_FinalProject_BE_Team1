@@ -2,7 +2,7 @@ package grep.teum.domain.news.service.newsdata;
 
 import static grep.teum.domain.news.enums.NewsDataSkipReason.*;
 
-import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
 import grep.teum.domain.news.enums.NewsDataSkipReason;
 import grep.teum.domain.news.enums.NewsFeed;
 import grep.teum.global.exception.BusinessException;

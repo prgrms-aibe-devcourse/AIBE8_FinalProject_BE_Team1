@@ -1,7 +1,7 @@
 package grep.teum.domain.news.service.newsdata;
 
 import grep.teum.domain.collect.service.ArticleService;
-import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
 import grep.teum.domain.news.mapper.NewsMapper;
 import grep.teum.domain.news.service.NewsArticleService;
 import java.util.Optional;

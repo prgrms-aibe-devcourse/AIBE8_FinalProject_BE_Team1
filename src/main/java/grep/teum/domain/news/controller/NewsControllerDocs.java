@@ -1,6 +1,7 @@
-package grep.teum.domain.news.controller.docs;
+package grep.teum.domain.news.controller;
 
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
+import grep.teum.domain.news.dto.response.NewsDataCollectDetailResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.dto.response.NewsSubscribedBlockResponse;
 import grep.teum.domain.news.enums.Block;
@@ -48,4 +49,11 @@ public interface NewsControllerDocs {
             LoginMember loginMember,
             @Parameter(description = "구독한 키워드 id (블록 API의 keywordId)") Long keywordId,
             @Parameter(description = "첫 페이지는 비운다. 다음 페이지는 응답의 nextCursor") String cursor);
+
+    @Operation(
+            summary = "NewsData.io 카테고리별 수집 기록 조회",
+            description = "NewsData.io 수집이 카테고리마다 남긴 기록을 최신순으로 50건까지 준다. "
+                    + "ADMIN만 쓸 수 있고 다른 회원은 403 FORBIDDEN_EXCEPTION이고 로그인하지 않으면 401 UNAUTHORIZED_EXCEPTION. "
+                    + "기록이 없으면 빈 배열이다")
+    ResponseEntity<List<NewsDataCollectDetailResponse>> getCollectDetails();
 }

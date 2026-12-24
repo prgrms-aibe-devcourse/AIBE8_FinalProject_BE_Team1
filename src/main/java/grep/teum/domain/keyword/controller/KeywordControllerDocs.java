@@ -1,4 +1,4 @@
-package grep.teum.domain.keyword.controller.docs;
+package grep.teum.domain.keyword.controller;
 
 import grep.teum.domain.keyword.dto.response.KeywordFileResponse;
 import io.swagger.v3.oas.annotations.Operation;
