@@ -157,6 +157,40 @@ class JobPostingServiceTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void 마감이_지난_공고만_직군_지역과_함께_지운다() {
+        // 로컬 DB에 있던 공고가 개수에 섞이지 않게 먼 과거를 기준으로 삼는다
+        LocalDateTime cutoff = LocalDateTime.of(2000, 1, 1, 4, 0);
+        jobPostingService.createOrUpdatePostings(
+                SARAMIN_SOURCE_ID,
+                List.of(
+                        posting("expired", cutoff.minusSeconds(1)),
+                        posting("at-cutoff", cutoff),
+                        posting("always-open", null)));
+        flushAndClear();
+        Long expiredId = getPosting(SARAMIN_SOURCE_ID, "expired").getId();
+
+        int deleted = jobPostingService.deleteExpiredPostings(cutoff);
+
+        assertThat(deleted).isEqualTo(1);
+        assertThat(jobPostingRepository.findAllBySourceIdAndExternalIdIn(
+                        SARAMIN_SOURCE_ID, List.of("expired", "at-cutoff", "always-open")))
+                .extracting(JobPosting::getExternalId)
+                .containsExactlyInAnyOrder("at-cutoff", "always-open");
+        assertThat(countChildren("JobPostingCategory", expiredId)).isZero();
+        assertThat(countChildren("JobPostingRegion", expiredId)).isZero();
+        JobPosting kept = getPosting(SARAMIN_SOURCE_ID, "at-cutoff");
+        assertThat(kept.getCategoryValues()).isNotEmpty();
+        assertThat(kept.getRegionValues()).isNotEmpty();
+    }
+
+    private Long countChildren(String entityName, Long postingId) {
+        return entityManager
+                .createQuery("select count(c) from " + entityName + " c where c.jobPosting.id = :id", Long.class)
+                .setParameter("id", postingId)
+                .getSingleResult();
+    }
+
     private CollectedJobPosting posting(String externalId, LocalDateTime deadline) {
         return posting(externalId, deadline, Set.of(JobCategory.BACKEND), Set.of(JobRegion.SEOUL));
     }

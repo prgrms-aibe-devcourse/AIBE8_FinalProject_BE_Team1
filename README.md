@@ -20,7 +20,7 @@
 | 기술 블로그 | 기술 블로그 9곳의 글을 회사별 목록으로 | `blog` | 현정 |
 | 뉴스 | 이투데이·TechCrunch(RSS)와 NewsData.io 수집, 카테고리·태그 지정, 같은 사건 묶기, 카테고리 목록 | `news` | 태민 |
 | 키워드 | 키워드 검색, 구독·해제, 구독한 기사 모아 보기 | `keyword` | 태민 |
-| 테크 피드 | GeekNews(RSS)·Hacker News(공식 API) 수집과 목록 | `techfeed` | 지웅 |
+| 테크 피드 | GeekNews(Atom)·Hacker News(공식 API) 수집과 목록 | `techfeed` | 지웅 |
 | 채용공고 | 사람인 API로 백엔드·프론트엔드·클라우드·DevOps 공고 수집, 마감 공고 정리 | `job` | 지웅 |
 
 ```
@@ -37,7 +37,7 @@
 | TechCrunch | RSS | 제목·요약을 고치지 않음, 출처 표시·원문 링크 |
 | NewsData.io | API (무료 플랜) | 하루 두 번 수집, 하루 200크레딧. "Powered by NewsData.io API" 표시 |
 | 기술 블로그 9곳 | RSS·Atom | 회사 이름·원문 링크 표시, 요청이 오면 출처를 끄고 글 삭제 |
-| GeekNews | RSS | 요약 사용 허락 받음 |
+| GeekNews | Atom | 요약 사용 허락 받음 |
 | Hacker News | 공식 API | 원문·토론 링크 |
 | 사람인 | API | 사람인 하루 500건, "Powered by 취업 사람인" 표시 |
 
