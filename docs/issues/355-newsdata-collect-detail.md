@@ -16,6 +16,7 @@ NewsData.io 수집이 카테고리 하나를 끝낼 때마다 결과를 한 줄�
 | 바뀐 것 | `NewsDataCategoryResult`: 버린 기사를 중복과 제외로 나눠 세는 `duplicateCount()`, `skippedCount()` |
 | 바뀐 것 | `NewsDataCollector`: 카테고리가 끝날 때마다 기록을 저장하고, 회차 합계도 위 두 메서드로 센다 |
 | 옮긴 것 | news와 keyword의 `~ControllerDocs`를 `controller/docs`에서 `controller` 패키지로. 내용은 그대로이고 커밋이 따로 있다 |
+| 옮긴 것 | NewsData.io DTO 5개(`NewsDataArticle`, `NewsDataResponse`, `NewsDataQuery`, `NewsDataCategoryResult`, `NewsDataNewsItem`)를 `news/dto`에서 `news/dto/newsdata`로. 내용은 그대로이고 커밋이 따로 있다 |
 
 ## 흐름
 
