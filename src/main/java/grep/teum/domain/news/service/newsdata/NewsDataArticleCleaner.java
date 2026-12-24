@@ -1,7 +1,7 @@
 package grep.teum.domain.news.service.newsdata;
 
 import grep.teum.domain.collect.rss.SummaryCleaner;
-import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
 import org.jsoup.Jsoup;
 import org.springframework.stereotype.Component;
 

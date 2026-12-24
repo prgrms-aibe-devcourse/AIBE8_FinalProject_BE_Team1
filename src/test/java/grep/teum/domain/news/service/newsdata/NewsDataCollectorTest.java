@@ -8,20 +8,22 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.dto.CollectResult;
 import grep.teum.domain.collect.service.ArticleService;
 import grep.teum.domain.collect.service.CollectLogService;
 import grep.teum.domain.keyword.service.KeywordService;
-import grep.teum.domain.news.dto.NewsDataArticle;
-import grep.teum.domain.news.dto.NewsDataCategoryResult;
-import grep.teum.domain.news.dto.NewsDataQuery;
-import grep.teum.domain.news.dto.NewsDataResponse;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataCategoryResult;
+import grep.teum.domain.news.dto.newsdata.NewsDataQuery;
+import grep.teum.domain.news.dto.newsdata.NewsDataResponse;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsDataSkipReason;
@@ -72,6 +74,7 @@ class NewsDataCollectorTest {
     private final ArticleService articleService = mock(ArticleService.class);
     private final NewsListCache newsListCache = mock(NewsListCache.class);
     private final CollectLogService collectLogService = mock(CollectLogService.class);
+    private final NewsDataCollectDetailService newsDataCollectDetailService = mock(NewsDataCollectDetailService.class);
     private final NewsDataFetchWindow fetchWindow = new NewsDataFetchWindow(
             collectLogService, Clock.fixed(NOW.atZone(SEOUL).toInstant(), SEOUL));
     private final NewsDataCollector collector = new NewsDataCollector(
@@ -85,7 +88,8 @@ class NewsDataCollectorTest {
             new NewsDataArticleFilter(),
             articleSaver,
             articleService,
-            newsListCache);
+            newsListCache,
+            newsDataCollectDetailService);
 
     @BeforeEach
     void setUp() {
@@ -492,6 +496,45 @@ class NewsDataCollectorTest {
         assertThatThrownBy(() -> collector.collect(CONTEXT)).isSameAs(failure);
         verify(newsListCache, times(1)).evict(Block.NEWS);
         verify(newsListCache, times(1)).evict(Block.REALTIME);
+    }
+
+    @Test
+    void 카테고리_수집이_끝날_때마다_기록을_한_번씩_남긴다() {
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results).hasSize(5);
+        for (NewsDataCategoryResult result : results) {
+            verify(newsDataCollectDetailService, times(1)).record(CONTEXT.collectLogId(), result);
+        }
+        verifyNoMoreInteractions(newsDataCollectDetailService);
+    }
+
+    @Test
+    void 접근_거부로_회차가_멈춰도_그_카테고리를_기록한다() {
+        given(newsDataClient.fetchNews(queryFor("dev"), isNull()))
+                .willThrow(new BusinessException(ErrorCode.NEWSDATA_UNAUTHORIZED_EXCEPTION));
+
+        assertThatThrownBy(() -> collector.collect(CONTEXT)).isInstanceOf(BusinessException.class);
+
+        verify(newsDataCollectDetailService).record(CONTEXT.collectLogId(), onePage(Category.AI));
+        verify(newsDataCollectDetailService)
+                .record(CONTEXT.collectLogId(), result(Category.DEV, 1, 0, 0, NewsDataStopReason.ACCESS_DENIED));
+        verifyNoMoreInteractions(newsDataCollectDetailService);
+    }
+
+    @Test
+    void 기록_저장이_실패해도_다음_카테고리를_계속_받고_결과가_그대로다() {
+        willThrow(new DataIntegrityViolationException("기록 저장 실패"))
+                .given(newsDataCollectDetailService)
+                .record(any(), any());
+
+        CollectResult result = collector.collect(CONTEXT);
+
+        assertThat(result).isEqualTo(new CollectResult(5, 0, 0));
+        for (String newsDataCategory : List.of("ai", "dev", "security", "bigtech", "startup")) {
+            verify(newsDataClient).fetchNews(queryFor(newsDataCategory), isNull());
+        }
+        verify(newsDataCollectDetailService, times(5)).record(any(), any());
     }
 
     private void otherCategoriesEmpty() {

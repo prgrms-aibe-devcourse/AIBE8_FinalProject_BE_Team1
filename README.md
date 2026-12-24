@@ -15,12 +15,12 @@
 | 영역 | 하는 일 | 패키지 | 담당 |
 | --- | --- | --- | --- |
 | 회원·인증 | 이메일 가입·로그인, JWT(Access 15분 / Refresh 14일, HttpOnly 쿠키), 구글 로그인, 탈퇴(2주 유예) | `member` | 영서 |
-| 친구·신고·커뮤니티·게임 | 친구 코드로 친구 추가, 신고·제재, 자유게시판, 미니게임 기록 | `friend`, `report`, `community`, `game` | 영서 |
+| 친구·차단·신고·커뮤니티·게임 | 친구 코드로 친구 추가, 회원 차단, 신고·제재, 자유게시판, 미니게임 기록 | `friend`, `block`, `report`, `community`, `game` | 영서 |
 | 공통 수집 | 출처 목록에 등록한 RSS·Atom 피드를 주기마다 가져와 정제하고 중복을 거름, 수집할 때마다 실행 결과를 수집 기록으로 남김 | `collect` | 현정 |
 | 기술 블로그 | 기술 블로그 9곳의 글을 회사별 목록으로 | `blog` | 현정 |
 | 뉴스 | 이투데이·TechCrunch(RSS)와 NewsData.io 수집, 카테고리·태그 지정, 같은 사건 묶기, 카테고리 목록 | `news` | 태민 |
 | 키워드 | 키워드 검색, 구독·해제, 구독한 기사 모아 보기 | `keyword` | 태민 |
-| 테크 피드 | GeekNews(RSS)·Hacker News(공식 API) 수집과 목록 | `techfeed` | 지웅 |
+| 테크 피드 | GeekNews(Atom)·Hacker News(공식 API) 수집과 목록 | `techfeed` | 지웅 |
 | 채용공고 | 사람인 API로 백엔드·프론트엔드·클라우드·DevOps 공고 수집, 마감 공고 정리 | `job` | 지웅 |
 
 ```
@@ -37,7 +37,7 @@
 | TechCrunch | RSS | 제목·요약을 고치지 않음, 출처 표시·원문 링크 |
 | NewsData.io | API (무료 플랜) | 하루 두 번 수집, 하루 200크레딧. "Powered by NewsData.io API" 표시 |
 | 기술 블로그 9곳 | RSS·Atom | 회사 이름·원문 링크 표시, 요청이 오면 출처를 끄고 글 삭제 |
-| GeekNews | RSS | 요약 사용 허락 받음 |
+| GeekNews | Atom | 요약 사용 허락 받음 |
 | Hacker News | 공식 API | 원문·토론 링크 |
 | 사람인 | API | 사람인 하루 500건, "Powered by 취업 사람인" 표시 |
 
@@ -81,7 +81,7 @@ grep.teum
 │   ├── exception/   ErrorCode, BusinessException, GlobalExceptionHandler
 │   └── entity/      BaseEntity (생성·수정 시각)
 └── domain/     도메인별 코드 (엔티티 하나당 패키지 하나, DTO만 dto/, 파일이 많으면 기능별 하위 패키지)
-    └── member, friend, report, community, game, collect, blog, news, keyword, techfeed, job
+    └── member, friend, block, report, community, game, collect, blog, news, keyword, techfeed, job
 ```
 
 - 다른 도메인의 데이터는 그 도메인 Service 메서드로만 가져옵니다. (예: 회원은 `memberService.getMember()`)

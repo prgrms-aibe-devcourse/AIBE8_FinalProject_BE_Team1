@@ -15,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +45,11 @@ public class MemberService {
                 .findById(memberId)
                 .filter(member -> !member.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND_EXCEPTION));
+    }
+
+    // 친구 도메인이 코드 주인을 찾을 때 쓴다. 탈퇴한 회원은 없는 것으로 본다
+    public Optional<Member> findByFriendCode(String friendCode) {
+        return memberRepository.findByFriendCode(friendCode).filter(member -> !member.isDeleted());
     }
 
     // 다른 도메인이 여러 회원의 닉네임을 한 번에 찾을 때 쓴다. 탈퇴했거나 없는 회원은 맵에 넣지 않는다

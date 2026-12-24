@@ -1,5 +1,6 @@
 package grep.teum.domain.collect.scheduler;
 
+import grep.teum.domain.collect.entity.CollectLog;
 import grep.teum.domain.collect.entity.Source;
 import grep.teum.domain.collect.enums.TriggerType;
 import grep.teum.domain.collect.repository.CollectLogRepository;
@@ -9,6 +10,8 @@ import jakarta.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import lombok.RequiredArgsConstructor;
@@ -41,8 +44,13 @@ public class CollectScheduler {
     }
 
     void collectDueSources(LocalDateTime minute) {
-        for (Source source : sourceRepository.findAllByEnabledTrue())
-            if (isDue(source, minute)) executor.execute(() -> collect(source.getId()));
+        List<Source> enabledSources = sourceRepository.findAllByEnabledTrue();
+
+        for (Source source : enabledSources) {
+            if (isDue(source, minute)) {
+                submitCollect(source.getId());
+            }
+        }
     }
 
     private boolean isDue(Source source, LocalDateTime minute) {
@@ -56,19 +64,26 @@ public class CollectScheduler {
     }
 
     void collectMissedSources(LocalDateTime now) {
-        for (Source source : sourceRepository.findAllByEnabledTrue())
-            if (isMissed(source, now)) executor.execute(() -> collect(source.getId()));
+        List<Source> enabledSources = sourceRepository.findAllByEnabledTrue();
+
+        for (Source source : enabledSources) {
+            if (isMissed(source, now)) {
+                submitCollect(source.getId());
+            }
+        }
     }
 
     private boolean isMissed(Source source, LocalDateTime now) {
-        return collectLogRepository
-                .findFirstBySourceIdOrderByStartedAtDesc(source.getId())
-                .map(last -> {
-                    LocalDateTime next =
-                            CronExpression.parse(source.getCollectCron()).next(last.getStartedAt());
-                    return next != null && next.isBefore(now);
-                })
-                .orElse(false);
+        Optional<CollectLog> lastLog = collectLogRepository.findFirstBySourceIdOrderByStartedAtDesc(source.getId());
+        if (lastLog.isEmpty()) return false;
+
+        LocalDateTime lastStartedAt = lastLog.get().getStartedAt();
+        LocalDateTime next = CronExpression.parse(source.getCollectCron()).next(lastStartedAt);
+        return next != null && next.isBefore(now);
+    }
+
+    private void submitCollect(Long sourceId) {
+        executor.execute(() -> collect(sourceId));
     }
 
     private void collect(Long sourceId) {

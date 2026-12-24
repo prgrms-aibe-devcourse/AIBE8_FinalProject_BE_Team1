@@ -1,12 +1,13 @@
 package grep.teum.domain.news.controller;
 
-import grep.teum.domain.news.controller.docs.NewsControllerDocs;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
+import grep.teum.domain.news.dto.response.NewsDataCollectDetailResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.dto.response.NewsSubscribedBlockResponse;
 import grep.teum.domain.news.enums.Block;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.service.NewsListService;
+import grep.teum.domain.news.service.newsdata.NewsDataCollectDetailService;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class NewsController implements NewsControllerDocs {
 
     private final NewsListService newsListService;
+    private final NewsDataCollectDetailService newsDataCollectDetailService;
 
     @Override
     @GetMapping("/public/news")
@@ -49,5 +51,12 @@ public class NewsController implements NewsControllerDocs {
             @PathVariable Long keywordId,
             @RequestParam(required = false) String cursor) {
         return ResponseEntity.ok(newsListService.getKeywordNews(loginMember.memberId(), keywordId, cursor));
+    }
+
+    @Override
+    @GetMapping("/admin/news/collect-details")
+    public ResponseEntity<List<NewsDataCollectDetailResponse>> getCollectDetails() {
+        List<NewsDataCollectDetailResponse> responses = newsDataCollectDetailService.getRecentDetails();
+        return ResponseEntity.ok(responses);
     }
 }

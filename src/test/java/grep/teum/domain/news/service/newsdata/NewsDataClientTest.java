@@ -6,9 +6,9 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import grep.teum.domain.news.dto.NewsDataArticle;
-import grep.teum.domain.news.dto.NewsDataQuery;
-import grep.teum.domain.news.dto.NewsDataResponse;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataQuery;
+import grep.teum.domain.news.dto.newsdata.NewsDataResponse;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.LocalDateTime;

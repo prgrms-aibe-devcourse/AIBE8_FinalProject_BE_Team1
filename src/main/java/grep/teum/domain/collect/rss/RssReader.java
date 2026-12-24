@@ -25,11 +25,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Component;
 
-/**
- * RSS 2.0·Atom 피드 주소를 받아 글 목록으로 바꾼다.
- * 해석은 Rome이 하고 DOCTYPE이 든 피드는 Rome이 거부한다.
- * 연결 5초·전체 10초를 넘거나 응답이 10MB를 넘으면 실패로 본다.
- */
 @Component
 public class RssReader {
 
@@ -83,9 +78,14 @@ public class RssReader {
         String content = entry.getContents().isEmpty()
                 ? null
                 : entry.getContents().getFirst().getValue();
+        return new FeedItem(guid, title, summary, content, entry.getLink(), toPublishedAt(entry));
+    }
+
+    private LocalDateTime toPublishedAt(SyndEntry entry) {
         Date date = entry.getPublishedDate() != null ? entry.getPublishedDate() : entry.getUpdatedDate();
-        LocalDateTime publishedAt = date != null ? LocalDateTime.ofInstant(date.toInstant(), SEOUL) : null;
-        return new FeedItem(guid, title, summary, content, entry.getLink(), publishedAt);
+        if (date == null) return null;
+
+        return LocalDateTime.ofInstant(date.toInstant(), SEOUL);
     }
 
     private BusinessException readFailed(Exception e) {

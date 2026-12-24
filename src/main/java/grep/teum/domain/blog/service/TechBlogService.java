@@ -29,7 +29,7 @@ public class TechBlogService {
 
     public List<TechBlogCompanyResponse> getCompanies() {
         List<SourceInfo> sources = sourceService.findEnabledSources(SourceDomain.TECH_BLOG);
-        return techBlogMapper.toCompanyResponses(sources);
+        return techBlogMapper.toCompanyResponseList(sources);
     }
 
     public CursorResponse<TechBlogArticleResponse> getArticles(Long sourceId, String cursor) {

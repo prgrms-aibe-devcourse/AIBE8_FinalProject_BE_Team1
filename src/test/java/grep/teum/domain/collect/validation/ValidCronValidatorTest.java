@@ -3,6 +3,8 @@ package grep.teum.domain.collect.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ValidCronValidatorTest {
 
@@ -20,23 +22,9 @@ class ValidCronValidatorTest {
         assertThat(valid).isTrue();
     }
 
-    @Test
-    void 자리_수가_틀리면_실패한다() {
-        // given
-        String cron = "0 * * * *";
-
-        // when
-        boolean valid = validator.isValid(cron, null);
-
-        // then
-        assertThat(valid).isFalse();
-    }
-
-    @Test
-    void 범위를_넘으면_실패한다() {
-        // given
-        String cron = "0 60 * * * *";
-
+    @ParameterizedTest
+    @ValueSource(strings = {"0 * * * *", "0 60 * * * *", "@hourly", "@daily"})
+    void 자리_수나_범위가_틀리거나_매크로인_cron이면_실패한다(String cron) {
         // when
         boolean valid = validator.isValid(cron, null);
 
@@ -56,20 +44,5 @@ class ValidCronValidatorTest {
         // then
         assertThat(nullValid).isTrue();
         assertThat(emptyValid).isTrue();
-    }
-
-    @Test
-    void 매크로_cron이면_실패한다() {
-        // given
-        String hourly = "@hourly";
-        String daily = "@daily";
-
-        // when
-        boolean hourlyValid = validator.isValid(hourly, null);
-        boolean dailyValid = validator.isValid(daily, null);
-
-        // then
-        assertThat(hourlyValid).isFalse();
-        assertThat(dailyValid).isFalse();
     }
 }

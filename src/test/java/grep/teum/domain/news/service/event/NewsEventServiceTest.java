@@ -88,6 +88,46 @@ class NewsEventServiceTest {
     }
 
     @Test
+    void ai와_기술과_사업만_겹치는_다른_사건은_묶이지_않는다() {
+        NewsArticle kisa = assign("KISA, AI 보안관제 기술로 130억원 사업화 성과");
+        NewsArticle timeX = assign("타임X AI, 혈액 진단 기술에 AI 접목…치매 예방 플랫폼 사업 검토");
+
+        assertThat(timeX.getEvent()).isNotNull().isNotSameAs(kisa.getEvent());
+        assertThat(kisa.isRepresentative()).isTrue();
+        assertThat(timeX.isRepresentative()).isTrue();
+    }
+
+    @Test
+    void ai와_명사_하나만_겹치는_두_기사는_묶이지_않는다() {
+        NewsArticle innovation = assign("[2026년 하반기 혁신상품 대상]“AI 에이전트·제로트러스트·피지컬AI”…현장에서 증명하는 실행의 시대");
+        NewsArticle chatbot = assign("1세대 챗봇 '심심이', AI 에이전트로 부활한다");
+
+        assertThat(chatbot.getEvent()).isNotNull().isNotSameAs(innovation.getEvent());
+        assertThat(innovation.isRepresentative()).isTrue();
+        assertThat(chatbot.isRepresentative()).isTrue();
+    }
+
+    @Test
+    void 흔한_명사를_빼도_복합비행_성공_두_기사는_묶인다() {
+        NewsArticle first = assign("KAI, FA-50·무인기 복합비행 성공…AI 자율비행도 검증");
+        NewsArticle second = assign("KAI, FA-50·무인기 복합비행 성공…AI 조종사 자율비행도");
+
+        assertThat(first.getEvent()).isNotNull();
+        assertThat(second.getEvent()).isSameAs(first.getEvent());
+        assertThat(second.isRepresentative()).isFalse();
+    }
+
+    @Test
+    void 흔한_명사를_빼도_현대차증권_해킹_두_기사는_묶인다() {
+        NewsArticle first = assign("현대차증권 해킹에 고객 1만9225명 정보 유출");
+        NewsArticle second = assign("현대차증권도 뚫렸다…고객 1만9225명 정보 유출");
+
+        assertThat(first.getEvent()).isNotNull();
+        assertThat(second.getEvent()).isSameAs(first.getEvent());
+        assertThat(second.isRepresentative()).isFalse();
+    }
+
+    @Test
     void 공통_명사_2개이고_작은_쪽의_정확히_40퍼센트면_묶인다() {
         NewsArticle us = assign(US_CHIP_EXPORT);
         NewsArticle china = assign("중국 반도체 수출 관세 인상");

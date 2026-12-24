@@ -20,5 +20,5 @@ public interface TechBlogMapper {
     @Mapping(target = "fileName", source = "slug")
     TechBlogCompanyResponse toCompanyResponse(SourceInfo source);
 
-    List<TechBlogCompanyResponse> toCompanyResponses(List<SourceInfo> sources);
+    List<TechBlogCompanyResponse> toCompanyResponseList(List<SourceInfo> sources);
 }

@@ -36,10 +36,8 @@ public class SourceService {
     private final ApiCollectorRegistry apiCollectorRegistry;
 
     public SourceInfo findSource(Long sourceId) {
-        return sourceRepository
-                .findById(sourceId)
-                .map(sourceMapper::toInfo)
-                .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
+        Source source = getSource(sourceId);
+        return sourceMapper.toInfo(source);
     }
 
     public Optional<SourceInfo> findEnabledSource(Long sourceId, SourceDomain domain) {
@@ -63,7 +61,6 @@ public class SourceService {
 
     @Transactional
     public SourceCreateResponse createSource(SourceCreateRequest request) {
-
         validateFormatFields(request);
         if (sourceRepository.existsByUrl(request.getUrl().strip())) {
             throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
@@ -81,58 +78,78 @@ public class SourceService {
         try {
             sourceRepository.saveAndFlush(source);
         } catch (DataIntegrityViolationException e) {
-            if (isDuplicate(e, URL_UNIQUE_KEY)) {
-                throw new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
-            }
-            if (isDuplicate(e, NAME_UNIQUE_KEY)) {
-                throw new BusinessException(ErrorCode.SOURCE_NAME_DUPLICATED_EXCEPTION);
-            }
-            if (isDuplicate(e, COLLECTOR_KEY_UNIQUE_KEY)) {
-                throw new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
-            }
-            if (isDuplicate(e, SLUG_UNIQUE_KEY)) {
-                throw new BusinessException(ErrorCode.SOURCE_SLUG_DUPLICATED_EXCEPTION);
-            }
-            throw e;
+            throw toDuplicatedException(e);
         }
         return sourceMapper.toCreateResponse(source);
     }
 
     @Transactional
     public void changeEnabled(Long sourceId, boolean enabled) {
-        Source source = sourceRepository
+        Source source = getSource(sourceId);
+        source.changeEnabled(enabled);
+    }
+
+    private Source getSource(Long sourceId) {
+        return sourceRepository
                 .findById(sourceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
-        source.changeEnabled(enabled);
     }
 
     private void validateFormatFields(SourceCreateRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         if (request.getFormat() == SourceFormat.API) {
-            if (request.getSummaryMaxLength() != null) {
-                errors.put("summaryMaxLength", "API 출처에는 요약 길이를 넣을 수 없습니다.");
-            }
-            if (request.getCollectorKey() == null || request.getCollectorKey().isBlank()) {
-                errors.put("collectorKey", "API 출처에는 수집기 키를 입력해 주세요.");
-            } else if (!apiCollectorRegistry.contains(request.getCollectorKey())) {
-                errors.put("collectorKey", "등록되지 않은 수집기 키입니다.");
-            }
+            validateApiFields(request, errors);
         } else {
-            if (request.getCollectorKey() != null) {
-                errors.put("collectorKey", "RSS와 Atom 출처에는 수집기 키를 넣을 수 없습니다.");
-            }
-            if (request.getDailyLimit() != null) {
-                errors.put("dailyLimit", "RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다.");
-            }
+            validateFeedFields(request, errors);
         }
-        if (request.getDomain() == SourceDomain.TECH_BLOG) {
-            if (request.getSlug() == null) {
-                errors.put("slug", "기술 블로그 출처에는 slug를 입력해 주세요.");
-            }
-        } else if (request.getSlug() != null) {
+        validateSlug(request, errors);
+        if (!errors.isEmpty()) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION, errors);
+    }
+
+    private void validateApiFields(SourceCreateRequest request, Map<String, String> errors) {
+        if (request.getSummaryMaxLength() != null) {
+            errors.put("summaryMaxLength", "API 출처에는 요약 길이를 넣을 수 없습니다.");
+        }
+        if (request.getCollectorKey() == null || request.getCollectorKey().isBlank()) {
+            errors.put("collectorKey", "API 출처에는 수집기 키를 입력해 주세요.");
+        } else if (!apiCollectorRegistry.contains(request.getCollectorKey())) {
+            errors.put("collectorKey", "등록되지 않은 수집기 키입니다.");
+        }
+    }
+
+    private void validateFeedFields(SourceCreateRequest request, Map<String, String> errors) {
+        if (request.getCollectorKey() != null) {
+            errors.put("collectorKey", "RSS와 Atom 출처에는 수집기 키를 넣을 수 없습니다.");
+        }
+        if (request.getDailyLimit() != null) {
+            errors.put("dailyLimit", "RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다.");
+        }
+    }
+
+    private void validateSlug(SourceCreateRequest request, Map<String, String> errors) {
+        boolean techBlog = request.getDomain() == SourceDomain.TECH_BLOG;
+        if (techBlog && request.getSlug() == null) {
+            errors.put("slug", "기술 블로그 출처에는 slug를 입력해 주세요.");
+        }
+        if (!techBlog && request.getSlug() != null) {
             errors.put("slug", "기술 블로그 출처에만 slug를 넣을 수 있습니다.");
         }
-        if (!errors.isEmpty()) throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION, errors);
+    }
+
+    private RuntimeException toDuplicatedException(DataIntegrityViolationException e) {
+        if (isDuplicate(e, URL_UNIQUE_KEY)) {
+            return new BusinessException(ErrorCode.SOURCE_URL_DUPLICATED_EXCEPTION);
+        }
+        if (isDuplicate(e, NAME_UNIQUE_KEY)) {
+            return new BusinessException(ErrorCode.SOURCE_NAME_DUPLICATED_EXCEPTION);
+        }
+        if (isDuplicate(e, COLLECTOR_KEY_UNIQUE_KEY)) {
+            return new BusinessException(ErrorCode.SOURCE_COLLECTOR_KEY_DUPLICATED_EXCEPTION);
+        }
+        if (isDuplicate(e, SLUG_UNIQUE_KEY)) {
+            return new BusinessException(ErrorCode.SOURCE_SLUG_DUPLICATED_EXCEPTION);
+        }
+        return e;
     }
 
     private boolean isDuplicate(DataIntegrityViolationException e, String uniqueKey) {

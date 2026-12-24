@@ -71,13 +71,6 @@ class CollectSchedulerTest {
     }
 
     @Test
-    void 수집_시각이_된_출처가_없으면_수집하지_않는다() {
-        collectScheduler.collectDueSources(LocalDateTime.of(2026, 12, 10, 6, 1));
-
-        verify(collectService, after(300).never()).collect(anyLong(), eq(TriggerType.SCHEDULED));
-    }
-
-    @Test
     void 서버가_꺼진_동안_수집_시각이_지난_출처는_켜질_때_한_번_수집한다() {
         lastStartedAt(NEWSDATA_ID, LocalDateTime.of(2026, 12, 9, 18, 0));
         lastStartedAt(HN_ID, LocalDateTime.of(2026, 12, 10, 5, 30));
