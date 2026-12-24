@@ -3,13 +3,16 @@ package grep.teum.domain.news.mapper;
 import grep.teum.domain.collect.dto.ArticleContent;
 import grep.teum.domain.collect.dto.ArticleSaveRequest;
 import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.dto.NewsDataCategoryResult;
 import grep.teum.domain.news.dto.NewsDataNewsItem;
 import grep.teum.domain.news.dto.NewsListRow;
 import grep.teum.domain.news.dto.RssNewsItem;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
+import grep.teum.domain.news.dto.response.NewsDataCollectDetailResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.entity.ArticleCategory;
 import grep.teum.domain.news.entity.NewsArticle;
+import grep.teum.domain.news.entity.NewsDataCollectDetail;
 import grep.teum.domain.news.entity.NewsEvent;
 import grep.teum.domain.news.entity.NewsTag;
 import grep.teum.domain.news.enums.Block;
@@ -78,6 +81,30 @@ public interface NewsMapper {
     ArticleSaveRequest toArticleSaveRequest(Long sourceId, NewsDataArticle article);
 
     NewsEvent toNewsEvent(Block block, String repNouns);
+
+    @Mapping(target = "collectLogId", source = "collectLogId")
+    @Mapping(target = "category", source = "result.category")
+    @Mapping(target = "fetchedCount", source = "result.fetchedArticles")
+    @Mapping(target = "savedCount", source = "result.saved")
+    @Mapping(target = "duplicateCount", source = "result", qualifiedByName = "duplicateCount")
+    @Mapping(target = "skippedCount", source = "result", qualifiedByName = "skippedCount")
+    @Mapping(target = "usedCredits", source = "result.usedCredits")
+    @Mapping(target = "stopReason", source = "result.stopReason")
+    NewsDataCollectDetail toCollectDetail(Long collectLogId, NewsDataCategoryResult result);
+
+    NewsDataCollectDetailResponse toCollectDetailResponse(NewsDataCollectDetail detail);
+
+    List<NewsDataCollectDetailResponse> toCollectDetailResponseList(List<NewsDataCollectDetail> details);
+
+    @Named("duplicateCount")
+    default int duplicateCount(NewsDataCategoryResult result) {
+        return result.duplicateCount();
+    }
+
+    @Named("skippedCount")
+    default int skippedCount(NewsDataCategoryResult result) {
+        return result.skippedCount();
+    }
 
     @Named("publisherName")
     default String publisherName(NewsDataArticle article) {

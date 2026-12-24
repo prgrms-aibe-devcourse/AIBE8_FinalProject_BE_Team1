@@ -42,6 +42,7 @@ public class NewsDataCollector implements ApiCollector {
     private final NewsDataArticleSaver articleSaver;
     private final ArticleService articleService;
     private final NewsListCache newsListCache;
+    private final NewsDataCollectDetailService newsDataCollectDetailService;
 
     @Override
     public String collectorKey() {
@@ -85,6 +86,7 @@ public class NewsDataCollector implements ApiCollector {
                     result.saved(),
                     result.skipped(),
                     result.stopReason());
+            recordDetail(context, result);
 
             if (result.stopReason().isStopsRun()) {
                 break;
@@ -96,6 +98,18 @@ public class NewsDataCollector implements ApiCollector {
         return results;
     }
 
+    private void recordDetail(ApiCollectContext context, NewsDataCategoryResult result) {
+        try {
+            newsDataCollectDetailService.record(context.collectLogId(), result);
+        } catch (RuntimeException e) {
+            log.warn(
+                    "NewsData.io 수집 기록 저장 실패: collectLogId={}, category={}",
+                    context.collectLogId(),
+                    result.category(),
+                    e);
+        }
+    }
+
     private CollectResult toCollectResult(List<NewsDataCategoryResult> results) {
         int saved = 0;
         int duplicate = 0;
@@ -103,13 +117,8 @@ public class NewsDataCollector implements ApiCollector {
 
         for (NewsDataCategoryResult result : results) {
             saved += result.saved();
-            for (Map.Entry<NewsDataSkipReason, Integer> entry : result.skipped().entrySet()) {
-                if (entry.getKey().isDuplicate()) {
-                    duplicate += entry.getValue();
-                } else {
-                    skipped += entry.getValue();
-                }
-            }
+            duplicate += result.duplicateCount();
+            skipped += result.skippedCount();
         }
         return new CollectResult(saved, duplicate, skipped);
     }

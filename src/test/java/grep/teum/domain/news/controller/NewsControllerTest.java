@@ -4,7 +4,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import grep.teum.domain.news.dto.NewsDataCategoryResult;
+import grep.teum.domain.news.enums.Category;
+import grep.teum.domain.news.enums.NewsDataSkipReason;
+import grep.teum.domain.news.enums.NewsDataStopReason;
+import grep.teum.domain.news.service.newsdata.NewsDataCollectDetailService;
 import grep.teum.global.security.JwtProvider;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -22,12 +28,16 @@ class NewsControllerTest {
 
     private static final Long MEMBER_ID = 990_252L;
     private static final Long KEYWORD_ID = 990_901L;
+    private static final Long COLLECT_LOG_ID = 990_355_000L;
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private JwtProvider jwtProvider;
+
+    @Autowired
+    private NewsDataCollectDetailService newsDataCollectDetailService;
 
     @Test
     void 로그인하지_않아도_기사_목록을_받는다() throws Exception {
@@ -115,7 +125,50 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.code").value("NEWS_INVALID_CURSOR_EXCEPTION"));
     }
 
+    @Test
+    void 관리자가_카테고리별_수집_기록을_조회하면_200과_최근_기록을_준다() throws Exception {
+        newsDataCollectDetailService.record(
+                COLLECT_LOG_ID,
+                new NewsDataCategoryResult(
+                        Category.AI,
+                        3,
+                        20,
+                        15,
+                        NewsDataStopReason.REACHED_SAVED,
+                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 4, NewsDataSkipReason.NO_SUMMARY, 1)));
+
+        mockMvc.perform(get("/api/admin/news/collect-details").header(HttpHeaders.AUTHORIZATION, bearer("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].collectLogId").value(COLLECT_LOG_ID))
+                .andExpect(jsonPath("$[0].category").value("AI"))
+                .andExpect(jsonPath("$[0].fetchedCount").value(20))
+                .andExpect(jsonPath("$[0].savedCount").value(15))
+                .andExpect(jsonPath("$[0].duplicateCount").value(4))
+                .andExpect(jsonPath("$[0].skippedCount").value(1))
+                .andExpect(jsonPath("$[0].usedCredits").value(3))
+                .andExpect(jsonPath("$[0].stopReason").value("REACHED_SAVED"))
+                .andExpect(jsonPath("$[0].createdAt").isNotEmpty());
+    }
+
+    @Test
+    void 일반_회원이_카테고리별_수집_기록을_조회하면_403() throws Exception {
+        mockMvc.perform(get("/api/admin/news/collect-details").header(HttpHeaders.AUTHORIZATION, bearer()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
+    }
+
+    @Test
+    void 로그인하지_않으면_카테고리별_수집_기록은_401() throws Exception {
+        mockMvc.perform(get("/api/admin/news/collect-details"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED_EXCEPTION"));
+    }
+
     private String bearer() {
-        return "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, "USER");
+        return bearer("USER");
+    }
+
+    private String bearer(String role) {
+        return "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, role);
     }
 }
