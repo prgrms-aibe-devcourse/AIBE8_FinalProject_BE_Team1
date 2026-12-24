@@ -2,11 +2,11 @@ package grep.teum.domain.news.mapper;
 
 import grep.teum.domain.collect.dto.ArticleContent;
 import grep.teum.domain.collect.dto.ArticleSaveRequest;
-import grep.teum.domain.news.dto.NewsDataArticle;
-import grep.teum.domain.news.dto.NewsDataCategoryResult;
-import grep.teum.domain.news.dto.NewsDataNewsItem;
 import grep.teum.domain.news.dto.NewsListRow;
 import grep.teum.domain.news.dto.RssNewsItem;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataCategoryResult;
+import grep.teum.domain.news.dto.newsdata.NewsDataNewsItem;
 import grep.teum.domain.news.dto.response.NewsCategoryResponse;
 import grep.teum.domain.news.dto.response.NewsDataCollectDetailResponse;
 import grep.teum.domain.news.dto.response.NewsResponse;

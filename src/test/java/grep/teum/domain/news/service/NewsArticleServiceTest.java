@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import grep.teum.domain.news.dto.NewsArticleCreateResult;
 import grep.teum.domain.news.dto.NewsArticleCreateResult.Status;
-import grep.teum.domain.news.dto.NewsDataNewsItem;
 import grep.teum.domain.news.dto.RssNewsItem;
+import grep.teum.domain.news.dto.newsdata.NewsDataNewsItem;
 import grep.teum.domain.news.dto.response.NewsResponse;
 import grep.teum.domain.news.entity.ArticleCategory;
 import grep.teum.domain.news.entity.NewsArticle;

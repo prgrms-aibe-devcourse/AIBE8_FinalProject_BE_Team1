@@ -1,4 +1,4 @@
-package grep.teum.domain.news.dto;
+package grep.teum.domain.news.dto.newsdata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

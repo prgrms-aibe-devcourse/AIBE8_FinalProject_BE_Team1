@@ -2,7 +2,7 @@ package grep.teum.domain.news.service.newsdata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import grep.teum.domain.news.dto.NewsDataCategoryResult;
+import grep.teum.domain.news.dto.newsdata.NewsDataCategoryResult;
 import grep.teum.domain.news.dto.response.NewsDataCollectDetailResponse;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsDataSkipReason;

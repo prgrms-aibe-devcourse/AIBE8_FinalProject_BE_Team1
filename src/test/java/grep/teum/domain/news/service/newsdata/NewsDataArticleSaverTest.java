@@ -8,7 +8,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import grep.teum.domain.collect.enums.SourceDomain;
-import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
 import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.repository.NewsEventRepository;
 import grep.teum.domain.news.service.NewsArticleService;

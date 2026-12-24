@@ -3,7 +3,7 @@ package grep.teum.domain.news.service.newsdata;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import grep.teum.domain.collect.rss.SummaryCleaner;
-import grep.teum.domain.news.dto.NewsDataArticle;
+import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
 import grep.teum.domain.news.enums.NewsDataSkipReason;
 import java.util.List;
 import java.util.Optional;

@@ -4,7 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import grep.teum.domain.news.dto.NewsDataCategoryResult;
+import grep.teum.domain.news.dto.newsdata.NewsDataCategoryResult;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsDataSkipReason;
 import grep.teum.domain.news.enums.NewsDataStopReason;

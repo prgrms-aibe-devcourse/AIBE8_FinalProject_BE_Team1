@@ -1,4 +1,4 @@
-package grep.teum.domain.news.dto;
+package grep.teum.domain.news.dto.newsdata;
 
 import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.enums.NewsDataSkipReason;
