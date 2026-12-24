@@ -15,5 +15,7 @@ public interface CollectLogRepository extends JpaRepository<CollectLog, Long> {
 
     Optional<CollectLog> findFirstBySourceIdAndStatusNotOrderByStartedAtDesc(Long sourceId, CollectStatus status);
 
+    List<CollectLog> findAllByStatus(CollectStatus status);
+
     List<CollectLog> findAllBySourceIdOrderByStartedAtDescIdDesc(Long sourceId, Limit limit);
 }
