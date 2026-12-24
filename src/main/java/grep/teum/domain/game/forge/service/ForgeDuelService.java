@@ -38,8 +38,9 @@ public class ForgeDuelService {
     private final ForgeDuelMapper forgeDuelMapper;
     private final ForgeDice forgeDice;
 
-    // 더미와 결투: 더미는 내 대표 무기와 같은 전투력이라 운만으로 승패가 갈린다 (승률 약 50%)
-    @Transactional
+    // 더미와 결투: 더미는 내 대표 무기의 원래 전투력이다. 나는 계정 보너스만큼 더 세서, 보너스가 없으면 승률이 약 50%이고
+    // 보너스가 쌓일수록 잘 이긴다. 보상 배수는 무기끼리의 단계 차이로 정하므로 보너스가 있어도 줄지 않는다
+    @ForgeTransactional
     public ForgeDuelResultResponse duelWithDummy(Long memberId) {
         ForgeProfile profile = forgeProfileService.lockProfile(memberId);
         Weapon weapon = getRepresentativeWeapon(profile);
@@ -47,14 +48,16 @@ public class ForgeDuelService {
         profile.countDuel(today);
 
         int power = weapon.getPower();
-        BigDecimal myScore = rollScore(power);
+        int myPower = ForgeRule.boostedPower(power, profile.getPowerBonus());
+        BigDecimal myScore = rollScore(myPower);
         BigDecimal dummyScore = rollScore(power);
         DuelResult result = judge(myScore, dummyScore);
         long reward = ForgeRule.duelReward(weapon.getLevel(), result, power, power);
         profile.earnGold(reward);
         profile.recordDuel(result);
 
-        Duel duel = duelRepository.save(Duel.againstDummy(memberId, weapon, myScore, dummyScore, result, reward));
+        Duel duel =
+                duelRepository.save(Duel.againstDummy(memberId, weapon, myPower, myScore, dummyScore, result, reward));
         return new ForgeDuelResultResponse(
                 forgeDuelMapper.toChallengerResponse(duel), profile.getGold(), profile.remainingDuels(today));
     }

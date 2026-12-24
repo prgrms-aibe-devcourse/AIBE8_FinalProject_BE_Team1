@@ -20,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 내 대장간 정보와 출석.
  *
- * <p>골드가 오가는 메서드는 모두 {@link #lockProfile}로 시작한다. 같은 회원의 요청이 동시에 와도 하나씩 처리된다.
+ * <p>골드가 오가는 메서드는 모두 {@link #lockProfile}로 시작하고 {@link ForgeTransactional}을 붙인다. 같은 회원의
+ * 요청이 동시에 와도 하나씩, 앞 요청이 바꾼 값을 보고 처리된다.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,14 +40,14 @@ public class ForgeProfileService {
     private final MemberService memberService;
 
     // 처음 온 회원이면 프로필과 첫 무기를 만든 뒤 보여 준다
-    @Transactional
+    @ForgeTransactional
     public ForgeProfileResponse getProfile(Long memberId) {
         ForgeProfile profile = lockProfile(memberId);
         String nickname = memberService.findNicknames(List.of(memberId)).get(memberId);
         return forgeProfileMapper.toResponse(profile, nickname, today());
     }
 
-    @Transactional
+    @ForgeTransactional
     public ForgeAttendanceResponse attend(Long memberId) {
         ForgeProfile profile = lockProfile(memberId);
         long reward = profile.attend(today());
@@ -56,15 +57,15 @@ public class ForgeProfileService {
     // 회원의 프로필 행을 잠그고 돌려준다. 처음 온 회원이면 빈 프로필과 첫 무기를 만든다.
     // 없는 행을 먼저 잠그면(select … for update) 그 자리가 잠겨 프로필을 만드는 insert가 기다리게 되므로,
     // 잠그지 않는 조회로 있는지 보고, 없으면 만든 뒤에 잠근다.
-    // 무기 행이 하나도 없으면 처음 온 것이다 (대표 무기는 팔 수 없고, 부서지거나 각성한 무기도 행이 남는다)
-    @Transactional
+    // 도감이 비어 있으면 처음 온 것이다 (첫 무기를 받을 때 한 칸이 채워지고, 무기를 팔거나 부숴도 지워지지 않는다)
+    @ForgeTransactional
     public ForgeProfile lockProfile(Long memberId) {
         if (!forgeProfileRepository.existsByMemberId(memberId)) {
             createProfile(memberId);
         }
         ForgeProfile profile =
                 forgeProfileRepository.findByMemberIdForUpdate(memberId).orElseThrow();
-        if (profile.getRepresentativeWeaponId() == null && !weaponRepository.existsByMemberId(memberId)) {
+        if (profile.getRepresentativeWeaponId() == null && !forgeDiscoveryService.hasDiscovered(memberId)) {
             giveStarterWeapon(profile);
         }
         return profile;

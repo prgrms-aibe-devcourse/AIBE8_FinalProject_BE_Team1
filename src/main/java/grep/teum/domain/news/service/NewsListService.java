@@ -54,19 +54,6 @@ public class NewsListService {
         return load(category, block, NewsCursor.decode(cursorValue));
     }
 
-    public CursorResponse<NewsResponse> getSubscribedNews(Long memberId, String cursorValue) {
-        List<Long> keywordIds = subscriptionService.findSubscribedKeywordIds(memberId);
-        if (keywordIds.isEmpty()) {
-            return CursorResponse.empty();
-        }
-
-        NewsCursor cursor = NewsCursor.decode(cursorValue);
-        List<NewsListRow> rows = newsArticleRepository.findSubscribed(
-                keywordIds, cursor.publishedAt(), cursor.articleId(), Limit.of(PAGE_SIZE + 1));
-
-        return toCursorResponse(rows, this::subscribedNextCursor);
-    }
-
     public List<NewsSubscribedBlockResponse> getSubscribedBlocks(Long memberId) {
         NewsCursor first = NewsCursor.first();
         return subscriptionService.getMySubscriptions(memberId).subscriptions().stream()

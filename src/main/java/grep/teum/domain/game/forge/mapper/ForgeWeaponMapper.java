@@ -27,11 +27,12 @@ public class ForgeWeaponMapper {
                 max ? null : toChances(ForgeRule.chancesAt(weapon.getRarity(), weapon.getLevel())),
                 ForgeRule.sellPrice(weapon.getRarity(), weapon.getLevel()),
                 weapon.isAwakenable(),
-                weapon.getId().equals(representativeWeaponId));
+                weapon.getId().equals(representativeWeaponId),
+                weapon.isLocked());
     }
 
-    // ForgeRule.chancesAt의 순서: {성공, 유지, 하락, 파괴}
+    // ForgeRule.chancesAt의 순서: {성공, 유지, 하락, 파괴, 도약}
     private Chances toChances(int[] chances) {
-        return new Chances(chances[0], chances[1], chances[2], chances[3]);
+        return new Chances(chances[0], chances[1], chances[2], chances[3], chances[4]);
     }
 }

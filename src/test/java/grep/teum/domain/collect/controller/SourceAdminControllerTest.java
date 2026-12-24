@@ -11,11 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.api.ApiCollector;
 import grep.teum.domain.collect.dto.CollectResult;
+import grep.teum.domain.collect.entity.CollectLog;
 import grep.teum.domain.collect.entity.Source;
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.collect.enums.SourceFormat;
+import grep.teum.domain.collect.enums.TriggerType;
+import grep.teum.domain.collect.repository.CollectLogRepository;
 import grep.teum.domain.collect.repository.SourceRepository;
 import grep.teum.global.security.JwtProvider;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +49,9 @@ class SourceAdminControllerTest {
 
     @MockitoSpyBean
     private SourceRepository sourceRepository;
+
+    @Autowired
+    private CollectLogRepository collectLogRepository;
 
     @Test
     void 관리자가_출처를_등록하면_201과_새_출처_id를_준다() throws Exception {
@@ -542,6 +549,120 @@ class SourceAdminControllerTest {
         // then
         result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
         assertThat(source.isEnabled()).isTrue();
+    }
+
+    @Test
+    void 관리자가_수집_상태를_조회하면_200과_출처별_마지막_수집을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        Source source = saveTechBlog();
+        LocalDateTime startedAt = LocalDateTime.of(2026, 12, 16, 6, 0);
+        CollectLog collectLog = new CollectLog(source.getId(), TriggerType.SCHEDULED, startedAt);
+        collectLog.fail("테스트 실패", startedAt.plusMinutes(1));
+        collectLogRepository.saveAndFlush(collectLog);
+
+        // when
+        ResultActions result = getCollectStatuses(accessToken);
+
+        // then
+        String path = "$[?(@.sourceId == %d)]".formatted(source.getId());
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath(path + ".name").value(source.getName()))
+                .andExpect(jsonPath(path + ".enabled").value(true))
+                .andExpect(jsonPath(path + ".lastStatus").value("FAILED"))
+                .andExpect(jsonPath(path + ".lastStartedAt").value("2026-12-16T06:00:00"))
+                .andExpect(jsonPath(path + ".lastErrorMessage").value("테스트 실패"));
+    }
+
+    @Test
+    void 일반_회원이_수집_상태를_조회하면_403() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
+
+        // when
+        ResultActions result = getCollectStatuses(accessToken);
+
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
+    }
+
+    @Test
+    void 로그인하지_않고_수집_상태를_조회하면_401() throws Exception {
+        // when
+        ResultActions result = mockMvc.perform(get("/api/admin/sources/collect-status"));
+
+        // then
+        result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED_EXCEPTION"));
+    }
+
+    @Test
+    void 관리자가_수집_기록을_조회하면_200과_기록_목록을_준다() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+        Source source = saveTechBlog();
+        LocalDateTime startedAt = LocalDateTime.of(2026, 12, 16, 6, 0);
+        CollectLog collectLog = new CollectLog(source.getId(), TriggerType.SCHEDULED, startedAt);
+        collectLog.fail("테스트 실패", startedAt.plusMinutes(1));
+        collectLogRepository.saveAndFlush(collectLog);
+
+        // when
+        ResultActions result = getCollectLogs(accessToken, source.getId());
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("FAILED"))
+                .andExpect(jsonPath("$[0].triggerType").value("SCHEDULED"))
+                .andExpect(jsonPath("$[0].startedAt").value("2026-12-16T06:00:00"))
+                .andExpect(jsonPath("$[0].finishedAt").value("2026-12-16T06:01:00"))
+                .andExpect(jsonPath("$[0].errorMessage").value("테스트 실패"));
+    }
+
+    @Test
+    void 없는_출처의_수집_기록을_조회하면_404() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
+
+        // when
+        ResultActions result = getCollectLogs(accessToken, Long.MAX_VALUE);
+
+        // then
+        result.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SOURCE_NOT_FOUND_EXCEPTION"));
+    }
+
+    @Test
+    void 일반_회원이_수집_기록을_조회하면_403() throws Exception {
+        // given
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
+        Source source = saveTechBlog();
+
+        // when
+        ResultActions result = getCollectLogs(accessToken, source.getId());
+
+        // then
+        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
+    }
+
+    @Test
+    void 로그인하지_않고_수집_기록을_조회하면_401() throws Exception {
+        // given
+        Source source = saveTechBlog();
+
+        // when
+        ResultActions result = mockMvc.perform(get("/api/admin/sources/{sourceId}/collect-logs", source.getId()));
+
+        // then
+        result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED_EXCEPTION"));
+    }
+
+    private ResultActions getCollectStatuses(String accessToken) throws Exception {
+        return mockMvc.perform(
+                get("/api/admin/sources/collect-status").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+    }
+
+    private ResultActions getCollectLogs(String accessToken, Long sourceId) throws Exception {
+        return mockMvc.perform(get("/api/admin/sources/{sourceId}/collect-logs", sourceId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
     }
 
     private ResultActions createSource(String accessToken, String body) throws Exception {

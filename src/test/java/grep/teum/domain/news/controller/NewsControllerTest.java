@@ -81,23 +81,6 @@ class NewsControllerTest {
     }
 
     @Test
-    void 로그인하지_않으면_구독한_기사_목록은_401() throws Exception {
-        mockMvc.perform(get("/api/news/subscriptions")).andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void 로그인하면_구독한_기사_목록을_커서_응답으로_받는다() throws Exception {
-        mockMvc.perform(get("/api/news/subscriptions")
-                        .header(
-                                HttpHeaders.AUTHORIZATION,
-                                "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, "USER")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items").isArray())
-                .andExpect(jsonPath("$.hasNext").isBoolean())
-                .andExpect(jsonPath("$.nextCursor").hasJsonPath());
-    }
-
-    @Test
     void 로그인하지_않으면_구독한_키워드_블록은_401() throws Exception {
         mockMvc.perform(get("/api/news/subscriptions/blocks")).andExpect(status().isUnauthorized());
     }

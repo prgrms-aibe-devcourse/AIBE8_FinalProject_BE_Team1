@@ -2,8 +2,11 @@ package grep.teum.domain.collect.controller;
 
 import grep.teum.domain.collect.dto.request.SourceCreateRequest;
 import grep.teum.domain.collect.dto.request.SourceEnabledChangeRequest;
+import grep.teum.domain.collect.dto.response.CollectLogResponse;
+import grep.teum.domain.collect.dto.response.CollectStatusResponse;
 import grep.teum.domain.collect.dto.response.SourceCreateResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 public interface SourceAdminControllerDocs {
@@ -25,4 +28,20 @@ public interface SourceAdminControllerDocs {
                     + "끈 출처는 다음 수집부터 멈추고 기술 블로그는 회사 목록과 글 조회에서도 빠진다. 저장한 글은 지우지 않는다. "
                     + "enabled가 없으면 400 INVALID_INPUT_EXCEPTION이고 없는 출처는 404 SOURCE_NOT_FOUND_EXCEPTION")
     ResponseEntity<Void> changeEnabled(Long sourceId, SourceEnabledChangeRequest request);
+
+    @Operation(
+            summary = "출처별 수집 상태 조회",
+            description = "꺼진 출처를 포함한 모든 출처의 마지막 수집 결과와 마지막 성공 시각을 출처 id 순서로 준다. "
+                    + "ADMIN만 쓸 수 있고 다른 회원은 403 FORBIDDEN_EXCEPTION이고 로그인하지 않으면 401 UNAUTHORIZED_EXCEPTION. "
+                    + "이미 수집 중이라 건너뛴 LOCKED 기록은 마지막 수집으로 보지 않는다. "
+                    + "수집한 적 없으면 last로 시작하는 값이 모두 null이고 수집 중이면 lastStatus가 RUNNING이고 lastFinishedAt이 null이다")
+    ResponseEntity<List<CollectStatusResponse>> getCollectStatuses();
+
+    @Operation(
+            summary = "출처별 수집 기록 조회",
+            description = "출처 하나의 최근 수집 기록을 시작 시각 최신순으로 20건까지 준다. 꺼진 출처도 조회할 수 있다. "
+                    + "ADMIN만 쓸 수 있고 다른 회원은 403 FORBIDDEN_EXCEPTION이고 로그인하지 않으면 401 UNAUTHORIZED_EXCEPTION. "
+                    + "이미 수집 중이라 건너뛴 LOCKED 기록도 준다. "
+                    + "수집한 적 없으면 빈 배열이고 없는 출처는 404 SOURCE_NOT_FOUND_EXCEPTION")
+    ResponseEntity<List<CollectLogResponse>> getCollectLogs(Long sourceId);
 }

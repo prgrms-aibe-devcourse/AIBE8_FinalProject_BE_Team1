@@ -62,6 +62,10 @@ public class ForgeProfile extends BaseEntity {
     @Column(nullable = false)
     private int defenseRewardToday;
 
+    // 계정 전투력 보너스 (천분율). 일반 무기를 종류마다 처음 +20으로 만들 때 오르고 내려가지 않는다
+    @Column(nullable = false)
+    private int powerBonus;
+
     public ForgeProfile(Long memberId) {
         this.memberId = memberId;
     }
@@ -124,7 +128,11 @@ public class ForgeProfile extends BaseEntity {
         gold += amount;
     }
 
-    // 대표 무기가 부서지면 null로 바꾼다 (결투·랭킹에 쓸 무기가 없어진다)
+    public void addMasteryBonus() {
+        powerBonus += ForgeRule.POWER_BONUS_PER_MASTERY;
+    }
+
+    // 무기가 하나도 없으면 null로 바꾼다 (결투·랭킹에 쓸 무기가 없어진다)
     public void changeRepresentative(Long weaponId) {
         this.representativeWeaponId = weaponId;
     }

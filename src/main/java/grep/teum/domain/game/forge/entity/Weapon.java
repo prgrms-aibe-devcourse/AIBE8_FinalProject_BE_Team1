@@ -50,6 +50,10 @@ public class Weapon extends BaseEntity {
     @Column(nullable = false, columnDefinition = "varchar(10)")
     private WeaponStatus status;
 
+    // 잠근 무기는 팔 수 없다 (실수로 팔지 않게). 강화·각성은 그대로 할 수 있다
+    @Column(nullable = false)
+    private boolean locked;
+
     // 지금 단계에 오른 시각. 랭킹에서 전투력이 같으면 먼저 오른 무기가 위
     @Column(nullable = false)
     private LocalDateTime levelReachedAt;
@@ -74,7 +78,7 @@ public class Weapon extends BaseEntity {
         return this.memberId.equals(memberId);
     }
 
-    // +20 무기를 같은 종류의 다음 희귀도로 각성할 수 있다 (일반·희귀 → 에픽, 에픽 → 레전더리)
+    // +20 무기를 같은 종류의 다음 희귀도로 각성할 수 있다 (일반·희귀 → 에픽 → 레전더리)
     public boolean isAwakenable() {
         return isActive() && isMaxLevel() && rarity.awakenRarity() != null;
     }
@@ -93,9 +97,22 @@ public class Weapon extends BaseEntity {
         changeLevel(level + 1);
     }
 
+    // 도약: 한 번에 두 단계
+    public void levelJump() {
+        changeLevel(level + 2);
+    }
+
     // 하락은 +10부터만 나와서 +1 밑으로 내려가지 않는다
     public void levelDown() {
         changeLevel(level - 1);
+    }
+
+    public void lock() {
+        this.locked = true;
+    }
+
+    public void unlock() {
+        this.locked = false;
     }
 
     public void destroy() {

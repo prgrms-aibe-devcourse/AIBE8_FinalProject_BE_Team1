@@ -61,10 +61,10 @@ public enum ErrorCode {
     FORGE_WEAPON_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "무기를 찾을 수 없습니다."),
     FORGE_WEAPON_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "무기고가 가득 찼습니다. 무기를 팔고 다시 시도해 주세요."),
     FORGE_WEAPON_MAX_LEVEL_EXCEPTION(HttpStatus.CONFLICT, "이미 최고 단계인 무기입니다."),
-    FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION(HttpStatus.CONFLICT, "+20 일반·희귀·에픽 무기만 각성할 수 있습니다."),
+    FORGE_WEAPON_NOT_AWAKENABLE_EXCEPTION(HttpStatus.CONFLICT, "+20 일반·희귀·에픽·레전더리 무기만 각성할 수 있습니다."),
+    FORGE_WEAPON_LOCKED_EXCEPTION(HttpStatus.CONFLICT, "잠근 무기는 팔 수 없습니다. 잠금을 풀고 다시 시도해 주세요."),
     FORGE_DUEL_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "오늘 결투 횟수를 다 썼습니다. 내일 다시 겨뤄 주세요."),
     FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "대표 무기가 없습니다. 무기고에서 대표 무기를 정해 주세요."),
-    FORGE_REPRESENTATIVE_WEAPON_SELL_EXCEPTION(HttpStatus.CONFLICT, "대표 무기는 팔 수 없습니다. 다른 무기를 대표로 정해 주세요."),
     ARCADE_SCORE_OUT_OF_RANGE_EXCEPTION(HttpStatus.BAD_REQUEST, "그 게임에서 낼 수 없는 점수입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)

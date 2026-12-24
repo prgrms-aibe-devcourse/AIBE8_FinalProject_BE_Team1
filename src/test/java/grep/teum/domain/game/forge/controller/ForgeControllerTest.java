@@ -1,10 +1,13 @@
 package grep.teum.domain.game.forge.controller;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
 import grep.teum.global.security.JwtProvider;
@@ -58,13 +61,18 @@ class ForgeControllerTest {
                 .andExpect(jsonPath("$.rarities[2].enhanceTable.length()").value(19))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].level").value(1))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].cost").value(130))
-                .andExpect(jsonPath("$.rarities[2].enhanceTable[0].success").value(900))
+                .andExpect(jsonPath("$.rarities[2].enhanceTable[0].success").value(765))
                 .andExpect(jsonPath("$.chanceTotal").value(1000))
+                .andExpect(jsonPath("$.weaponLimit").value(5))
+                .andExpect(jsonPath("$.powerBonusTotal").value(1000))
+                .andExpect(jsonPath("$.powerBonusPerMastery").value(4))
                 .andExpect(jsonPath("$.duel.limitPerDay").value(10))
                 .andExpect(jsonPath("$.duel.defenseRewardLimitPerDay").value(10))
                 .andExpect(jsonPath("$.duel.luckPercent").value(5))
-                .andExpect(jsonPath("$.duel.rewards[2].fromLevel").value(15))
-                .andExpect(jsonPath("$.duel.rewards[2].draw").value(140000))
+                .andExpect(jsonPath("$.duel.rewards.length()").value(12))
+                .andExpect(jsonPath("$.duel.rewards[0].fromLevel").value(1))
+                .andExpect(jsonPath("$.duel.rewards[6].fromLevel").value(15))
+                .andExpect(jsonPath("$.duel.rewards[6].draw").value(1050000))
                 .andExpect(jsonPath("$.duel.winRewardPercents.length()").value(6))
                 .andExpect(jsonPath("$.duel.winRewardPercents[0].levelGap").value(-3))
                 .andExpect(jsonPath("$.duel.winRewardPercents[0].percent").value(30))
@@ -86,7 +94,8 @@ class ForgeControllerTest {
                 .andExpect(jsonPath("$.attendedToday").value(false))
                 .andExpect(jsonPath("$.attendanceStreak").value(0))
                 .andExpect(jsonPath("$.representativeWeaponId").isNumber())
-                .andExpect(jsonPath("$.remainingDuels").value(10));
+                .andExpect(jsonPath("$.remainingDuels").value(10))
+                .andExpect(jsonPath("$.powerBonus").value(0));
     }
 
     @Test
@@ -160,5 +169,27 @@ class ForgeControllerTest {
         mockMvc.perform(get("/api/forge/duels").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void 무기를_잠그면_팔기가_409고_풀면_팔린다() throws Exception {
+        String token = tokenOfNewMember();
+        String profile = mockMvc.perform(get("/api/forge/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        int weaponId = JsonPath.read(profile, "$.representativeWeaponId");
+
+        mockMvc.perform(put("/api/forge/weapons/{id}/lock", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/forge/weapons").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(jsonPath("$[0].locked").value(true));
+        mockMvc.perform(post("/api/forge/weapons/{id}/sell", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("FORGE_WEAPON_LOCKED_EXCEPTION"));
+        mockMvc.perform(delete("/api/forge/weapons/{id}/lock", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/forge/weapons/{id}/sell", weaponId).header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
     }
 }

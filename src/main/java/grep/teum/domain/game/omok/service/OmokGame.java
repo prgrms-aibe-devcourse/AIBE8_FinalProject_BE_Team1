@@ -31,6 +31,9 @@ public class OmokGame {
     // 새로고침처럼 바로 다시 접속하는 경우만 살리고, 브라우저를 끄거나 연결을 끊으면 곧바로 진다
     public static final Duration RECONNECT_TIME = Duration.ofSeconds(3);
 
+    // AI의 회원 번호. 회원 번호는 1부터라 실제 회원과 겹치지 않는다. AI는 언제나 백이다
+    public static final Long AI_MEMBER_ID = 0L;
+
     private final String id;
     private final OmokBoard board = new OmokBoard();
     // 둔 순서대로 쌓는다. 수 번호 표시와 무르기에 쓴다
@@ -280,6 +283,15 @@ public class OmokGame {
     // 끝난 판은 기다리는 사람이 없다
     public Map<Stone, Instant> getReconnectDeadlines() {
         return status == GameStatus.PLAYING ? Map.copyOf(reconnectDeadlines) : Map.of();
+    }
+
+    public boolean isAgainstAi() {
+        return whiteMemberId.equals(AI_MEMBER_ID);
+    }
+
+    // 지금 차례인 사람의 시간이 시작된 뒤로 이만큼 지났는지
+    public boolean hasThoughtFor(Duration thinkingTime, Instant now) {
+        return deadline != null && !now.isBefore(deadline.minus(TURN_TIME).plus(thinkingTime));
     }
 
     public Position getLastMove() {
