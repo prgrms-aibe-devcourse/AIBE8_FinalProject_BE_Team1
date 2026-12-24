@@ -1,5 +1,6 @@
 package grep.teum.domain.game.omok.repository;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,9 +18,14 @@ public class OmokSessionRepository {
 
     private final Map<Long, WebSocketSession> sessions = new ConcurrentHashMap<>();
 
-    public WebSocketSession save(Long memberId, WebSocketSession session) {
-        sessions.put(memberId, session);
-        return session;
+    // 이 회원의 앞 연결이 있었으면 돌려준다. 부르는 쪽이 끊는다
+    public Optional<WebSocketSession> save(Long memberId, WebSocketSession session) {
+        return Optional.ofNullable(sessions.put(memberId, session));
+    }
+
+    // 지금 연결 전부. 목록을 복사해 주므로 도는 동안 접속하거나 끊겨도 괜찮다
+    public List<WebSocketSession> findAll() {
+        return List.copyOf(sessions.values());
     }
 
     public Optional<WebSocketSession> findByMemberId(Long id) {

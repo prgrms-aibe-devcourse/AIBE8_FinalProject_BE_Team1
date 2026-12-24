@@ -180,7 +180,8 @@ public class OmokBattleService {
 
     // 판 모양은 잠근 채로 불러야 한다. 잠금 밖에서 만들면 다른 스레드가 바꾸는 중인 판을 읽는다
     private OmokBoardResult toResult(OmokGame game) {
-        return new OmokBoardResult(game.getBlackMemberId(), game.getWhiteMemberId(), omokMapper.toResponse(game));
+        return new OmokBoardResult(
+                game.getBlackMemberId(), game.getWhiteMemberId(), game.isFriendGame(), omokMapper.toResponse(game));
     }
 
     // 판이 끝났으면 흑, 백 회원의 대국 중 기록을 지운다. 끝난 판은 대국 중 기록이 없어 다시 바뀌지 않는다.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.Position;
 import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
@@ -11,8 +12,11 @@ import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.enums.Stone;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
+import grep.teum.domain.game.omok.repository.OmokInviteRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
+import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.record.service.GameRecordService;
+import grep.teum.domain.member.service.MemberService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.Instant;
@@ -23,8 +27,14 @@ import org.junit.jupiter.api.Test;
 class OmokBattleServiceTest {
 
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
-    private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, new OmokMatchRepository(), mock(GameRecordService.class));
+    private final OmokMatchService omokMatchService = new OmokMatchService(
+            omokGameRepository,
+            new OmokMatchRepository(),
+            new OmokInviteRepository(),
+            new OmokSessionRepository(),
+            mock(GameRecordService.class),
+            mock(FriendService.class),
+            mock(MemberService.class));
     private final OmokBattleService omokBattleService =
             new OmokBattleService(omokGameRepository, new OmokMapper(), mock(GameRecordService.class), new OmokAi());
 

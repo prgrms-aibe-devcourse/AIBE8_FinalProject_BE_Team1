@@ -55,7 +55,7 @@ class GameRecordControllerTest {
                 .getId();
         OmokGame game = new OmokGame("rec-api-1", me, rival, Instant.now());
         game.resignBy(rival);
-        gameRecordService.save(new OmokBoardResult(me, rival, new OmokMapper().toResponse(game)));
+        gameRecordService.save(new OmokBoardResult(me, rival, false, new OmokMapper().toResponse(game)));
 
         mockMvc.perform(get(URL).header(
                                 HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(me, "USER")))
@@ -91,7 +91,7 @@ class GameRecordControllerTest {
                 .getId();
         OmokGame game = new OmokGame("ranking-api-1", me, rival, Instant.now());
         game.resignBy(rival);
-        gameRecordService.save(new OmokBoardResult(me, rival, new OmokMapper().toResponse(game)));
+        gameRecordService.save(new OmokBoardResult(me, rival, false, new OmokMapper().toResponse(game)));
 
         mockMvc.perform(get(RANKING_URL)
                         .param("nickname", "랭킹API")

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.dto.response.OmokGameResponse;
 import grep.teum.domain.game.omok.enums.GameStatus;
+import grep.teum.domain.game.record.dto.response.FriendOmokRecordResponse;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse.RecentGame;
@@ -67,7 +68,7 @@ class GameRecordServiceTest {
                 false,
                 Map.of(),
                 false);
-        return new OmokBoardResult(black, white, game);
+        return new OmokBoardResult(black, white, false, game);
     }
 
     // loser가 진 판을 저장한다
@@ -259,5 +260,36 @@ class GameRecordServiceTest {
         assertThat(after).extracting(Ranker::nickname).containsExactly("탈퇴순위1", "탈퇴순위3");
         assertThat(after.get(0).rank()).isEqualTo(before.get(0).rank());
         assertThat(after.get(1).rank()).isEqualTo(before.get(2).rank() - 1);
+    }
+
+    // ===== 친구 대국 (#373) =====
+
+    private void saveFriendGame(Long black, Long white, GameStatus status) {
+        gameRecordService.save(new OmokBoardResult(
+                black, white, true, result(black, white, status).game()));
+    }
+
+    @Test
+    void 친구_대국은_점수와_최근_기록에_남지_않고_상대_전적에만_남는다() {
+        saveFriendGame(me, rival, GameStatus.BLACK_WIN); // 흑으로 승
+        saveFriendGame(rival, me, GameStatus.WHITE_WIN); // 백으로 승
+        saveFriendGame(rival, me, GameStatus.BLACK_WIN); // 백으로 패
+        saveFriendGame(me, rival, GameStatus.DRAW);
+        saveGame(me, rival, rival); // 랜덤 매칭은 상대 전적에 넣지 않는다
+
+        assertThat(gameRecordService.getFriendRecords(me))
+                .containsExactly(new FriendOmokRecordResponse(rival, 2, 1, 1));
+        assertThat(gameRecordService.getFriendRecords(rival))
+                .containsExactly(new FriendOmokRecordResponse(me, 1, 2, 1));
+        assertThat(gameRecordService.getPlayer(me))
+                .isEqualTo(new GamePlayerResponse("전적나", 1020, OmokTier.JUNIOR, 1, 0, 0, 1, 1));
+        assertThat(gameRecordService.getMyRecord(me).recentGames()).hasSize(1);
+    }
+
+    @Test
+    void 친구_대국을_둔_적이_없으면_상대_전적은_비어_있다() {
+        saveGame(me, rival, rival);
+
+        assertThat(gameRecordService.getFriendRecords(me)).isEmpty();
     }
 }

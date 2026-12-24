@@ -2,6 +2,7 @@ package grep.teum.domain.game.record.service;
 
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.record.dto.OmokRankRow;
+import grep.teum.domain.game.record.dto.response.FriendOmokRecordResponse;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse;
 import grep.teum.domain.game.record.dto.response.MyGameRecordResponse.RecentGame;
@@ -45,6 +46,10 @@ public class GameRecordService {
     @Transactional
     public void save(OmokBoardResult result) {
         OmokRecord record = omokRecordRepository.save(new OmokRecord(result));
+        // 친구 대국은 상대 전적에만 남긴다. 점수에 넣으면 친구끼리 일부러 져 주며 랭킹을 올릴 수 있다
+        if (record.isFriendGame()) {
+            return;
+        }
         Stream.of(record.getBlackMemberId(), record.getWhiteMemberId())
                 .sorted()
                 .forEach(memberId -> addToStat(record, memberId));
@@ -67,8 +72,7 @@ public class GameRecordService {
 
     // 내 전적과 최근 5판. 상대 닉네임은 한 번에 찾는다
     public MyGameRecordResponse getMyRecord(Long memberId) {
-        List<OmokRecord> recentRecords =
-                omokRecordRepository.findTop5ByBlackMemberIdOrWhiteMemberIdOrderByIdDesc(memberId, memberId);
+        List<OmokRecord> recentRecords = omokRecordRepository.findRecent(memberId);
         Map<Long, String> nicknames = memberService.findNicknames(recentRecords.stream()
                 .map(record -> record.opponentOf(memberId))
                 .toList());
@@ -76,6 +80,11 @@ public class GameRecordService {
                 .map(record -> gameRecordMapper.toRecentGame(record, memberId, nicknames))
                 .toList();
         return new MyGameRecordResponse(getPlayer(memberId), recentGames);
+    }
+
+    // 친구 대국을 한 번이라도 둔 상대마다 한 줄. 지금은 친구가 아닌 회원도 들어 있다
+    public List<FriendOmokRecordResponse> getFriendRecords(Long memberId) {
+        return omokRecordRepository.findFriendRecords(memberId);
     }
 
     // 랭킹 한 쪽. 탈퇴한 회원은 뺀다. nickname을 주면 닉네임에 그 글자가 들어간 회원만, 전체 랭킹에서의 순위 그대로 보여 준다

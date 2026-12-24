@@ -46,6 +46,10 @@ public class OmokRecord extends BaseEntity {
     @Column(name = "move_count", nullable = false)
     private int moveCount;
 
+    // 친구 대국인지. 점수·전적·최근 기록에 세지 않고 상대 전적에만 쓴다
+    @Column(name = "friend_game", nullable = false)
+    private boolean friendGame;
+
     // 끝난 판에서 만든다. 두는 중인 판은 승·패·무 어디에도 세지 않으므로 받지 않는다
     public OmokRecord(OmokBoardResult result) {
         OmokGameResponse game = result.game();
@@ -57,6 +61,7 @@ public class OmokRecord extends BaseEntity {
         this.whiteMemberId = result.whiteMemberId();
         this.status = game.status();
         this.moveCount = game.moves().size();
+        this.friendGame = result.friendGame();
     }
 
     public Long opponentOf(Long memberId) {
