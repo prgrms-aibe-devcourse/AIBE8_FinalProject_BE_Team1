@@ -71,6 +71,11 @@ public class ForgeProfileService {
         return profile;
     }
 
+    // 대장간에 온 적이 있는지. 온 적 없는 회원을 lockProfile로 잠그면 프로필과 첫 무기가 생기므로 먼저 확인한다
+    boolean hasProfile(Long memberId) {
+        return forgeProfileRepository.existsByMemberId(memberId);
+    }
+
     private void createProfile(Long memberId) {
         try {
             forgeProfileCreator.create(memberId);

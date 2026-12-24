@@ -128,6 +128,20 @@ public class ForgeProfile extends BaseEntity {
         gold += amount;
     }
 
+    // 방어 보상을 받고 실제로 받은 골드를 돌려준다. 오늘 받을 수 있는 횟수를 다 썼으면 0
+    public long earnDefenseReward(long amount, LocalDate today) {
+        if (!today.equals(defenseRewardDate)) {
+            defenseRewardDate = today;
+            defenseRewardToday = 0;
+        }
+        if (defenseRewardToday >= ForgeRule.DEFENSE_REWARD_LIMIT_PER_DAY) {
+            return 0;
+        }
+        defenseRewardToday++;
+        gold += amount;
+        return amount;
+    }
+
     public void addMasteryBonus() {
         powerBonus += ForgeRule.POWER_BONUS_PER_MASTERY;
     }
