@@ -2,7 +2,9 @@ package grep.teum.domain.collect.repository;
 
 import grep.teum.domain.collect.entity.CollectLog;
 import grep.teum.domain.collect.enums.CollectStatus;
+import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CollectLogRepository extends JpaRepository<CollectLog, Long> {
@@ -15,4 +17,6 @@ public interface CollectLogRepository extends JpaRepository<CollectLog, Long> {
 
     // 출처 ID로 조회하되 넘긴 상태(status)의 로그는 빼고 시작 시간이 가장 최근인 한 건을 조회
     Optional<CollectLog> findFirstBySourceIdAndStatusNotOrderByStartedAtDesc(Long sourceId, CollectStatus status);
+
+    List<CollectLog> findAllBySourceIdOrderByStartedAtDescIdDesc(Long sourceId, Limit limit);
 }

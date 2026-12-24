@@ -2,6 +2,7 @@ package grep.teum.domain.collect.controller;
 
 import grep.teum.domain.collect.dto.request.SourceCreateRequest;
 import grep.teum.domain.collect.dto.request.SourceEnabledChangeRequest;
+import grep.teum.domain.collect.dto.response.CollectLogResponse;
 import grep.teum.domain.collect.dto.response.CollectStatusResponse;
 import grep.teum.domain.collect.dto.response.SourceCreateResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,4 +36,12 @@ public interface SourceAdminControllerDocs {
                     + "이미 수집 중이라 건너뛴 LOCKED 기록은 마지막 수집으로 보지 않는다. "
                     + "수집한 적 없으면 last로 시작하는 값이 모두 null이고 수집 중이면 lastStatus가 RUNNING이고 lastFinishedAt이 null이다")
     ResponseEntity<List<CollectStatusResponse>> getCollectStatuses();
+
+    @Operation(
+            summary = "출처별 수집 기록 조회",
+            description = "출처 하나의 최근 수집 기록을 시작 시각 최신순으로 20건까지 준다. 꺼진 출처도 조회할 수 있다. "
+                    + "ADMIN만 쓸 수 있고 다른 회원은 403 FORBIDDEN_EXCEPTION이고 로그인하지 않으면 401 UNAUTHORIZED_EXCEPTION. "
+                    + "이미 수집 중이라 건너뛴 LOCKED 기록도 준다. "
+                    + "수집한 적 없으면 빈 배열이고 없는 출처는 404 SOURCE_NOT_FOUND_EXCEPTION")
+    ResponseEntity<List<CollectLogResponse>> getCollectLogs(Long sourceId);
 }
