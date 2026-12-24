@@ -84,6 +84,9 @@ public enum ErrorCode {
     ARTICLE_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
     TECH_BLOG_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "기술 블로그를 찾을 수 없습니다."),
 
+    // 채팅 (현정)
+    CHAT_MESSAGE_TOO_FREQUENT_EXCEPTION(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 보내 주세요."),
+
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
     KEYWORD_TERM_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "단어나 별칭 하나가 키워드 두 개를 가리킵니다."),

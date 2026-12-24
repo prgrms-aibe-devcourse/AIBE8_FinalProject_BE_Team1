@@ -1,0 +1,23 @@
+package grep.teum.domain.chat.controller;
+
+import grep.teum.domain.chat.dto.request.ChatMessageRequest;
+import grep.teum.domain.chat.dto.response.ChatMessageResponse;
+import grep.teum.global.response.CursorResponse;
+import grep.teum.global.security.LoginMember;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import org.springframework.http.ResponseEntity;
+
+public interface ChatControllerDocs {
+
+    @Operation(summary = "익명 전체 채팅 메시지 목록", description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다")
+    @SecurityRequirements
+    ResponseEntity<CursorResponse<ChatMessageResponse>> getMessages(
+            @Parameter(description = "첫 페이지는 비운다. 이전 메시지는 응답의 nextCursor") Long cursor);
+
+    @Operation(
+            summary = "익명 전체 채팅 메시지 보내기",
+            description = "공백만 있거나 300자를 넘으면 400을 준다. 5초 안에 6번째 메시지를 보내면 429 CHAT_MESSAGE_TOO_FREQUENT_EXCEPTION을 준다")
+    ResponseEntity<ChatMessageResponse> createMessage(LoginMember loginMember, ChatMessageRequest request);
+}
