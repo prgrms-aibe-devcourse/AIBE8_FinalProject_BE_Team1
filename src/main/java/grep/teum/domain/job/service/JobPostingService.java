@@ -18,6 +18,7 @@ import grep.teum.domain.job.repository.JobPostingRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -36,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class JobPostingService {
 
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final int MAX_POSTING_COUNT = 200;
     private static final String SARAMIN_FOLDER_NAME = "saramin";
 
@@ -127,7 +129,7 @@ public class JobPostingService {
     }
 
     /**
-     * 채용공고 파일 내용. 마감일이 가까운 순으로 200개를 고르고 상시채용은 맨 뒤에 둔다. (채용공고 정책 POL-JOB-15)
+     * 채용공고 파일 내용. 마감이 지나지 않은 공고를 마감일이 가까운 순으로 200개를 고르고 상시채용은 맨 뒤에 둔다. (채용공고 정책 POL-JOB-15)
      * 고른 공고를 지역 구역으로 묶는다. 근무지가 여러 곳인 공고는 구역마다 들어가고, 공고가 없는 지역은 주지 않는다.
      */
     public JobPostingFileResponse getPostingFile(String categoryValue, String careerValue) {
@@ -135,7 +137,7 @@ public class JobPostingService {
         JobCareer career = parseFilter(JobCareer.values(), careerValue);
 
         List<Long> ids = jobPostingRepository.findIdsByCategoryAndExperienceLevels(
-                category, career.getLevels(), PageRequest.of(0, MAX_POSTING_COUNT));
+                category, career.getLevels(), LocalDateTime.now(SEOUL), PageRequest.of(0, MAX_POSTING_COUNT));
         return new JobPostingFileResponse(category, career, groupByRegion(findInIdOrder(ids)));
     }
 

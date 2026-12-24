@@ -13,10 +13,13 @@ import grep.teum.domain.job.enums.ExperienceLevel;
 import grep.teum.domain.job.enums.JobCareer;
 import grep.teum.domain.job.enums.JobCategory;
 import grep.teum.domain.job.enums.JobRegion;
+import grep.teum.domain.job.repository.JobPostingRepository;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
@@ -25,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -35,10 +39,15 @@ import org.springframework.transaction.annotation.Transactional;
 class JobPostingFileTest {
 
     private static final Long SARAMIN_SOURCE_ID = 9001L;
-    private static final LocalDateTime BASE_DEADLINE = LocalDateTime.of(2026, 12, 20, 23, 59, 59);
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final LocalDateTime BASE_DEADLINE =
+            LocalDate.now(SEOUL).plusDays(1).atTime(23, 59, 59);
 
     @Autowired
     private JobPostingService jobPostingService;
+
+    @Autowired
+    private JobPostingRepository jobPostingRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -95,6 +104,25 @@ class JobPostingFileTest {
     }
 
     @Test
+    void 마감이_지난_공고는_주지_않고_상시채용은_준다() {
+        LocalDateTime expired = LocalDateTime.now(SEOUL).minusSeconds(1);
+        save(posting("expired", ExperienceLevel.NEW, expired, Set.of(JobRegion.SEOUL)));
+        save(posting("open", ExperienceLevel.NEW, BASE_DEADLINE, Set.of(JobRegion.SEOUL)));
+        save(posting("always", ExperienceLevel.NEW, null, Set.of(JobRegion.SEOUL)));
+
+        assertThat(companies(jobPostingService.getPostingFile("BACKEND", "NEW")))
+                .containsExactly("회사 open", "회사 always");
+    }
+
+    @Test
+    void 마감_시각이_지금과_같은_공고는_아직_준다() {
+        save(posting("at-now", ExperienceLevel.NEW, BASE_DEADLINE, Set.of(JobRegion.SEOUL)));
+
+        assertThat(findIds(BASE_DEADLINE)).hasSize(1);
+        assertThat(findIds(BASE_DEADLINE.plusSeconds(1))).isEmpty();
+    }
+
+    @Test
     void 공고는_마감일이_가까운_200개만_준다() {
         IntStream.range(0, 201)
                 .forEach(i -> save(
@@ -146,6 +174,11 @@ class JobPostingFileTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.INVALID_JOB_FILTER);
+    }
+
+    private List<Long> findIds(LocalDateTime now) {
+        return jobPostingRepository.findIdsByCategoryAndExperienceLevels(
+                JobCategory.BACKEND, List.of(ExperienceLevel.NEW), now, Pageable.unpaged());
     }
 
     private void save(CollectedJobPosting posting) {

@@ -20,16 +20,18 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     // 컬렉션 fetch와 개수 제한을 한 쿼리에 쓰면 Hibernate가 메모리에서 자르므로, 공고 id만 먼저 골라 자른다
     // 직군이 없는 공고(HN 채용공고)는 직군 조인에서 빠진다
+    // 마감 지난 공고는 새벽 정리 전까지 DB에 남아 있고 마감일 순의 맨 앞에 오므로 여기서 뺀다
     @Query("""
             select p.id
             from JobPostingCategory c
             join c.jobPosting p
             where c.category = :category
               and p.experienceLevel in :levels
+              and (p.deadline is null or p.deadline >= :now)
             order by p.deadline asc nulls last, p.id asc
             """)
     List<Long> findIdsByCategoryAndExperienceLevels(
-            JobCategory category, Collection<ExperienceLevel> levels, Pageable pageable);
+            JobCategory category, Collection<ExperienceLevel> levels, LocalDateTime now, Pageable pageable);
 
     @EntityGraph(attributePaths = {"regions"})
     List<JobPosting> findAllWithRegionsByIdIn(Collection<Long> ids);

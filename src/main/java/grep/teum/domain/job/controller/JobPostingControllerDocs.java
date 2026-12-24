@@ -18,7 +18,7 @@ public interface JobPostingControllerDocs {
 
     @Operation(
             summary = "채용공고 파일 내용",
-            description = "마감일이 가까운 순 최대 200개(상시채용은 맨 뒤)를 지역 구역으로 묶어 준다. "
+            description = "마감일이 가까운 순 최대 200개(상시채용은 맨 뒤)를 지역 구역으로 묶어 준다. 마감이 지난 공고는 주지 않는다. "
                     + "경력 무관 공고는 신입·경력 파일에 모두 들어간다. 값이 없거나 틀리면 400 INVALID_JOB_FILTER")
     @SecurityRequirements
     ResponseEntity<JobPostingFileResponse> getPostingFile(
