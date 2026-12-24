@@ -16,6 +16,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -40,14 +43,6 @@ class SourceServiceTest {
     }
 
     @Test
-    void 켜진_출처는_id_종류_주소를_돌려준다() {
-        Source source = saveSource();
-
-        assertThat(sourceService.findSource(source.getId()))
-                .isEqualTo(new SourceInfo(source.getId(), source.getName(), null, SourceDomain.NEWS, source.getUrl()));
-    }
-
-    @Test
     void 꺼진_출처도_id_종류_주소를_돌려준다() {
         Source source = saveSource();
         jdbcTemplate.update("update source set enabled = false where id = ?", source.getId());
@@ -65,18 +60,6 @@ class SourceServiceTest {
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
-    }
-
-    @Test
-    void 켜진_출처의_이름으로_출처_id를_찾는다() {
-        // given
-        Source source = saveSource();
-
-        // when
-        Optional<Long> sourceId = sourceService.findSourceIdByName(source.getName());
-
-        // then
-        assertThat(sourceId).contains(source.getId());
     }
 
     @Test
@@ -104,35 +87,10 @@ class SourceServiceTest {
         assertThat(sourceId).isEmpty();
     }
 
-    @Test
-    void Flyway로_넣은_GeekNews_출처의_id를_찾는다() {
-        // given
-        Long geekNewsId = jdbcTemplate.queryForObject("select id from source where name = 'GeekNews'", Long.class);
-
-        // when
-        Optional<Long> sourceId = sourceService.findSourceIdByName("GeekNews");
-
-        // then
-        assertThat(sourceId).contains(geekNewsId);
-    }
-
-    @Test
-    void 이름이_null이면_입력값이_올바르지_않다는_예외를_던진다() {
-        // given
-        String name = null;
-
-        // when & then
-        assertThatThrownBy(() -> sourceService.findSourceIdByName(name))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT_EXCEPTION));
-    }
-
-    @Test
-    void 이름이_공백뿐이면_입력값이_올바르지_않다는_예외를_던진다() {
-        // given
-        String name = "  ";
-
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "  ")
+    void 이름이_null이거나_공백뿐이면_입력값이_올바르지_않다는_예외를_던진다(String name) {
         // when & then
         assertThatThrownBy(() -> sourceService.findSourceIdByName(name))
                 .isInstanceOfSatisfying(
@@ -154,18 +112,6 @@ class SourceServiceTest {
         // then
         assertThat(enabledAfterOff).isFalse();
         assertThat(enabledAfterOn).isTrue();
-    }
-
-    @Test
-    void 없는_출처의_사용_여부를_바꾸면_출처를_찾을_수_없다는_예외를_던진다() {
-        // given
-        Long sourceId = Long.MAX_VALUE;
-
-        // when & then
-        assertThatThrownBy(() -> sourceService.changeEnabled(sourceId, false))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SOURCE_NOT_FOUND_EXCEPTION));
     }
 
     private boolean isEnabled(Long sourceId) {

@@ -25,7 +25,8 @@ public class SourceAdminController implements SourceAdminControllerDocs {
     @Override
     @PostMapping
     public ResponseEntity<SourceCreateResponse> createSource(@Valid @RequestBody SourceCreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(sourceService.createSource(request));
+        SourceCreateResponse response = sourceService.createSource(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @Override

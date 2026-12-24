@@ -1,0 +1,77 @@
+package grep.teum.domain.friend.service;
+
+import grep.teum.domain.block.service.MemberBlockService;
+import grep.teum.domain.friend.dto.response.FriendProfileResponse;
+import grep.teum.domain.friend.dto.response.FriendResponse;
+import grep.teum.domain.friend.repository.FriendRepository;
+import grep.teum.domain.member.entity.Member;
+import grep.teum.domain.member.service.MemberService;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class FriendService {
+
+    private final FriendRepository friendRepository;
+    private final MemberService memberService;
+    private final MemberBlockService memberBlockService;
+
+    public FriendProfileResponse getFriendProfile(Long memberId, String friendCode) {
+        return new FriendProfileResponse(getAddableMember(memberId, friendCode).getNickname());
+    }
+
+    @Transactional
+    public void createFriend(Long memberId, String friendCode) {
+        Long friendId = getAddableMember(memberId, friendCode).getId();
+        // 위 검사 뒤에 상대가 차단하면 차단한 사이인데 친구로 남는다. 저장이 끝날 때까지 차단을 기다리게 하고 다시 본다
+        if (memberBlockService.existsBlockBetweenForShare(memberId, friendId)) {
+            throw new BusinessException(ErrorCode.FRIEND_CODE_NOT_FOUND_EXCEPTION);
+        }
+        if (friendRepository.createIfAbsent(memberId, friendId, LocalDateTime.now()) == 0) {
+            throw new BusinessException(ErrorCode.ALREADY_FRIEND_EXCEPTION);
+        }
+    }
+
+    // 차단 관계도 없는 코드로 답한다. 따로 알려 주면 차단당한 사실이 드러난다
+    private Member getAddableMember(Long memberId, String friendCode) {
+        Member member = memberService
+                .findByFriendCode(friendCode)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FRIEND_CODE_NOT_FOUND_EXCEPTION));
+        if (member.getId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.OWN_FRIEND_CODE_EXCEPTION);
+        }
+        if (memberBlockService.existsBlockBetween(memberId, member.getId())) {
+            throw new BusinessException(ErrorCode.FRIEND_CODE_NOT_FOUND_EXCEPTION);
+        }
+        if (friendRepository.existsBetween(memberId, member.getId())) {
+            throw new BusinessException(ErrorCode.ALREADY_FRIEND_EXCEPTION);
+        }
+        return member;
+    }
+
+    // 탈퇴한 회원은 닉네임이 없어 빠진다. 줄은 남겨 두어서 2주 안에 복구하면 다시 보인다
+    public List<FriendResponse> getFriends(Long memberId) {
+        List<Long> friendIds = friendRepository.findAllByMemberId(memberId).stream()
+                .map(friend -> friend.getFriendIdOf(memberId))
+                .toList();
+        Map<Long, String> nicknames = memberService.findNicknames(friendIds);
+        return friendIds.stream()
+                .filter(nicknames::containsKey)
+                .map(friendId -> new FriendResponse(friendId, nicknames.get(friendId)))
+                .toList();
+    }
+
+    // 한 쌍에 한 줄이라 한 명이 지우면 양쪽 목록에서 사라진다
+    @Transactional
+    public void deleteFriend(Long memberId, Long friendId) {
+        friendRepository.deleteBetween(memberId, friendId);
+    }
+}

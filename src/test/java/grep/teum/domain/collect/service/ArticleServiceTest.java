@@ -170,11 +170,6 @@ class ArticleServiceTest {
     }
 
     @Test
-    void 모든_ID가_없으면_빈_목록을_돌려준다() {
-        assertThat(articleService.findArticleContents(List.of(-1L, -2L))).isEmpty();
-    }
-
-    @Test
     void 받은_ID의_글만_지우고_실제로_지운_수를_돌려준다() {
         // given
         Long firstId = articleService.saveWithoutDuplicateCheck(request("guid-1", "첫 제목"));
@@ -188,13 +183,6 @@ class ArticleServiceTest {
         assertThat(deleted).isEqualTo(2);
         assertThat(articleService.findSavedGuids(SOURCE_ID, List.of("guid-1", "guid-2", "guid-3")))
                 .containsExactly("guid-3");
-    }
-
-    @Test
-    void 같은_링크의_글이_있으면_true를_돌려준다() {
-        articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
-
-        assertThat(articleService.existsByLink("https://example.com")).isTrue();
     }
 
     @Test

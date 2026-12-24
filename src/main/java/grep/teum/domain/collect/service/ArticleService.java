@@ -35,10 +35,13 @@ public class ArticleService {
 
     @Transactional
     public Optional<Long> saveIfAbsent(ArticleSaveRequest request) {
-        if (articleRepository.existsBySourceIdAndGuid(request.sourceId(), request.guid())) {
+        boolean alreadySaved = articleRepository.existsBySourceIdAndGuid(request.sourceId(), request.guid());
+        if (alreadySaved) {
             return Optional.empty();
         }
-        return Optional.of(saveWithoutDuplicateCheck(request));
+
+        Long articleId = saveWithoutDuplicateCheck(request);
+        return Optional.of(articleId);
     }
 
     @Transactional
@@ -46,7 +49,10 @@ public class ArticleService {
         if (!validator.validate(request).isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_EXCEPTION);
         }
-        return articleRepository.save(articleMapper.toEntity(request)).getId();
+
+        Article article = articleMapper.toEntity(request);
+        articleRepository.save(article);
+        return article.getId();
     }
 
     @Transactional
@@ -65,7 +71,9 @@ public class ArticleService {
 
     public List<ArticleContent> findArticleContents(List<Long> articleIds) {
         if (articleIds.isEmpty()) return List.of();
-        return articleMapper.toContentList(articleRepository.findAllById(articleIds));
+
+        List<Article> articles = articleRepository.findAllById(articleIds);
+        return articleMapper.toContentList(articles);
     }
 
     public CursorResponse<ArticleContent> findLatestArticles(

@@ -37,5 +37,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     boolean existsByFriendCode(String friendCode);
 
+    Optional<Member> findByFriendCode(String friendCode);
+
     Optional<Member> findByGoogleId(String googleId);
 }
