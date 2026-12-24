@@ -17,7 +17,7 @@ public interface MemberBlockControllerDocs {
 
     @Operation(
             summary = "회원 차단",
-            description = "새로 차단하면 201, 이미 차단한 회원이면 200. 본문은 없다. "
+            description = "새로 차단하면 201, 이미 차단한 회원이면 200. 본문은 없다. 친구였다면 친구도 끊긴다. "
                     + "나 자신이면 400 SELF_BLOCK_EXCEPTION, 없거나 탈퇴한 회원이면 404 MEMBER_NOT_FOUND_EXCEPTION")
     ResponseEntity<Void> createBlock(LoginMember loginMember, MemberBlockRequest request);
 
