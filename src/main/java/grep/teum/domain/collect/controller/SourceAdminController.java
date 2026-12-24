@@ -2,6 +2,7 @@ package grep.teum.domain.collect.controller;
 
 import grep.teum.domain.collect.dto.request.SourceCreateRequest;
 import grep.teum.domain.collect.dto.request.SourceEnabledChangeRequest;
+import grep.teum.domain.collect.dto.response.CollectLogResponse;
 import grep.teum.domain.collect.dto.response.CollectStatusResponse;
 import grep.teum.domain.collect.dto.response.SourceCreateResponse;
 import grep.teum.domain.collect.service.CollectLogService;
@@ -39,6 +40,13 @@ public class SourceAdminController implements SourceAdminControllerDocs {
     @GetMapping("/collect-status")
     public ResponseEntity<List<CollectStatusResponse>> getCollectStatuses() {
         List<CollectStatusResponse> responses = collectLogService.getCollectStatuses();
+        return ResponseEntity.ok(responses);
+    }
+
+    @Override
+    @GetMapping("/{sourceId}/collect-logs")
+    public ResponseEntity<List<CollectLogResponse>> getCollectLogs(@PathVariable Long sourceId) {
+        List<CollectLogResponse> responses = collectLogService.getCollectLogs(sourceId);
         return ResponseEntity.ok(responses);
     }
 }
