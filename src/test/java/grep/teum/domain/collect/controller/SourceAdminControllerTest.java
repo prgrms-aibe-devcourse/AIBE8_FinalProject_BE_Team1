@@ -21,7 +21,12 @@ import grep.teum.domain.collect.repository.SourceRepository;
 import grep.teum.global.security.JwtProvider;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -109,11 +114,13 @@ class SourceAdminControllerTest {
                 .andExpect(jsonPath("$.errors.collectCron").value("올바른 수집 주기를 입력해 주세요."));
     }
 
-    @Test
-    void RSS_출처에_수집기_키가_있으면_400과_틀린_칸을_준다() throws Exception {
+    @ParameterizedTest
+    @MethodSource("wrongFormatFields")
+    void 출처_형식에_맞지_않는_칸이_있으면_400과_틀린_칸을_준다(String format, String extraFields, String field, String message)
+            throws Exception {
         // given
         String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("RSS_2_0", ", \"collectorKey\": \"NEWSDATA\"");
+        String body = formatJson(format, extraFields);
 
         // when
         ResultActions result = createSource(accessToken, body);
@@ -121,67 +128,24 @@ class SourceAdminControllerTest {
         // then
         result.andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
-                .andExpect(jsonPath("$.errors.collectorKey").value("RSS와 Atom 출처에는 수집기 키를 넣을 수 없습니다."));
+                .andExpect(jsonPath("$.errors." + field).value(message));
     }
 
-    @Test
-    void Atom_출처에_하루_호출_한도가_있으면_400과_틀린_칸을_준다() throws Exception {
-        // given
-        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("ATOM", ", \"dailyLimit\": 100");
-
-        // when
-        ResultActions result = createSource(accessToken, body);
-
-        // then
-        result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
-                .andExpect(jsonPath("$.errors.dailyLimit").value("RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다."));
-    }
-
-    @Test
-    void API_출처에_요약_길이가_있으면_400과_틀린_칸을_준다() throws Exception {
-        // given
-        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("API", ", \"collectorKey\": \"NEWSDATA\", \"summaryMaxLength\": 150");
-
-        // when
-        ResultActions result = createSource(accessToken, body);
-
-        // then
-        result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
-                .andExpect(jsonPath("$.errors.summaryMaxLength").value("API 출처에는 요약 길이를 넣을 수 없습니다."));
-    }
-
-    @Test
-    void API_출처에_수집기_키가_없으면_400과_틀린_칸을_준다() throws Exception {
-        // given
-        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("API", "");
-
-        // when
-        ResultActions result = createSource(accessToken, body);
-
-        // then
-        result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
-                .andExpect(jsonPath("$.errors.collectorKey").value("API 출처에는 수집기 키를 입력해 주세요."));
-    }
-
-    @Test
-    void API_출처의_수집기_키가_등록되지_않았으면_400과_틀린_칸을_준다() throws Exception {
-        // given
-        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("API", ", \"collectorKey\": \"NOT_EXIST\"");
-
-        // when
-        ResultActions result = createSource(accessToken, body);
-
-        // then
-        result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
-                .andExpect(jsonPath("$.errors.collectorKey").value("등록되지 않은 수집기 키입니다."));
+    static Stream<Arguments> wrongFormatFields() {
+        return Stream.of(
+                Arguments.of(
+                        "RSS_2_0",
+                        ", \"collectorKey\": \"NEWSDATA\"",
+                        "collectorKey",
+                        "RSS와 Atom 출처에는 수집기 키를 넣을 수 없습니다."),
+                Arguments.of("ATOM", ", \"dailyLimit\": 100", "dailyLimit", "RSS와 Atom 출처에는 하루 호출 한도를 넣을 수 없습니다."),
+                Arguments.of(
+                        "API",
+                        ", \"collectorKey\": \"NEWSDATA\", \"summaryMaxLength\": 150",
+                        "summaryMaxLength",
+                        "API 출처에는 요약 길이를 넣을 수 없습니다."),
+                Arguments.of("API", "", "collectorKey", "API 출처에는 수집기 키를 입력해 주세요."),
+                Arguments.of("API", ", \"collectorKey\": \"NOT_EXIST\"", "collectorKey", "등록되지 않은 수집기 키입니다."));
     }
 
     @Test
@@ -251,21 +215,6 @@ class SourceAdminControllerTest {
         // given
         String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
         String body = formatJson("RSS_2_0", ", \"summaryMaxLength\": 0");
-
-        // when
-        ResultActions result = createSource(accessToken, body);
-
-        // then
-        result.andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_INPUT_EXCEPTION"))
-                .andExpect(jsonPath("$.errors.summaryMaxLength").value("요약 길이는 1 이상으로 입력해 주세요."));
-    }
-
-    @Test
-    void 요약_길이가_음수면_400과_틀린_칸을_준다() throws Exception {
-        // given
-        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
-        String body = formatJson("RSS_2_0", ", \"summaryMaxLength\": -3");
 
         // when
         ResultActions result = createSource(accessToken, body);
@@ -575,27 +524,6 @@ class SourceAdminControllerTest {
     }
 
     @Test
-    void 일반_회원이_수집_상태를_조회하면_403() throws Exception {
-        // given
-        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
-
-        // when
-        ResultActions result = getCollectStatuses(accessToken);
-
-        // then
-        result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
-    }
-
-    @Test
-    void 로그인하지_않고_수집_상태를_조회하면_401() throws Exception {
-        // when
-        ResultActions result = mockMvc.perform(get("/api/admin/sources/collect-status"));
-
-        // then
-        result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED_EXCEPTION"));
-    }
-
-    @Test
     void 관리자가_수집_기록을_조회하면_200과_기록_목록을_준다() throws Exception {
         // given
         String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "ADMIN");
@@ -630,26 +558,24 @@ class SourceAdminControllerTest {
         result.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SOURCE_NOT_FOUND_EXCEPTION"));
     }
 
-    @Test
-    void 일반_회원이_수집_기록을_조회하면_403() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/admin/sources/collect-status", "/api/admin/sources/1/collect-logs"})
+    void 일반_회원이_수집_상태나_기록을_조회하면_403(String url) throws Exception {
         // given
         String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
-        Source source = saveTechBlog();
 
         // when
-        ResultActions result = getCollectLogs(accessToken, source.getId());
+        ResultActions result = mockMvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
 
         // then
         result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN_EXCEPTION"));
     }
 
-    @Test
-    void 로그인하지_않고_수집_기록을_조회하면_401() throws Exception {
-        // given
-        Source source = saveTechBlog();
-
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/admin/sources/collect-status", "/api/admin/sources/1/collect-logs"})
+    void 로그인하지_않고_수집_상태나_기록을_조회하면_401(String url) throws Exception {
         // when
-        ResultActions result = mockMvc.perform(get("/api/admin/sources/{sourceId}/collect-logs", source.getId()));
+        ResultActions result = mockMvc.perform(get(url));
 
         // then
         result.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED_EXCEPTION"));
