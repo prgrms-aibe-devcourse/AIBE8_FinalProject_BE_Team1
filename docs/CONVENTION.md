@@ -196,6 +196,7 @@ grep.teum
 └── domain/              ← 각자 맡은 도메인 (괄호 안은 ERD 테이블)
     ├── member/          영서   Member, MemberSetting, AccessLog    (member, member_setting, access_log)
     ├── friend/          영서   Friend                              (friend)
+    ├── block/           영서   MemberBlock                         (member_block) 친구·커뮤니티·채팅이 같이 쓰는 회원 차단
     ├── report/          영서   Report, Sanction                    (report, sanction)
     ├── community/       영서   Post, Comment, Reaction             (post, comment, reaction) 자유게시판
     ├── collect/         현정   Source, Article, CollectLog         (source, article, collect_log) 공통 수집·공통 글·수집 기록, RSS·Atom 읽기
