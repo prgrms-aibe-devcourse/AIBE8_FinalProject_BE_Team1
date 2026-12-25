@@ -1,5 +1,6 @@
 package grep.teum.domain.collect.scheduler;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -12,12 +13,14 @@ import static org.mockito.Mockito.verify;
 
 import grep.teum.domain.collect.entity.CollectLog;
 import grep.teum.domain.collect.entity.Source;
+import grep.teum.domain.collect.enums.CollectStatus;
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.collect.enums.SourceFormat;
 import grep.teum.domain.collect.enums.TriggerType;
 import grep.teum.domain.collect.repository.CollectLogRepository;
 import grep.teum.domain.collect.repository.SourceRepository;
 import grep.teum.domain.collect.service.CollectService;
+import grep.teum.global.exception.ErrorCode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -95,6 +98,23 @@ class CollectSchedulerTest {
         collectScheduler.collectMissedSources(LocalDateTime.of(2026, 12, 10, 6, 20));
 
         verify(collectService, after(300).never()).collect(anyLong(), eq(TriggerType.SCHEDULED));
+    }
+
+    @Test
+    void 서버가_꺼져_RUNNING으로_남은_기록은_켜질_때_FAILED로_바꾼다() {
+        // given
+        CollectLog interrupted =
+                new CollectLog(RSS_NEWS_ID, TriggerType.SCHEDULED, LocalDateTime.of(2026, 12, 10, 6, 0));
+        given(collectLogRepository.findAllByStatus(CollectStatus.RUNNING)).willReturn(List.of(interrupted));
+
+        // when
+        collectScheduler.failInterruptedCollects();
+
+        // then
+        assertThat(interrupted.getStatus()).isEqualTo(CollectStatus.FAILED);
+        assertThat(interrupted.getErrorMessage()).isEqualTo(ErrorCode.COLLECT_INTERRUPTED_EXCEPTION.getMessage());
+        assertThat(interrupted.getFinishedAt()).isNotNull();
+        verify(collectLogRepository).saveAll(List.of(interrupted));
     }
 
     private void lastStartedAt(long sourceId, LocalDateTime startedAt) {

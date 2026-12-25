@@ -88,10 +88,10 @@ class ForgeDiceTest {
     }
 
     @Test
-    void 결투_운은_095배에서_105배_사이다() {
-        assertThat(diceRolling(0, 0).rollDuelLuck()).isCloseTo(0.95, within(1e-9));
+    void 결투_운은_09배에서_11배_사이다() {
+        assertThat(diceRolling(0, 0).rollDuelLuck()).isCloseTo(0.9, within(1e-9));
         assertThat(diceRolling(0, 0.5).rollDuelLuck()).isCloseTo(1.0, within(1e-9));
-        assertThat(diceRolling(0, Math.nextDown(1.0)).rollDuelLuck()).isCloseTo(1.05, within(1e-9));
+        assertThat(diceRolling(0, Math.nextDown(1.0)).rollDuelLuck()).isCloseTo(1.1, within(1e-9));
     }
 
     @Test

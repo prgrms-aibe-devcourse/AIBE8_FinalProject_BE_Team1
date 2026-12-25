@@ -69,6 +69,11 @@ public class FriendService {
                 .toList();
     }
 
+    // 친구끼리만 하는 기능(게임·채팅)이 쓴다. 탈퇴한 회원의 친구 줄도 남아 있으므로 상대가 탈퇴했는지는 따로 확인한다
+    public boolean existsFriendBetween(Long memberId, Long otherMemberId) {
+        return friendRepository.existsBetween(memberId, otherMemberId);
+    }
+
     // 한 쌍에 한 줄이라 한 명이 지우면 양쪽 목록에서 사라진다
     @Transactional
     public void deleteFriend(Long memberId, Long friendId) {

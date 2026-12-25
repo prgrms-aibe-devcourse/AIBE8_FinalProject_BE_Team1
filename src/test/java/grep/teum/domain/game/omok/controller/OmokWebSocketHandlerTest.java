@@ -14,10 +14,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.game.omok.dto.OmokBoardResult;
 import grep.teum.domain.game.omok.enums.GameStatus;
 import grep.teum.domain.game.omok.mapper.OmokMapper;
 import grep.teum.domain.game.omok.repository.OmokGameRepository;
+import grep.teum.domain.game.omok.repository.OmokInviteRepository;
 import grep.teum.domain.game.omok.repository.OmokMatchRepository;
 import grep.teum.domain.game.omok.repository.OmokSessionRepository;
 import grep.teum.domain.game.omok.service.OmokAi;
@@ -26,6 +28,8 @@ import grep.teum.domain.game.omok.service.OmokMatchService;
 import grep.teum.domain.game.record.dto.response.GamePlayerResponse;
 import grep.teum.domain.game.record.enums.OmokTier;
 import grep.teum.domain.game.record.service.GameRecordService;
+import grep.teum.domain.member.entity.Member;
+import grep.teum.domain.member.service.MemberService;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
@@ -37,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.json.JsonMapper;
@@ -49,8 +54,16 @@ class OmokWebSocketHandlerTest {
     private final OmokGameRepository omokGameRepository = new OmokGameRepository();
     private final OmokMatchRepository omokMatchRepository = new OmokMatchRepository();
     private final GameRecordService gameRecordService = mock(GameRecordService.class);
-    private final OmokMatchService omokMatchService =
-            new OmokMatchService(omokGameRepository, omokMatchRepository, gameRecordService);
+    private final FriendService friendService = mock(FriendService.class);
+    private final MemberService memberService = mock(MemberService.class);
+    private final OmokMatchService omokMatchService = new OmokMatchService(
+            omokGameRepository,
+            omokMatchRepository,
+            new OmokInviteRepository(),
+            omokSessionRepository,
+            gameRecordService,
+            friendService,
+            memberService);
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final OmokSocketSender omokSocketSender = new OmokSocketSender(omokSessionRepository, jsonMapper);
     private final OmokWebSocketHandler handler = new OmokWebSocketHandler(
@@ -137,7 +150,7 @@ class OmokWebSocketHandlerTest {
         // 두 사람 모두 같은 대국자 정보를 받는다. 탈퇴한 회원은 nickname이 null (#271)
         String players =
                 ",\"black\":{\"nickname\":\"일곱\",\"score\":1045,\"tier\":\"JUNIOR\",\"wins\":3,\"losses\":1,\"draws\":0,\"winStreak\":2,\"bestWinStreak\":3},"
-                        + "\"white\":{\"nickname\":null,\"score\":1000,\"tier\":\"JUNIOR\",\"wins\":0,\"losses\":0,\"draws\":1,\"winStreak\":0,\"bestWinStreak\":0}}";
+                        + "\"white\":{\"nickname\":null,\"score\":1000,\"tier\":\"JUNIOR\",\"wins\":0,\"losses\":0,\"draws\":1,\"winStreak\":0,\"bestWinStreak\":0},\"friendId\":null}";
         assertThat(sentTo(seven))
                 .isEqualTo("{\"type\":\"MATCHED\",\"gameId\":\"" + gameId + "\",\"stone\":\"BLACK\",\"deadline\":"
                         + deadline + players);
@@ -444,7 +457,7 @@ class OmokWebSocketHandlerTest {
                 .startsWith(
                         "{\"type\":\"RESUMED\",\"stone\":\"BLACK\","
                                 + "\"black\":{\"nickname\":\"일곱\",\"score\":1045,\"tier\":\"JUNIOR\",\"wins\":3,\"losses\":1,\"draws\":0,\"winStreak\":2,\"bestWinStreak\":3},"
-                                + "\"white\":{\"nickname\":\"열둘\",\"score\":1000,\"tier\":\"JUNIOR\",\"wins\":0,\"losses\":0,\"draws\":1,\"winStreak\":0,\"bestWinStreak\":0},\"game\":{")
+                                + "\"white\":{\"nickname\":\"열둘\",\"score\":1000,\"tier\":\"JUNIOR\",\"wins\":0,\"losses\":0,\"draws\":1,\"winStreak\":0,\"bestWinStreak\":0},\"friendId\":null,\"game\":{")
                 .contains("\"moves\":[{\"row\":7,\"col\":7}]", "\"reconnectDeadlines\":{}");
         assertThat(allSentTo(twelve).getLast())
                 .startsWith("{\"type\":\"BOARD\",")
@@ -559,5 +572,114 @@ class OmokWebSocketHandlerTest {
         WebSocketSession sevenAgain = connect(7L);
 
         verify(sevenAgain, never()).sendMessage(any());
+    }
+
+    // ===== 친구 대국 초대와 연결 하나 (#373) =====
+
+    private void makeFriends(Long memberId, Long friendId) {
+        when(friendService.existsFriendBetween(memberId, friendId)).thenReturn(true);
+        when(friendService.existsFriendBetween(friendId, memberId)).thenReturn(true);
+        for (Long id : List.of(memberId, friendId)) {
+            Member member = mock(Member.class);
+            when(member.getNickname()).thenReturn("회원" + id);
+            when(memberService.getMember(id)).thenReturn(member);
+        }
+    }
+
+    private void handle(WebSocketSession session, String type, Long friendId) throws Exception {
+        handler.handleTextMessage(
+                session, new TextMessage("{\"type\":\"%s\",\"friendId\":%d}".formatted(type, friendId)));
+    }
+
+    @Test
+    void 초대하면_두_사람에게_가고_수락하면_상대_번호와_함께_MATCHED가_간다() throws Exception {
+        makeFriends(7L, 12L);
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+
+        handle(seven, "INVITE", 12L);
+        assertThat(sentTo(seven)).contains("\"type\":\"INVITE_SENT\"", "\"friendId\":12", "회원12", "expiresAt");
+        assertThat(sentTo(twelve)).contains("\"type\":\"INVITED\"", "\"friendId\":7", "회원7", "expiresAt");
+
+        handle(twelve, "INVITE_ACCEPT", 7L);
+        assertThat(allSentTo(seven)).hasSize(2).last().asString().contains("MATCHED", "\"friendId\":12");
+        assertThat(allSentTo(twelve)).hasSize(2).last().asString().contains("MATCHED", "\"friendId\":7");
+    }
+
+    @Test
+    void 거절과_취소와_끊김은_이유와_함께_두_사람에게_간다() throws Exception {
+        makeFriends(7L, 12L);
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+
+        handle(seven, "INVITE", 12L);
+        handle(twelve, "INVITE_REJECT", 7L);
+        handle(seven, "INVITE", 12L);
+        handle(seven, "INVITE_CANCEL", null);
+        handle(seven, "INVITE", 12L);
+        handler.afterConnectionClosed(seven, CloseStatus.NORMAL);
+
+        assertThat(allSentTo(twelve))
+                .filteredOn(message -> message.contains("INVITE_CLOSED"))
+                .containsExactly(
+                        "{\"type\":\"INVITE_CLOSED\",\"friendId\":7,\"reason\":\"REJECTED\"}",
+                        "{\"type\":\"INVITE_CLOSED\",\"friendId\":7,\"reason\":\"CANCELED\"}",
+                        "{\"type\":\"INVITE_CLOSED\",\"friendId\":7,\"reason\":\"DISCONNECTED\"}");
+        assertThat(allSentTo(seven))
+                .filteredOn(message -> message.contains("INVITE_CLOSED"))
+                .hasSize(2);
+    }
+
+    @Test
+    void 받는_사람에게_보내지_못해도_초대한_사람의_연결은_괜찮다() throws Exception {
+        makeFriends(7L, 12L);
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        doThrow(new IOException("끊긴 연결")).when(twelve).sendMessage(any());
+
+        handle(seven, "INVITE", 12L);
+
+        assertThat(sentTo(seven)).contains("INVITE_SENT");
+    }
+
+    @Test
+    void 다른_창에서_접속하면_앞_연결은_REPLACED로_끊기고_대국과_초대는_이어진다() throws Exception {
+        makeFriends(7L, 12L);
+        WebSocketSession oldSeven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        handle(oldSeven, "INVITE", 12L);
+
+        WebSocketSession newSeven = connectAgain(oldSeven);
+        handler.afterConnectionClosed(oldSeven, OmokWebSocketHandler.REPLACED);
+
+        verify(oldSeven).close(OmokWebSocketHandler.REPLACED);
+        assertThat(sentTo(newSeven)).contains("INVITE_SENT");
+        handle(twelve, "INVITE_ACCEPT", 7L);
+
+        WebSocketSession newestSeven = connectAgain(newSeven);
+        handler.afterConnectionClosed(newSeven, OmokWebSocketHandler.REPLACED);
+        assertThat(allSentTo(newestSeven)).last().asString().contains("RESUMED", "\"friendId\":12", "PLAYING");
+    }
+
+    @Test
+    void 앞_연결을_끊다_실패해도_새_연결은_접속된다() throws Exception {
+        WebSocketSession oldSeven = connect(7L);
+        doThrow(new IOException("이미 끊김")).when(oldSeven).close(any());
+
+        WebSocketSession newSeven = connectAgain(oldSeven);
+
+        assertThat(omokSessionRepository.findByMemberId(7L)).contains(newSeven);
+    }
+
+    @Test
+    void ping은_한_연결이_실패해도_나머지에_간다() throws Exception {
+        WebSocketSession seven = connect(7L);
+        WebSocketSession twelve = connect(12L);
+        doThrow(new IOException("끊긴 연결")).when(seven).sendMessage(any());
+
+        omokSocketSender.pingAll();
+
+        verify(seven).sendMessage(any(PingMessage.class));
+        verify(twelve).sendMessage(any(PingMessage.class));
     }
 }

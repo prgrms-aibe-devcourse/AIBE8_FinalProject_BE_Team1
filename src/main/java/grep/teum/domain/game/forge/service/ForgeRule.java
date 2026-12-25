@@ -37,8 +37,12 @@ public final class ForgeRule {
     public static final int DUEL_LIMIT_PER_DAY = 10;
     public static final int DEFENSE_REWARD_LIMIT_PER_DAY = 10;
 
-    // 결투 점수 = 대표 무기 전투력 × 운(1 ± 5%). 2단계 낮은 쪽이 운이 가장 좋고 상대가 가장 나쁘면 겨우 이긴다
-    public static final double DUEL_LUCK = 0.05;
+    // 결투는 5번 치고받는다. 한 방 = 전투력 × 운(1 ± 10%), 점수 = 5번의 평균.
+    // 한 방은 출렁여도 평균은 안정돼서, 1단계 낮은 쪽은 약 10%, 2단계 낮은 쪽은 1%도 이기지 못한다
+    public static final int DUEL_ROUNDS = 5;
+    public static final double DUEL_LUCK = 0.1;
+    // 더미(AI)는 내 대표 무기와 같은 무기로 싸우되 실력은 94%. 계정 보너스가 없어도 약 95% 이긴다
+    private static final int DUMMY_POWER_PERCENT = 94;
     public static final int DRAW_REWARD_PERCENT = 70; // 무승부 보상은 승 보상의 70%
 
     // 이겼을 때 보상 배수(%). 상대가 나보다 몇 단계 높았는지에 따라. 인덱스 = 단계 차이 + 3 (-3 이하 ~ +2 이상)
@@ -81,21 +85,21 @@ public final class ForgeRule {
     };
 
     // +9까지 결투에서 이기면 받는 골드
-    private static final long LOW_LEVEL_DUEL_WIN = 5_000;
+    private static final long LOW_LEVEL_DUEL_WIN = 10_000;
 
     // +10부터 결투에서 이기면 받는 골드. 인덱스 = 현재 단계 - 10. 골드는 주로 결투로 벌고, 한 단계 오를 때마다 약 1.5~2배가 된다
     private static final long[] HIGH_LEVEL_DUEL_WIN = {
-        100_000,
         200_000,
         400_000,
-        700_000,
-        1_000_000,
-        1_500_000,
+        800_000,
+        1_400_000,
         2_000_000,
         3_000_000,
-        5_000_000,
-        7_000_000,
+        4_000_000,
+        6_000_000,
         10_000_000,
+        14_000_000,
+        20_000_000,
     };
 
     // 이 단계부터 파는 값은 강화비 공식 대신 아래 표를 쓴다
@@ -184,6 +188,11 @@ public final class ForgeRule {
     // 계정 보너스를 더한 전투력. 결투와 랭킹에 쓴다
     public static int boostedPower(int power, int powerBonus) {
         return (int) Math.round(power * (POWER_BONUS_TOTAL + powerBonus) / (double) POWER_BONUS_TOTAL);
+    }
+
+    // 내 대표 무기로 싸우는 더미의 전투력. 계정 보너스를 더하지 않은 무기 전투력을 받는다
+    public static int dummyPower(int weaponPower) {
+        return percentOf(weaponPower, DUMMY_POWER_PERCENT);
     }
 
     // 모습 번호. 0: +1~5, 1: +6~10, 2: +11~15, 3: +16~19, 4: +20

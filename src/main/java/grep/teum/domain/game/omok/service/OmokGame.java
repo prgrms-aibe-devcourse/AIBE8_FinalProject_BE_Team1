@@ -41,6 +41,8 @@ public class OmokGame {
     // 먼저 들어온 사람이 blackMemberId에 회원 번호를 저장
     private final Long blackMemberId;
     private final Long whiteMemberId;
+    // 친구를 초대해 두는 판인지. 점수·전적에 세지 않고 상대 전적에만 남긴다
+    private final boolean friendGame;
     private Stone turn = Stone.BLACK;
     private GameStatus status = GameStatus.PLAYING;
     private List<Position> winLine = List.of();
@@ -67,9 +69,14 @@ public class OmokGame {
 
     // 만든 시각부터 흑의 첫 수 시간을 센다
     public OmokGame(String id, Long blackMemberId, Long whiteMemberId, Instant now) {
+        this(id, blackMemberId, whiteMemberId, false, now);
+    }
+
+    public OmokGame(String id, Long blackMemberId, Long whiteMemberId, boolean friendGame, Instant now) {
         this.id = id;
         this.blackMemberId = blackMemberId;
         this.whiteMemberId = whiteMemberId;
+        this.friendGame = friendGame;
         this.deadline = now.plus(TURN_TIME);
     }
 

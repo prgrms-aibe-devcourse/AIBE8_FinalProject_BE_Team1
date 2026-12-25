@@ -98,12 +98,24 @@ public interface ForgeControllerDocs {
 
     @Operation(
             summary = "결투 (더미)",
-            description = "친구 기능이 생기기 전까지는 내 대표 무기와 같은 전투력의 더미와 겨룬다. 나는 계정 전투력 보너스를 더한다. "
-                    + "점수 = 전투력 × 운(0.95~1.05), 소수점 둘째 자리까지 비교해 같으면 무승부. "
-                    + "보상은 내 대표 무기 단계 기준. 하루 10번(한국 자정 기준), 넘으면 409 FORGE_DUEL_LIMIT_EXCEPTION. "
+            description = "내 대표 무기와 같은 무기를 든 더미(전투력 94%)와 겨룬다. 나는 계정 전투력 보너스를 더한다. "
+                    + "5번 치고받아 타격(전투력 × 운 0.9~1.1)의 평균이 점수고, 소수점 둘째 자리까지 비교해 같으면 무승부. "
+                    + "rounds에 타격을 순서대로 준다. "
+                    + "보상은 내 대표 무기 단계 기준. 하루 10번(한국 자정 기준, 친구 결투와 합쳐서), 넘으면 409 FORGE_DUEL_LIMIT_EXCEPTION. "
                     + "대표 무기가 없으면 409 FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION")
     ResponseEntity<ForgeDuelResultResponse> duel(LoginMember loginMember);
 
-    @Operation(summary = "내 결투 기록", description = "내가 신청한 결투, 최근 것부터 20판. 더미와 겨뤘으면 dummy가 true")
+    @Operation(
+            summary = "결투 (친구)",
+            description = "친구의 대표 무기와 바로 겨룬다. 상대가 접속해 있지 않아도 된다. 점수·보상·하루 횟수는 더미 결투와 같다. "
+                    + "상대도 자기 무기 단계 기준으로 방어 보상을 받는다 (하루 10번까지, 넘으면 0). "
+                    + "친구가 아니면 403 NOT_FRIEND_EXCEPTION, 탈퇴한 회원이면 404 MEMBER_NOT_FOUND_EXCEPTION, "
+                    + "상대에게 대표 무기가 없으면 409 FORGE_OPPONENT_NO_WEAPON_EXCEPTION")
+    ResponseEntity<ForgeDuelResultResponse> duelWithFriend(LoginMember loginMember, Long memberId);
+
+    @Operation(
+            summary = "내 결투 기록",
+            description = "내가 신청했거나 방어한 결투, 최근 것부터 20판. 모두 내 입장으로 준다. "
+                    + "더미와 겨뤘으면 dummy가 true, 친구가 신청해 내가 방어했으면 defended가 true")
     ResponseEntity<List<ForgeDuelResponse>> getMyDuels(LoginMember loginMember);
 }

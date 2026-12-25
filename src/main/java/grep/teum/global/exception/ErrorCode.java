@@ -48,6 +48,7 @@ public enum ErrorCode {
     FRIEND_CODE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "없는 코드입니다."),
     OWN_FRIEND_CODE_EXCEPTION(HttpStatus.BAD_REQUEST, "본인 코드입니다."),
     ALREADY_FRIEND_EXCEPTION(HttpStatus.CONFLICT, "이미 친구인 회원의 코드입니다."),
+    NOT_FRIEND_EXCEPTION(HttpStatus.FORBIDDEN, "친구가 아닌 회원입니다."),
     OMOK_GAME_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "오목 판을 찾을 수 없습니다."),
     OMOK_NOT_YOUR_TURN_EXCEPTION(HttpStatus.CONFLICT, "상대 차례입니다."),
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
@@ -55,6 +56,10 @@ public enum ErrorCode {
     OMOK_NOTHING_TO_UNDO_EXCEPTION(HttpStatus.CONFLICT, "무를 수가 없습니다."),
     OMOK_ALREADY_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "이미 대국 중입니다."),
     OMOK_ALREADY_WAITING_EXCEPTION(HttpStatus.CONFLICT, "이미 대기열에서 대기 중입니다."),
+    OMOK_ALREADY_INVITED_EXCEPTION(HttpStatus.CONFLICT, "이미 보낸 초대가 있습니다."),
+    OMOK_INVITE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "이미 사라진 초대입니다."),
+    OMOK_FRIEND_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "친구가 대국 중입니다."),
+    OMOK_FRIEND_OFFLINE_EXCEPTION(HttpStatus.CONFLICT, "친구가 접속해 있지 않습니다."),
     OMOK_NOT_PLAYER_EXCEPTION(HttpStatus.FORBIDDEN, "게임에 참여하지 않은 플레이어입니다."),
     OMOK_NOT_PLAYING_EXCEPTION(HttpStatus.CONFLICT, "대국 중이 아닙니다."),
     OMOK_UNDO_ALREADY_REQUESTED_EXCEPTION(HttpStatus.CONFLICT, "이미 무르기를 요청했습니다."),
@@ -68,11 +73,13 @@ public enum ErrorCode {
     FORGE_WEAPON_LOCKED_EXCEPTION(HttpStatus.CONFLICT, "잠근 무기는 팔 수 없습니다. 잠금을 풀고 다시 시도해 주세요."),
     FORGE_DUEL_LIMIT_EXCEPTION(HttpStatus.CONFLICT, "오늘 결투 횟수를 다 썼습니다. 내일 다시 겨뤄 주세요."),
     FORGE_NO_REPRESENTATIVE_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "대표 무기가 없습니다. 무기고에서 대표 무기를 정해 주세요."),
+    FORGE_OPPONENT_NO_WEAPON_EXCEPTION(HttpStatus.CONFLICT, "상대에게 대표 무기가 없어 겨룰 수 없습니다."),
     ARCADE_SCORE_OUT_OF_RANGE_EXCEPTION(HttpStatus.BAD_REQUEST, "그 게임에서 낼 수 없는 점수입니다."),
 
     // 공통 수집·수집 기록·기술 블로그 (현정)
     API_COLLECTOR_NOT_FOUND_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "출처에 맞는 API 수집기를 찾을 수 없습니다."),
     COLLECT_LOCKED_EXCEPTION(HttpStatus.CONFLICT, "이미 수집 중인 출처입니다."),
+    COLLECT_INTERRUPTED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "서버가 종료되어 수집이 중단되었습니다."),
     FEED_READ_FAILED_EXCEPTION(HttpStatus.BAD_GATEWAY, "피드를 읽지 못했습니다."),
     SOURCE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "출처를 찾을 수 없습니다."),
     SOURCE_DISABLED_EXCEPTION(HttpStatus.BAD_REQUEST, "꺼진 출처는 수집할 수 없습니다."),
@@ -82,6 +89,9 @@ public enum ErrorCode {
     SOURCE_SLUG_DUPLICATED_EXCEPTION(HttpStatus.CONFLICT, "이미 등록된 slug입니다."),
     ARTICLE_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
     TECH_BLOG_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "기술 블로그를 찾을 수 없습니다."),
+
+    // 채팅 (현정)
+    CHAT_MESSAGE_TOO_FREQUENT_EXCEPTION(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 보내 주세요."),
 
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),

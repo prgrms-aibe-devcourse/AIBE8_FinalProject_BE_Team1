@@ -8,6 +8,7 @@ import grep.teum.domain.game.forge.enums.WeaponKind;
 import grep.teum.domain.game.forge.enums.WeaponType;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Random;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
@@ -107,14 +108,14 @@ class ForgeRuleTest {
 
     @Test
     void 결투_보상은_플러스10부터_단계마다_오르고_무승부는_승의_70퍼센트다() {
-        assertThat(ForgeRule.duelReward(9, DuelResult.WIN)).isEqualTo(5_000);
-        assertThat(ForgeRule.duelReward(9, DuelResult.DRAW)).isEqualTo(3_500);
-        assertThat(ForgeRule.duelReward(9, DuelResult.LOSE)).isEqualTo(1_000);
-        assertThat(ForgeRule.duelReward(10, DuelResult.WIN)).isEqualTo(100_000);
-        assertThat(ForgeRule.duelReward(15, DuelResult.WIN)).isEqualTo(1_500_000);
-        assertThat(ForgeRule.duelReward(15, DuelResult.DRAW)).isEqualTo(1_050_000);
-        assertThat(ForgeRule.duelReward(15, DuelResult.LOSE)).isEqualTo(300_000);
-        assertThat(ForgeRule.duelReward(20, DuelResult.WIN)).isEqualTo(10_000_000);
+        assertThat(ForgeRule.duelReward(9, DuelResult.WIN)).isEqualTo(10_000);
+        assertThat(ForgeRule.duelReward(9, DuelResult.DRAW)).isEqualTo(7_000);
+        assertThat(ForgeRule.duelReward(9, DuelResult.LOSE)).isEqualTo(2_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.WIN)).isEqualTo(200_000);
+        assertThat(ForgeRule.duelReward(15, DuelResult.WIN)).isEqualTo(3_000_000);
+        assertThat(ForgeRule.duelReward(15, DuelResult.DRAW)).isEqualTo(2_100_000);
+        assertThat(ForgeRule.duelReward(15, DuelResult.LOSE)).isEqualTo(600_000);
+        assertThat(ForgeRule.duelReward(20, DuelResult.WIN)).isEqualTo(20_000_000);
         for (int level = 10; level <= ForgeRule.MAX_LEVEL; level++) {
             assertThat(ForgeRule.duelReward(level, DuelResult.WIN))
                     .as("+%d", level)
@@ -151,13 +152,28 @@ class ForgeRuleTest {
     }
 
     @Test
-    void 운이_끝까지_갈리면_2단계_낮은_쪽은_겨우_이기고_3단계_낮은_쪽은_못_이긴다() {
-        double best = 1 + ForgeRule.DUEL_LUCK;
-        double worst = 1 - ForgeRule.DUEL_LUCK;
-        int low = ForgeRule.power(Rarity.EPIC, 10);
+    void 같은_무기의_더미는_약_95퍼센트_이기고_친구는_1단계_높으면_약_10퍼센트_2단계_높으면_거의_못_이긴다() {
+        int me = ForgeRule.power(Rarity.EPIC, 15);
 
-        assertThat(low * best).isGreaterThan(ForgeRule.power(Rarity.EPIC, 12) * worst);
-        assertThat(low * best).isLessThan(ForgeRule.power(Rarity.EPIC, 13) * worst);
+        assertThat(winRate(me, ForgeRule.dummyPower(me))).isBetween(0.94, 0.97);
+        assertThat(winRate(me, me)).isBetween(0.48, 0.52);
+        assertThat(winRate(me, ForgeRule.power(Rarity.EPIC, 16))).isBetween(0.08, 0.11);
+        assertThat(winRate(me, ForgeRule.power(Rarity.EPIC, 17))).isLessThan(0.01);
+    }
+
+    // 정해진 난수로 5합 결투를 5만 판 돌린 승률 (늘 같은 값이 나온다)
+    private static double winRate(int myPower, int opponentPower) {
+        ForgeDice dice = new ForgeDice(new Random(1));
+        int games = 50_000;
+        int wins = 0;
+        for (int game = 0; game < games; game++) {
+            double lead = 0;
+            for (int round = 0; round < ForgeRule.DUEL_ROUNDS; round++) {
+                lead += myPower * dice.rollDuelLuck() - opponentPower * dice.rollDuelLuck();
+            }
+            wins += lead > 0 ? 1 : 0;
+        }
+        return wins / (double) games;
     }
 
     @Test
@@ -165,10 +181,10 @@ class ForgeRuleTest {
         int me = ForgeRule.power(Rarity.EPIC, 10);
         int oneLevelUp = ForgeRule.power(Rarity.EPIC, 11);
 
-        assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, me)).isEqualTo(100_000);
-        assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, oneLevelUp)).isEqualTo(150_000);
-        assertThat(ForgeRule.duelReward(10, DuelResult.DRAW, me, oneLevelUp)).isEqualTo(70_000);
-        assertThat(ForgeRule.duelReward(10, DuelResult.LOSE, me, oneLevelUp)).isEqualTo(20_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, me)).isEqualTo(200_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.WIN, me, oneLevelUp)).isEqualTo(300_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.DRAW, me, oneLevelUp)).isEqualTo(140_000);
+        assertThat(ForgeRule.duelReward(10, DuelResult.LOSE, me, oneLevelUp)).isEqualTo(40_000);
     }
 
     @Test

@@ -61,7 +61,7 @@ public class Duel extends BaseEntity {
 
     private Integer defenderLevel;
 
-    // 더미는 신청한 쪽 무기의 원래 전투력 (계정 보너스는 빠진다)
+    // 더미면 신청한 쪽 무기 전투력의 94% (계정 보너스는 빠진다)
     @Column(nullable = false)
     private int defenderPower;
 
@@ -84,26 +84,48 @@ public class Duel extends BaseEntity {
     private Long defenderRewardGold;
 
     // 더미와의 결투. 더미는 저장하지 않으므로 상대 회원·무기 칸은 비우고 전투력만 남긴다
-    public static Duel againstDummy(
-            Long challengerId,
-            Weapon weapon,
-            int challengerPower,
-            BigDecimal challengerScore,
-            BigDecimal dummyScore,
-            DuelResult result,
-            long rewardGold) {
-        Duel duel = new Duel();
-        duel.challengerId = challengerId;
-        duel.challengerKind = weapon.getKind();
-        duel.challengerRarity = weapon.getRarity();
-        duel.challengerLevel = weapon.getLevel();
-        duel.challengerPower = challengerPower;
-        duel.defenderPower = weapon.getPower();
-        duel.challengerScore = challengerScore;
+    public static Duel againstDummy(Fighter challenger, int dummyPower, BigDecimal dummyScore, DuelResult result) {
+        Duel duel = startedBy(challenger, result);
+        duel.defenderPower = dummyPower;
         duel.defenderScore = dummyScore;
-        duel.result = result;
-        duel.challengerRewardGold = rewardGold;
         return duel;
+    }
+
+    public static Duel againstFriend(Fighter challenger, Fighter defender, DuelResult result) {
+        Duel duel = startedBy(challenger, result);
+        duel.defenderId = defender.weapon().getMemberId();
+        duel.defenderKind = defender.weapon().getKind();
+        duel.defenderRarity = defender.weapon().getRarity();
+        duel.defenderLevel = defender.weapon().getLevel();
+        duel.defenderPower = defender.power();
+        duel.defenderScore = defender.score();
+        duel.defenderRewardGold = defender.rewardGold();
+        return duel;
+    }
+
+    private static Duel startedBy(Fighter challenger, DuelResult result) {
+        Duel duel = new Duel();
+        duel.challengerId = challenger.weapon().getMemberId();
+        duel.challengerKind = challenger.weapon().getKind();
+        duel.challengerRarity = challenger.weapon().getRarity();
+        duel.challengerLevel = challenger.weapon().getLevel();
+        duel.challengerPower = challenger.power();
+        duel.challengerScore = challenger.score();
+        duel.challengerRewardGold = challenger.rewardGold();
+        duel.result = result;
+        return duel;
+    }
+
+    // 결투하는 회원 한쪽. power는 계정 보너스를 더한 전투력, rewardGold는 실제로 받은 골드
+    public record Fighter(Weapon weapon, int power, BigDecimal score, long rewardGold) {}
+
+    public boolean isDefendedBy(Long memberId) {
+        return memberId.equals(defenderId);
+    }
+
+    // 더미와 겨뤘으면 null
+    public Long getOpponentIdOf(Long memberId) {
+        return isDefendedBy(memberId) ? challengerId : defenderId;
     }
 
     public boolean isAgainstDummy() {
