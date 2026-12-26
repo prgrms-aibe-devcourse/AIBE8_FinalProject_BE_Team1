@@ -1,0 +1,27 @@
+# PR이나 이슈를 새로 열면 연 사람을 담당자로 지정한다
+name: Auto Assign
+
+on:
+  pull_request:
+    types: [opened]
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  assign:
+    name: auto assign
+    # 봇이 만든 것은 담당자로 넣을 수 없어 건너뛴다
+    if: github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+
+    steps:
+      # GitHub에서는 PR도 이슈 번호를 같이 써서 주소 하나로 둘 다 지정한다
+      - name: 연 사람을 담당자로 지정
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/assignees" -f "assignees[]=$GITHUB_ACTOR" --jq '[.assignees[].login]'
