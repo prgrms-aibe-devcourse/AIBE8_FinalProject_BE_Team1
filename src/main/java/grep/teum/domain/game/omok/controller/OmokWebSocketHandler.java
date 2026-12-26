@@ -110,7 +110,7 @@ public class OmokWebSocketHandler extends TextWebSocketHandler {
     public void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         // 보낸 사람이 누구인지 가져오기
         Long memberId = (Long) session.getAttributes().get("memberId");
-        log.info("메시지 회원 ID : {}, 내용 : {}", memberId, message.getPayload());
+        log.debug("메시지 회원 ID : {}, 내용 : {}", memberId, message.getPayload());
 
         try {
             // 화면 -> 서버로 보내는 메세지 모양 (글자 -> 객체)
