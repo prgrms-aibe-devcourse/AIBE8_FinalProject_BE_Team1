@@ -60,6 +60,8 @@ tasks.named('test') {
     useJUnitPlatform()
     // 테스트 중에 CollectScheduler가 매분 실제 출처를 수집하지 않게 끈다
     systemProperty 'teum.collect.scheduler-enabled', 'false'
+    // 테스트가 띄운 서버마다 연결을 10개씩 잡아 MySQL 한도(151개)를 넘지 않게 한다
+    systemProperty 'spring.datasource.hikari.minimum-idle', '1'
 }
 
 // 코드 모양 검사: ./gradlew spotlessApply 로 맞추고, build 때 spotlessCheck 로 검사한다

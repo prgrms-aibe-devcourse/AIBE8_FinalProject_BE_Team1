@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChatController implements ChatControllerDocs {
 
     private final ChatMessageService chatMessageService;
+    private final ChatWebSocketHandler chatWebSocketHandler;
 
     @Override
     @GetMapping("/public/chat/messages")
@@ -37,6 +38,7 @@ public class ChatController implements ChatControllerDocs {
     public ResponseEntity<ChatMessageResponse> createMessage(
             @AuthenticationPrincipal LoginMember loginMember, @Valid @RequestBody ChatMessageRequest request) {
         ChatMessageResponse response = chatMessageService.createMessage(loginMember.memberId(), request);
+        chatWebSocketHandler.broadcast(response);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }
