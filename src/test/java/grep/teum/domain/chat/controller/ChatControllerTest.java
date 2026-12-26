@@ -237,14 +237,14 @@ class ChatControllerTest {
     }
 
     @Test
-    void 이름이_없는_회원이_동시에_여덟_번_조회해도_같은_이름을_준다() throws Exception {
+    void 이름이_없는_회원이_DB_연결_수보다_많이_동시에_조회해도_같은_이름을_준다() throws Exception {
         // given
-        List<Callable<MockHttpServletResponse>> requests = Collections.nCopies(8, this::getMyNickname);
+        List<Callable<MockHttpServletResponse>> requests = Collections.nCopies(30, this::getMyNickname);
 
         // when
         List<Integer> statuses = new ArrayList<>();
         Set<String> bodies = new HashSet<>();
-        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+        try (ExecutorService executor = Executors.newFixedThreadPool(30)) {
             for (Future<MockHttpServletResponse> future : executor.invokeAll(requests)) {
                 statuses.add(future.get().getStatus());
                 bodies.add(future.get().getContentAsString());
