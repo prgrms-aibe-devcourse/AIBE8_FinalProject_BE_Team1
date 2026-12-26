@@ -12,6 +12,8 @@ public interface ChatNicknameRepository extends JpaRepository<ChatNickname, Long
 
     boolean existsByMemberIdAndNicknameDate(Long memberId, LocalDate nicknameDate);
 
+    Optional<ChatNickname> findByMemberIdAndNicknameDate(Long memberId, LocalDate nicknameDate);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from ChatNickname n where n.memberId = :memberId and n.nicknameDate = :nicknameDate")
     Optional<ChatNickname> findByMemberIdAndNicknameDateForUpdate(Long memberId, LocalDate nicknameDate);

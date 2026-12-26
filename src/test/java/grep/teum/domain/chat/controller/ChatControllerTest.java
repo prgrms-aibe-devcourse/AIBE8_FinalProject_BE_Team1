@@ -13,7 +13,9 @@ import grep.teum.global.security.JwtProvider;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +30,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -219,6 +222,54 @@ class ChatControllerTest {
 
         // then
         result.andExpect(status().isCreated());
+    }
+
+    @Test
+    void 글을_보내기_전에_조회한_이름이_보낸_글의_이름과_같다() throws Exception {
+        // given
+        String myNickname = JsonPath.read(getMyNickname().getContentAsString(), "$.nickname");
+
+        // when
+        sendMessage("오늘 첫 글");
+
+        // then
+        assertThat(findNickname("오늘 첫 글")).isEqualTo(myNickname);
+    }
+
+    @Test
+    void 이름이_없는_회원이_DB_연결_수보다_많이_동시에_조회해도_같은_이름을_준다() throws Exception {
+        // given
+        List<Callable<MockHttpServletResponse>> requests = Collections.nCopies(30, this::getMyNickname);
+
+        // when
+        List<Integer> statuses = new ArrayList<>();
+        Set<String> bodies = new HashSet<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(30)) {
+            for (Future<MockHttpServletResponse> future : executor.invokeAll(requests)) {
+                statuses.add(future.get().getStatus());
+                bodies.add(future.get().getContentAsString());
+            }
+        }
+
+        // then
+        assertThat(statuses).containsOnly(200);
+        assertThat(bodies).hasSize(1);
+    }
+
+    @Test
+    void 로그인하지_않고_내_이름을_조회하면_401() throws Exception {
+        // when
+        ResultActions result = mockMvc.perform(get("/api/chat/nicknames/me"));
+
+        // then
+        result.andExpect(status().isUnauthorized());
+    }
+
+    private MockHttpServletResponse getMyNickname() throws Exception {
+        String accessToken = jwtProvider.createAccessToken(MEMBER_ID, "USER");
+        return mockMvc.perform(get("/api/chat/nicknames/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andReturn()
+                .getResponse();
     }
 
     private ResultActions sendMessage(String content) throws Exception {

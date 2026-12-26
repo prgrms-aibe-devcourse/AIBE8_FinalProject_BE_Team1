@@ -2,7 +2,9 @@ package grep.teum.domain.chat.controller;
 
 import grep.teum.domain.chat.dto.request.ChatMessageRequest;
 import grep.teum.domain.chat.dto.response.ChatMessageResponse;
+import grep.teum.domain.chat.dto.response.ChatNicknameResponse;
 import grep.teum.domain.chat.service.ChatMessageService;
+import grep.teum.domain.chat.service.ChatNicknameService;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import jakarta.validation.Valid;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChatController implements ChatControllerDocs {
 
     private final ChatMessageService chatMessageService;
+    private final ChatNicknameService chatNicknameService;
     private final ChatWebSocketHandler chatWebSocketHandler;
 
     @Override
@@ -40,5 +43,12 @@ public class ChatController implements ChatControllerDocs {
         ChatMessageResponse response = chatMessageService.createMessage(loginMember.memberId(), request);
         chatWebSocketHandler.broadcast(response);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @Override
+    @GetMapping("/chat/nicknames/me")
+    public ResponseEntity<ChatNicknameResponse> getMyNickname(@AuthenticationPrincipal LoginMember loginMember) {
+        ChatNicknameResponse response = chatNicknameService.getTodayNickname(loginMember.memberId());
+        return ResponseEntity.ok(response);
     }
 }
