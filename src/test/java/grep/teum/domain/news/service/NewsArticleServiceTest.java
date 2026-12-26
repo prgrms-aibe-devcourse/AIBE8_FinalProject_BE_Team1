@@ -136,7 +136,8 @@ class NewsArticleServiceTest {
 
     @Test
     void NewsData_기사는_뉴스_블록으로_언론사_정보와_카테고리와_태그가_저장된다() {
-        NewsArticleCreateResult result = newsArticleService.createNewsDataArticle(newsDataItem("오픈AI, 새 모델 공개"));
+        NewsArticleCreateResult result =
+                newsArticleService.createNewsDataArticle(newsDataItem("오픈AI, 새 모델 공개"), Category.AI);
         flushAndClear();
 
         NewsArticle saved = newsArticleRepository.findById(ARTICLE_ID).orElseThrow();
@@ -152,37 +153,49 @@ class NewsArticleServiceTest {
     }
 
     @Test
-    void NewsData_기사가_어느_키워드에도_안_걸리면_버리지_않고_ETC로_저장된다() {
-        NewsArticleCreateResult result =
-                newsArticleService.createNewsDataArticle(newsDataItem("Apple said it will ship a new laptop"));
+    void NewsData_기사가_어느_키워드에도_안_걸리면_버리지_않고_검색한_카테고리로_저장된다() {
+        NewsArticleCreateResult result = newsArticleService.createNewsDataArticle(
+                newsDataItem("Apple said it will ship a new laptop"), Category.DEV);
         flushAndClear();
 
         assertThat(result.status()).isEqualTo(Status.SAVED);
-        assertThat(result.categories()).containsExactly(Category.ETC);
+        assertThat(result.categories()).containsExactly(Category.DEV);
         assertThat(newsArticleRepository.findById(ARTICLE_ID).orElseThrow().getBlock())
                 .isEqualTo(Block.NEWS);
-        assertThat(categoriesOf(ARTICLE_ID)).containsExactly(Category.ETC);
+        assertThat(categoriesOf(ARTICLE_ID)).containsExactly(Category.DEV);
         assertThat(tagCountOf(ARTICLE_ID)).isZero();
     }
 
     @Test
-    void 이미_등록된_NewsData_기사는_건너뛰고_더_저장하지_않는다() {
-        newsArticleService.createNewsDataArticle(newsDataItem("Apple said it will ship a new laptop"));
+    void NewsData_기사는_걸린_카테고리와_검색한_카테고리에_모두_저장된다() {
+        NewsArticleCreateResult result =
+                newsArticleService.createNewsDataArticle(newsDataItem("오픈AI, 새 모델 공개"), Category.DEV);
         flushAndClear();
 
-        NewsArticleCreateResult second = newsArticleService.createNewsDataArticle(newsDataItem("오픈AI, 새 모델 공개"));
+        assertThat(result.categories()).containsExactlyInAnyOrder(Category.AI, Category.DEV);
+        assertThat(categoriesOf(ARTICLE_ID)).containsExactlyInAnyOrder(Category.AI, Category.DEV);
+        assertThat(tagCountOf(ARTICLE_ID)).isEqualTo(2);
+    }
+
+    @Test
+    void 이미_등록된_NewsData_기사는_건너뛰고_더_저장하지_않는다() {
+        newsArticleService.createNewsDataArticle(newsDataItem("Apple said it will ship a new laptop"), Category.DEV);
+        flushAndClear();
+
+        NewsArticleCreateResult second =
+                newsArticleService.createNewsDataArticle(newsDataItem("오픈AI, 새 모델 공개"), Category.AI);
         flushAndClear();
 
         assertThat(second.status()).isEqualTo(Status.SKIPPED);
         assertThat(second.categories()).isEmpty();
-        assertThat(categoriesOf(ARTICLE_ID)).containsExactly(Category.ETC);
+        assertThat(categoriesOf(ARTICLE_ID)).containsExactly(Category.DEV);
         assertThat(tagCountOf(ARTICLE_ID)).isZero();
     }
 
     @Test
     void 같은_사건의_NewsData_기사_둘이면_두_번째는_대표가_아니고_사건이_같다() {
-        newsArticleService.createNewsDataArticle(newsDataItem(ARTICLE_ID, SADD_LONG));
-        newsArticleService.createNewsDataArticle(newsDataItem(ARTICLE_ID + 1, SADD_SHORT));
+        newsArticleService.createNewsDataArticle(newsDataItem(ARTICLE_ID, SADD_LONG), Category.AI);
+        newsArticleService.createNewsDataArticle(newsDataItem(ARTICLE_ID + 1, SADD_SHORT), Category.AI);
         flushAndClear();
 
         Map<String, Object> first = newsArticleRow(ARTICLE_ID);
@@ -206,11 +219,11 @@ class NewsArticleServiceTest {
         long firstId = insertArticle();
         long secondId = insertArticle();
         Category category = newsArticleService
-                .createNewsDataArticle(newsDataItem(firstId, SADD_LONG))
+                .createNewsDataArticle(newsDataItem(firstId, SADD_LONG), Category.AI)
                 .categories()
                 .iterator()
                 .next();
-        newsArticleService.createNewsDataArticle(newsDataItem(secondId, SADD_SHORT));
+        newsArticleService.createNewsDataArticle(newsDataItem(secondId, SADD_SHORT), Category.AI);
         flushAndClear();
         redisTemplate.delete(redisTemplate.keys("news:list:*"));
 

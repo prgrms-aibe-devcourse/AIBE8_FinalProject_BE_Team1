@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
+import grep.teum.domain.news.enums.Category;
 import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.repository.NewsEventRepository;
 import grep.teum.domain.news.service.NewsArticleService;
@@ -74,7 +75,7 @@ class NewsDataArticleSaverTest {
         long sourceId = insertSource();
         NewsDataArticle article = article();
 
-        boolean saved = articleSaver.save(sourceId, article);
+        boolean saved = articleSaver.save(sourceId, article, Category.AI);
 
         Long articleId = articleIdOf(sourceId, article.id());
         assertThat(saved).isTrue();
@@ -88,32 +89,62 @@ class NewsDataArticleSaverTest {
                 .containsEntry("block", "NEWS")
                 .containsEntry("publisher_name", "Reuters")
                 .containsEntry("publisher_domain", "reuters.com");
-        assertThat(jdbcTemplate.queryForList(
-                        "SELECT category FROM article_category WHERE article_id = ?", String.class, articleId))
-                .containsExactly("AI");
+        assertThat(categoriesOf(sourceId)).containsExactly("AI");
     }
 
     @Test
     void 같은_guid가_이미_있으면_아무것도_더_저장하지_않고_false다() {
         long sourceId = insertSource();
         NewsDataArticle article = article();
-        articleSaver.save(sourceId, article);
+        articleSaver.save(sourceId, article, Category.AI);
 
-        boolean saved = articleSaver.save(sourceId, article);
+        boolean saved = articleSaver.save(sourceId, article, Category.AI);
 
         assertThat(saved).isFalse();
         assertThat(articleCountOf(sourceId)).isEqualTo(1);
         assertThat(newsArticleCountOf(sourceId)).isEqualTo(1);
-        verify(newsArticleService, times(1)).createNewsDataArticle(any());
+        verify(newsArticleService, times(1)).createNewsDataArticle(any(), any());
+    }
+
+    @Test
+    void 이미_저장된_기사가_다른_카테고리_검색에서_나오면_그_카테고리만_더하고_false다() {
+        long sourceId = insertSource();
+        NewsDataArticle article = article();
+        articleSaver.save(sourceId, article, Category.AI);
+        long tagsBefore = tagCountOf(sourceId);
+        long eventsBefore = eventCount();
+
+        boolean saved = articleSaver.save(sourceId, article, Category.DEV);
+
+        assertThat(saved).isFalse();
+        assertThat(articleCountOf(sourceId)).isEqualTo(1);
+        assertThat(newsArticleCountOf(sourceId)).isEqualTo(1);
+        assertThat(categoriesOf(sourceId)).containsExactlyInAnyOrder("AI", "DEV");
+        assertThat(tagCountOf(sourceId)).isEqualTo(tagsBefore);
+        assertThat(eventCount()).isEqualTo(eventsBefore);
+        verify(newsArticleService, times(1)).createNewsDataArticle(any(), any());
+    }
+
+    @Test
+    void 이미_저장된_기사가_같은_카테고리_검색에서_다시_나오면_카테고리가_늘지_않는다() {
+        long sourceId = insertSource();
+        NewsDataArticle article = article();
+        articleSaver.save(sourceId, article, Category.DEV);
+
+        boolean saved = articleSaver.save(sourceId, article, Category.DEV);
+
+        assertThat(saved).isFalse();
+        assertThat(categoriesOf(sourceId)).containsExactlyInAnyOrder("AI", "DEV");
     }
 
     @Test
     void 뉴스_기사_등록이_실패하면_article도_롤백되어_남지_않는다() {
         long sourceId = insertSource();
         IllegalStateException failure = new IllegalStateException("등록 실패");
-        doThrow(failure).when(newsArticleService).createNewsDataArticle(any());
+        doThrow(failure).when(newsArticleService).createNewsDataArticle(any(), any());
 
-        assertThatThrownBy(() -> articleSaver.save(sourceId, article())).isSameAs(failure);
+        assertThatThrownBy(() -> articleSaver.save(sourceId, article(), Category.AI))
+                .isSameAs(failure);
 
         assertThat(articleCountOf(sourceId)).isZero();
         assertThat(newsArticleCountOf(sourceId)).isZero();
@@ -126,7 +157,7 @@ class NewsDataArticleSaverTest {
         IllegalStateException failure = new IllegalStateException("저장 실패");
         doThrow(failure).when(newsArticleRepository).save(any());
 
-        assertThatThrownBy(() -> articleSaver.save(sourceId, article("트랜잭션 롤백검증 사건묶기")))
+        assertThatThrownBy(() -> articleSaver.save(sourceId, article("트랜잭션 롤백검증 사건묶기"), Category.AI))
                 .isInstanceOf(InvalidDataAccessApiUsageException.class)
                 .cause()
                 .isSameAs(failure);
@@ -135,6 +166,20 @@ class NewsDataArticleSaverTest {
         assertThat(eventCount()).isEqualTo(eventsBefore);
         assertThat(articleCountOf(sourceId)).isZero();
         assertThat(newsArticleCountOf(sourceId)).isZero();
+    }
+
+    private List<String> categoriesOf(long sourceId) {
+        return jdbcTemplate.queryForList(
+                "SELECT category FROM article_category WHERE article_id IN (SELECT id FROM article WHERE source_id = ?)",
+                String.class,
+                sourceId);
+    }
+
+    private long tagCountOf(long sourceId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM news_tag WHERE article_id IN (SELECT id FROM article WHERE source_id = ?)",
+                Long.class,
+                sourceId);
     }
 
     private long eventCount() {
