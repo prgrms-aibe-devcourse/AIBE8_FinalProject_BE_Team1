@@ -1,0 +1,32 @@
+# 새 버전이 나온 라이브러리와 Actions를 매주 월요일 아침에 확인해 dev로 PR을 올린다
+# 작은 업데이트(minor·patch)는 PR 하나로 묶고, 큰 업데이트(major)는 하나씩 올려 따로 확인한다
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    labels: [chore]
+    commit-message:
+      prefix: chore
+    groups:
+      gradle-minor-patch:
+        update-types: [minor, patch]
+
+  # 워크플로에 적힌 커밋 SHA와 옆의 버전 주석을 함께 올려 준다
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    labels: [chore]
+    commit-message:
+      prefix: chore
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
