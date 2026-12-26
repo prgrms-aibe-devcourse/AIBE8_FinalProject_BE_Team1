@@ -52,6 +52,11 @@ public class ChatMessageService {
         return chatMessageMapper.toResponse(message);
     }
 
+    @Transactional
+    public int deleteMessagesCreatedBefore(LocalDateTime cutoff) {
+        return chatMessageRepository.deleteAllCreatedBefore(cutoff);
+    }
+
     private void validateSendRate(Long memberId) {
         LocalDateTime windowStart = LocalDateTime.now().minusSeconds(RATE_LIMIT_WINDOW_SECONDS);
         long sentCount = chatMessageRepository.countByMemberIdAndCreatedAtAfter(memberId, windowStart);
