@@ -2,6 +2,7 @@ package grep.teum.domain.chat.controller;
 
 import grep.teum.domain.chat.dto.request.ChatMessageRequest;
 import grep.teum.domain.chat.dto.response.ChatMessageResponse;
+import grep.teum.domain.chat.dto.response.ChatNicknameResponse;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,4 +21,7 @@ public interface ChatControllerDocs {
             summary = "익명 전체 채팅 메시지 보내기",
             description = "공백만 있거나 300자를 넘으면 400을 준다. 5초 안에 6번째 메시지를 보내면 429 CHAT_MESSAGE_TOO_FREQUENT_EXCEPTION을 준다")
     ResponseEntity<ChatMessageResponse> createMessage(LoginMember loginMember, ChatMessageRequest request);
+
+    @Operation(summary = "내 오늘 익명 이름", description = "오늘 메시지를 보내지 않았어도 이름을 준다. 이름은 한국 시간 0시마다 바뀐다")
+    ResponseEntity<ChatNicknameResponse> getMyNickname(LoginMember loginMember);
 }
