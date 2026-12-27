@@ -19,7 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 공고 하나에 붙은 직군 하나. 공고(JobPosting)가 만들고 지운다.
+ * 공고 하나에 붙은 직무 하나. 공고(JobPosting)가 만들고 지운다.
  */
 @Entity
 @Getter
