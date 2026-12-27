@@ -13,7 +13,7 @@ import org.springframework.http.ResponseEntity;
  */
 public interface JobPostingControllerDocs {
 
-    @Operation(summary = "채용공고 폴더 목록", description = "개발·그 외 폴더와 그 안의 직무 파일 10개. 공고가 없는 파일도 준다")
+    @Operation(summary = "채용공고 폴더 목록", description = "dev(개발)·etc(그 외) 폴더와 그 안의 직무 파일 10개. 공고가 없는 파일도 준다")
     @SecurityRequirements
     ResponseEntity<JobFolderListResponse> getFolders();
 

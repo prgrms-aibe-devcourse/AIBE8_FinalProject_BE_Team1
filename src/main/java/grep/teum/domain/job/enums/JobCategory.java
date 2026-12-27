@@ -9,17 +9,18 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum JobCategory {
-    BACKEND("백엔드", JobGroup.DEVELOPMENT),
-    FRONTEND("프론트엔드", JobGroup.DEVELOPMENT),
-    MOBILE("모바일", JobGroup.DEVELOPMENT),
-    DATA_AI("데이터·AI", JobGroup.DEVELOPMENT),
-    INFRA_SECURITY("인프라·보안", JobGroup.DEVELOPMENT),
-    PRODUCT("기획·PM", JobGroup.OTHER),
-    DESIGN("디자인", JobGroup.OTHER),
-    MARKETING("마케팅", JobGroup.OTHER),
-    SALES("영업", JobGroup.OTHER),
-    MANAGEMENT("경영지원", JobGroup.OTHER);
+    BACKEND("백엔드", "backend", JobGroup.DEVELOPMENT),
+    FRONTEND("프론트엔드", "frontend", JobGroup.DEVELOPMENT),
+    MOBILE("모바일", "mobile", JobGroup.DEVELOPMENT),
+    DATA_AI("데이터·AI", "data-ai", JobGroup.DEVELOPMENT),
+    INFRA_SECURITY("인프라·보안", "infra-security", JobGroup.DEVELOPMENT),
+    PRODUCT("기획·PM", "product", JobGroup.OTHER),
+    DESIGN("디자인", "design", JobGroup.OTHER),
+    MARKETING("마케팅", "marketing", JobGroup.OTHER),
+    SALES("영업", "sales", JobGroup.OTHER),
+    MANAGEMENT("경영지원", "management", JobGroup.OTHER);
 
     private final String label;
+    private final String fileName;
     private final JobGroup group;
 }

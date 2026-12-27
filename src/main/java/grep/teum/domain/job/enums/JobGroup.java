@@ -9,8 +9,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum JobGroup {
-    DEVELOPMENT("개발"),
-    OTHER("그 외");
+    DEVELOPMENT("dev"),
+    OTHER("etc");
 
     private final String folderName;
 }

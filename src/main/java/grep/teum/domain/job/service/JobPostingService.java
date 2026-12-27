@@ -142,7 +142,7 @@ public class JobPostingService {
     private List<JobFileResponse> getFiles(JobGroup group) {
         return Arrays.stream(JobCategory.values())
                 .filter(category -> category.getGroup() == group)
-                .map(category -> new JobFileResponse(category, category.getLabel()))
+                .map(category -> new JobFileResponse(category, category.getLabel(), category.getFileName()))
                 .toList();
     }
 

@@ -10,7 +10,7 @@
 
 | 종류 | 내용 |
 | --- | --- |
-| API | `GET /api/public/job-postings/folders` — 개발·그 외 폴더와 직무 파일 10개 |
+| API | `GET /api/public/job-postings/folders` — `dev`(개발)·`etc`(그 외) 폴더와 직무 파일 10개. 폴더와 파일 이름은 영어다 |
 | API | `GET /api/public/job-postings?category=BACKEND` — 직무 파일 내용. `career`는 없앴다 |
 | API | `GET /api/public/job-postings/stacks` — 기술스택 필터에 보여 줄 이름 목록 |
 | 새 클래스 | `GreenhouseJobCollector` — 회사마다 공고를 받아 저장하고 내려간 공고를 지운다 (수집기 키 `GREENHOUSE`) |
@@ -61,7 +61,7 @@ return findByRules(roleName)
 
 | 바뀐 것 | 화면에서 할 일 |
 | --- | --- |
-| 직군 4개 × 신입·경력 → 직무 10개 | `jobs/개발/`, `jobs/그 외/` 아래에 직무마다 파일 하나를 둔다. 요청에서 `career`를 뺀다 |
+| 직군 4개 × 신입·경력 → 직무 10개 | `jobs/dev/`, `jobs/etc/` 아래에 직무마다 파일 하나를 둔다. 요청에서 `career`를 뺀다 |
 | `JobCategory` 값 | `BACKEND` `FRONTEND` `MOBILE` `DATA_AI` `INFRA_SECURITY` `PRODUCT` `DESIGN` `MARKETING` `SALES` `MANAGEMENT` |
 | `deadline` | `null`이면 "상시채용"으로 보여 준다. 지금 공고는 모두 `null`이다 |
 | `stacks` | 공고마다 이름 목록을 준다. 그 외 직무는 항상 `[]`이고, 개발 직무도 `[]`일 수 있다. 기술스택 필터를 고르지 않았을 때는 모두 보여 준다 |

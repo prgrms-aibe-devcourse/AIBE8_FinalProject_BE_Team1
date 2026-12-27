@@ -58,10 +58,10 @@ class JobPostingFileTest {
     void 폴더_목록은_개발과_그_외_폴더에_직무_파일을_다섯_개씩_준다() {
         JobFolderListResponse response = jobPostingService.getFolders();
 
-        assertThat(response.folders()).extracting(JobFolderResponse::folderName).containsExactly("개발", "그 외");
+        assertThat(response.folders()).extracting(JobFolderResponse::folderName).containsExactly("dev", "etc");
         assertThat(response.folders().get(0).files())
-                .extracting(JobFileResponse::name)
-                .containsExactly("백엔드", "프론트엔드", "모바일", "데이터·AI", "인프라·보안");
+                .extracting(JobFileResponse::fileName)
+                .containsExactly("backend", "frontend", "mobile", "data-ai", "infra-security");
         assertThat(response.folders().get(1).files())
                 .extracting(JobFileResponse::name)
                 .containsExactly("기획·PM", "디자인", "마케팅", "영업", "경영지원");
