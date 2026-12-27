@@ -3,6 +3,7 @@ package grep.teum.domain.job.controller;
 import grep.teum.domain.job.dto.response.JobFolderListResponse;
 import grep.teum.domain.job.dto.response.JobPostingFileResponse;
 import grep.teum.domain.job.service.JobPostingService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,11 +24,16 @@ public class JobPostingController implements JobPostingControllerDocs {
         return ResponseEntity.ok(jobPostingService.getFolders());
     }
 
+    @Override
+    @GetMapping("/stacks")
+    public ResponseEntity<List<String>> getStacks() {
+        return ResponseEntity.ok(jobPostingService.getStacks());
+    }
+
     // 빠진 값도 INVALID_JOB_FILTER로 답하도록 required = false로 받아 서비스에서 검사한다
     @Override
     @GetMapping
-    public ResponseEntity<JobPostingFileResponse> getPostingFile(
-            @RequestParam(required = false) String category, @RequestParam(required = false) String career) {
-        return ResponseEntity.ok(jobPostingService.getPostingFile(category, career));
+    public ResponseEntity<JobPostingFileResponse> getPostingFile(@RequestParam(required = false) String category) {
+        return ResponseEntity.ok(jobPostingService.getPostingFile(category));
     }
 }

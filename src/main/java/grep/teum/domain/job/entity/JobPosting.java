@@ -4,6 +4,7 @@ import grep.teum.domain.job.dto.CollectedJobPosting;
 import grep.teum.domain.job.enums.ExperienceLevel;
 import grep.teum.domain.job.enums.JobCategory;
 import grep.teum.domain.job.enums.JobRegion;
+import grep.teum.domain.job.enums.JobStack;
 import grep.teum.global.entity.BaseEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -26,7 +27,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 채용공고. 직군과 지역은 공고 하나에 여러 개이고, 공고를 지우면 함께 지워진다. (채용공고 정책 POL-JOB-04, POL-JOB-14)
+ * 채용공고. 직무·지역·기술스택은 공고 하나에 여러 개이고, 공고를 지우면 함께 지워진다. (채용공고 정책 POL-JOB-04, POL-JOB-14)
  */
 @Entity
 @Getter
@@ -65,7 +66,7 @@ public class JobPosting extends BaseEntity {
     @Column(nullable = false, length = 500)
     private String url;
 
-    // 마지막으로 출처 응답에 나온 시각. 내려간 공고를 판단할 때 쓴다
+    // 마지막으로 출처 응답에 나온 시각
     @Column(nullable = false)
     private LocalDateTime lastSeenAt;
 
@@ -76,6 +77,10 @@ public class JobPosting extends BaseEntity {
     @Getter(AccessLevel.NONE)
     @OneToMany(mappedBy = "jobPosting", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<JobPostingRegion> regions = new HashSet<>();
+
+    @Getter(AccessLevel.NONE)
+    @OneToMany(mappedBy = "jobPosting", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<JobPostingStack> stacks = new HashSet<>();
 
     public JobPosting(Long sourceId, CollectedJobPosting posting, LocalDateTime seenAt) {
         this.sourceId = sourceId;
@@ -92,6 +97,10 @@ public class JobPosting extends BaseEntity {
         return regions.stream().map(JobPostingRegion::getRegion).collect(Collectors.toSet());
     }
 
+    public Set<JobStack> getStackValues() {
+        return stacks.stream().map(JobPostingStack::getStack).collect(Collectors.toSet());
+    }
+
     public boolean hasSameContent(CollectedJobPosting posting) {
         return companyName.equals(posting.companyName())
                 && title.equals(posting.title())
@@ -99,7 +108,8 @@ public class JobPosting extends BaseEntity {
                 && Objects.equals(deadline, posting.deadline())
                 && url.equals(posting.url())
                 && getCategoryValues().equals(posting.categories())
-                && getRegionValues().equals(posting.regions());
+                && getRegionValues().equals(posting.regions())
+                && getStackValues().equals(posting.stacks());
     }
 
     public void updateContent(CollectedJobPosting posting) {
@@ -110,6 +120,7 @@ public class JobPosting extends BaseEntity {
         this.url = posting.url();
         replaceCategories(posting.categories());
         replaceRegions(posting.regions());
+        replaceStacks(posting.stacks());
     }
 
     public void markSeen(LocalDateTime seenAt) {
@@ -131,5 +142,13 @@ public class JobPosting extends BaseEntity {
         newRegions.stream()
                 .filter(region -> !kept.contains(region))
                 .forEach(region -> regions.add(new JobPostingRegion(this, region)));
+    }
+
+    private void replaceStacks(Set<JobStack> newStacks) {
+        stacks.removeIf(stack -> !newStacks.contains(stack.getStack()));
+        Set<JobStack> kept = getStackValues();
+        newStacks.stream()
+                .filter(stack -> !kept.contains(stack))
+                .forEach(stack -> stacks.add(new JobPostingStack(this, stack)));
     }
 }
