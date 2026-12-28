@@ -76,6 +76,17 @@ class ChatControllerTest {
     }
 
     @Test
+    void 욕설은_별표로_저장되어_응답과_조회에_똑같이_나온다() throws Exception {
+        // when
+        ResultActions sent = sendMessage("야 씨1발 뭐해");
+        ResultActions found = mockMvc.perform(get("/api/public/chat/messages"));
+
+        // then
+        sent.andExpect(status().isCreated()).andExpect(jsonPath("$.content").value("야 *** 뭐해"));
+        found.andExpect(jsonPath("$.items[-1].content").value("야 *** 뭐해"));
+    }
+
+    @Test
     void 로그인하지_않고_글을_보내면_401() throws Exception {
         // when
         ResultActions result = mockMvc.perform(post("/api/chat/messages")
