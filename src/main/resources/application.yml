@@ -39,6 +39,13 @@ teum:
       SECURITY: technology,crime
       BIGTECH: business,technology
       STARTUP: business
+    # 카테고리별 제목 검색어. 공백이 든 단어의 따옴표와 " OR "까지 합쳐 카테고리마다 100자를 넘을 수 없다
+    title-words:
+      AI: 생성형 AI, AI 에이전트, AI 모델, LLM, 오픈AI, 챗GPT, 클로드, 제미나이, 앤트로픽
+      DEV: 개발자, 코딩, 바이브코딩, SW, 소프트웨어, 오픈소스, 클라우드, 데이터센터, SaaS, 먹통, IT업계
+      SECURITY: 해킹, 랜섬웨어, 취약점, 정보 유출, 개인정보, 악성코드, 사이버 공격, 정보보호
+      BIGTECH: 빅테크, 구글, 애플, MS, 메타, 아마존, 엔비디아, 네이버, 카카오, 삼성전자, SK하이닉스
+      STARTUP: 스타트업, 투자 유치, 프리A, 시리즈A, 시리즈B, 벤처기업, 벤처투자, 팁스, VC
   news:
     list-cache:
       enabled: true

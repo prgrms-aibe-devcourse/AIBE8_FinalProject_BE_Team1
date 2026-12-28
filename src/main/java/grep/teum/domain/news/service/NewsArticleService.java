@@ -13,6 +13,7 @@ import grep.teum.domain.news.repository.ArticleCategoryRepository;
 import grep.teum.domain.news.repository.NewsArticleRepository;
 import grep.teum.domain.news.repository.NewsTagRepository;
 import grep.teum.domain.news.service.event.NewsEventService;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -34,17 +35,30 @@ public class NewsArticleService {
     @Transactional
     public NewsArticleCreateResult createNewsArticle(NewsFeed feed, RssNewsItem item) {
         NewsArticle newsArticle = newsMapper.toNewsArticle(feed, item);
-        return register(newsArticle, item.title(), item.summary(), feed::canBecomeNews);
+        return register(newsArticle, item.title(), item.summary(), Set.of(), feed::canBecomeNews);
     }
 
     @Transactional
-    public NewsArticleCreateResult createNewsDataArticle(NewsDataNewsItem item) {
+    public NewsArticleCreateResult createNewsDataArticle(NewsDataNewsItem item, Category searchedCategory) {
         NewsArticle newsArticle = newsMapper.toNewsArticle(item);
-        return register(newsArticle, item.title(), item.summary(), matchResult -> true);
+        return register(newsArticle, item.title(), item.summary(), Set.of(searchedCategory), matchResult -> true);
+    }
+
+    @Transactional
+    public void addCategory(Long articleId, Category category) {
+        newsArticleRepository
+                .findById(articleId)
+                .filter(newsArticle -> !articleCategoryRepository.existsByArticleAndCategory(newsArticle, category))
+                .ifPresent(newsArticle ->
+                        articleCategoryRepository.save(newsMapper.toArticleCategory(newsArticle, category)));
     }
 
     private NewsArticleCreateResult register(
-            NewsArticle newsArticle, String title, String summary, Predicate<KeywordMatchResult> canBecomeNews) {
+            NewsArticle newsArticle,
+            String title,
+            String summary,
+            Set<Category> searchedCategories,
+            Predicate<KeywordMatchResult> canBecomeNews) {
         if (newsArticleRepository.existsById(newsArticle.getArticleId())) {
             return NewsArticleCreateResult.skipped();
         }
@@ -56,7 +70,7 @@ public class NewsArticleService {
 
         newsEventService.assign(newsArticle, title, summary);
         NewsArticle savedArticle = newsArticleRepository.save(newsArticle);
-        Set<Category> categories = toCategories(matchResult);
+        Set<Category> categories = toCategories(matchResult, searchedCategories);
 
         articleCategoryRepository.saveAll(categories.stream()
                 .map(category -> newsMapper.toArticleCategory(savedArticle, category))
@@ -68,10 +82,9 @@ public class NewsArticleService {
         return NewsArticleCreateResult.saved(categories);
     }
 
-    private Set<Category> toCategories(KeywordMatchResult matchResult) {
-        if (matchResult.categories().isEmpty()) {
-            return Set.of(Category.ETC);
-        }
-        return matchResult.categories();
+    private Set<Category> toCategories(KeywordMatchResult matchResult, Set<Category> searchedCategories) {
+        Set<Category> categories = new HashSet<>(matchResult.categories());
+        categories.addAll(searchedCategories);
+        return categories.isEmpty() ? Set.of(Category.ETC) : categories;
     }
 }

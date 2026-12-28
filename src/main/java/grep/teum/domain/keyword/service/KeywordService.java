@@ -5,7 +5,6 @@ import grep.teum.domain.keyword.dto.KeywordSeed;
 import grep.teum.domain.keyword.dto.response.KeywordFileResponse;
 import grep.teum.domain.keyword.dto.response.KeywordFileResponse.KeywordItem;
 import grep.teum.domain.keyword.entity.Keyword;
-import grep.teum.domain.keyword.enums.KeywordType;
 import grep.teum.domain.keyword.mapper.KeywordMapper;
 import grep.teum.domain.keyword.repository.KeywordRepository;
 import grep.teum.domain.news.enums.Category;
@@ -73,9 +72,5 @@ public class KeywordService {
 
     public List<KeywordFileResponse> getKeywordFile() {
         return keywordFile;
-    }
-
-    public List<String> findCollectWords(Category category) {
-        return keywordRepository.findDisplayWords(KeywordType.COLLECT, category);
     }
 }
