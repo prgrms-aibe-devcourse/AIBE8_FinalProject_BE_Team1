@@ -12,10 +12,10 @@ public interface PostMapper {
 
     @Mapping(target = "postId", source = "post.id")
     @Mapping(target = "author", source = "author")
-    PostSummaryResponse toSummaryResponse(Post post, AuthorResponse author);
+    PostSummaryResponse toSummaryResponse(Post post, AuthorResponse author, long commentCount);
 
     @Mapping(target = "postId", source = "post.id")
     @Mapping(target = "author", source = "author")
     @Mapping(target = "isMine", source = "isMine")
-    PostResponse toResponse(Post post, AuthorResponse author, boolean isMine);
+    PostResponse toResponse(Post post, AuthorResponse author, long commentCount, boolean isMine);
 }

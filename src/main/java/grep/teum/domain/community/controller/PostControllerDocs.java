@@ -38,6 +38,6 @@ public interface PostControllerDocs {
             description = "작성자만 할 수 있다(아니면 403). 제목·내용·출처 링크를 모두 보낸다. sourceUrl을 빼면 링크가 지워진다")
     ResponseEntity<PostResponse> updatePost(LoginMember loginMember, Long postId, PostRequest request);
 
-    @Operation(summary = "자유게시판 글 지우기", description = "작성자만 할 수 있다(아니면 403). 지운 글은 되돌릴 수 없다")
+    @Operation(summary = "자유게시판 글 지우기", description = "작성자만 할 수 있다(아니면 403). 댓글도 함께 지워지고 되돌릴 수 없다")
     ResponseEntity<Void> deletePost(LoginMember loginMember, Long postId);
 }
