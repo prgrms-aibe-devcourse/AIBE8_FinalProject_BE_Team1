@@ -343,7 +343,7 @@ class NewsDataCollectorTest {
     }
 
     @Test
-    void 저장되면_저장_수로_이미_저장된_기사면_중복으로_센다() {
+    void 저장되면_저장_수로_이미_저장된_기사면_중복으로_세고_다음_페이지가_없으면_끝낸다() {
         otherCategoriesEmpty();
         given(articleSaver.save(any(), idIs("old"), any())).willReturn(false);
         given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf(null, fresh("n1"), fresh("old")));
@@ -356,35 +356,37 @@ class NewsDataCollectorTest {
                         1,
                         2,
                         1,
-                        NewsDataStopReason.REACHED_SAVED,
+                        NewsDataStopReason.NO_NEXT_PAGE,
                         Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
     }
 
     @Test
-    void 이미_저장된_기사를_만난_페이지는_끝까지_처리하고_다음_페이지는_요청하지_않는다() {
+    void 이미_저장된_기사를_만나도_다음_페이지를_요청하고_새_기사를_저장한다() {
         otherCategoriesEmpty();
         given(articleSaver.save(any(), idIs("old"), any())).willReturn(false);
         given(newsDataClient.fetchNews(queryFor("ai"), isNull()))
                 .willReturn(pageOf("p2", fresh("n1"), fresh("old"), fresh("n2")));
+        given(newsDataClient.fetchNews(queryFor("ai"), eq("p2"))).willReturn(pageOf(null, fresh("n3")));
 
         List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
 
         assertThat(results.getFirst())
                 .isEqualTo(result(
                         Category.AI,
-                        1,
-                        3,
                         2,
-                        NewsDataStopReason.REACHED_SAVED,
+                        4,
+                        3,
+                        NewsDataStopReason.NO_NEXT_PAGE,
                         Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
-        verify(articleSaver).save(any(), idIs("n2"), any());
-        verify(newsDataClient, never()).fetchNews(queryFor("ai"), eq("p2"));
+        verify(newsDataClient).fetchNews(queryFor("ai"), eq("p2"));
+        verify(articleSaver).save(any(), idIs("n3"), any());
     }
 
     @Test
-    void 이미_저장된_기사를_만나_멈춘_카테고리_다음_카테고리는_계속_받는다() {
+    void 이미_저장된_기사를_만난_카테고리_다음_카테고리도_계속_받는다() {
         given(articleSaver.save(any(), idIs("old"), any())).willReturn(false);
         given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("old")));
+        given(newsDataClient.fetchNews(queryFor("ai"), eq("p2"))).willReturn(pageOf(null, fresh("n1")));
 
         List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
 
@@ -392,10 +394,10 @@ class NewsDataCollectorTest {
                 .containsExactly(
                         result(
                                 Category.AI,
+                                2,
+                                2,
                                 1,
-                                1,
-                                0,
-                                NewsDataStopReason.REACHED_SAVED,
+                                NewsDataStopReason.NO_NEXT_PAGE,
                                 Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)),
                         onePage(Category.DEV),
                         onePage(Category.SECURITY),
@@ -404,24 +406,44 @@ class NewsDataCollectorTest {
     }
 
     @Test
-    void 동시_저장으로_guid가_충돌하면_중복으로_세고_그_페이지의_나머지를_처리한_뒤_멈춘다() {
+    void 동시_저장으로_guid가_충돌해도_중복으로_세고_다음_페이지를_요청한다() {
         otherCategoriesEmpty();
         DataIntegrityViolationException conflict = new DataIntegrityViolationException("guid 충돌");
         given(articleSaver.save(any(), idIs("race"), any())).willThrow(conflict);
         given(articleService.isGuidDuplicate(conflict)).willReturn(true);
         given(newsDataClient.fetchNews(queryFor("ai"), isNull())).willReturn(pageOf("p2", fresh("race"), fresh("n1")));
+        given(newsDataClient.fetchNews(queryFor("ai"), eq("p2"))).willReturn(pageOf(null, fresh("n2")));
 
         List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
 
         assertThat(results.getFirst())
                 .isEqualTo(result(
                         Category.AI,
-                        1,
                         2,
-                        1,
-                        NewsDataStopReason.REACHED_SAVED,
+                        3,
+                        2,
+                        NewsDataStopReason.NO_NEXT_PAGE,
                         Map.of(NewsDataSkipReason.ALREADY_SAVED, 1)));
-        verify(newsDataClient, never()).fetchNews(queryFor("ai"), eq("p2"));
+        verify(newsDataClient).fetchNews(queryFor("ai"), eq("p2"));
+    }
+
+    @Test
+    void 모든_페이지가_이미_저장된_기사여도_20크레딧에서_멈춘다() {
+        otherCategoriesEmpty();
+        given(articleSaver.save(any(), idIs("old"), any())).willReturn(false);
+        given(newsDataClient.fetchNews(queryFor("ai"), any())).willReturn(pageOf("next", fresh("old")));
+
+        List<NewsDataCategoryResult> results = collector.collectCategories(CONTEXT);
+
+        assertThat(results.getFirst())
+                .isEqualTo(result(
+                        Category.AI,
+                        20,
+                        20,
+                        0,
+                        NewsDataStopReason.CATEGORY_CREDIT_EXHAUSTED,
+                        Map.of(NewsDataSkipReason.ALREADY_SAVED, 20)));
+        verify(newsDataClient, times(20)).fetchNews(queryFor("ai"), any());
     }
 
     @Test
