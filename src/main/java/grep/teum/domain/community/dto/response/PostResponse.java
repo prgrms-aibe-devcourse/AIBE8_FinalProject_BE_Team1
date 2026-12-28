@@ -1,0 +1,15 @@
+package grep.teum.domain.community.dto.response;
+
+import java.time.LocalDateTime;
+
+public record PostResponse(
+        Long postId,
+        String title,
+        String content,
+        String sourceUrl,
+        AuthorResponse author,
+        int viewCount,
+        long commentCount,
+        boolean isMine,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt) {}

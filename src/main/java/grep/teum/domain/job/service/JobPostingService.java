@@ -2,17 +2,17 @@ package grep.teum.domain.job.service;
 
 import grep.teum.domain.job.dto.CollectedJobPosting;
 import grep.teum.domain.job.dto.JobPostingSaveResult;
-import grep.teum.domain.job.dto.response.JobCategoryFolderResponse;
 import grep.teum.domain.job.dto.response.JobFileResponse;
 import grep.teum.domain.job.dto.response.JobFolderListResponse;
+import grep.teum.domain.job.dto.response.JobFolderResponse;
 import grep.teum.domain.job.dto.response.JobPostingFileResponse;
 import grep.teum.domain.job.dto.response.JobPostingResponse;
 import grep.teum.domain.job.dto.response.JobRegionResponse;
-import grep.teum.domain.job.dto.response.JobSourceFolderResponse;
 import grep.teum.domain.job.entity.JobPosting;
-import grep.teum.domain.job.enums.JobCareer;
 import grep.teum.domain.job.enums.JobCategory;
+import grep.teum.domain.job.enums.JobGroup;
 import grep.teum.domain.job.enums.JobRegion;
+import grep.teum.domain.job.enums.JobStack;
 import grep.teum.domain.job.mapper.JobPostingMapper;
 import grep.teum.domain.job.repository.JobPostingRepository;
 import grep.teum.global.exception.BusinessException;
@@ -25,6 +25,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +40,6 @@ public class JobPostingService {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final int MAX_POSTING_COUNT = 200;
-    private static final String SARAMIN_FOLDER_NAME = "saramin";
 
     private final JobPostingRepository jobPostingRepository;
     private final JobPostingMapper jobPostingMapper;
@@ -67,13 +67,30 @@ public class JobPostingService {
     }
 
     /**
-     * 마감 시각이 cutoff보다 이른 공고를 직군·지역과 함께 지우고, 지운 공고 수를 돌려준다. (채용공고 정책 POL-JOB-14)
+     * 마감 시각이 cutoff보다 이른 공고를 직무·지역·기술스택과 함께 지우고, 지운 공고 수를 돌려준다. (채용공고 정책 POL-JOB-14)
      */
     @Transactional
     public int deleteExpiredPostings(LocalDateTime cutoff) {
         jobPostingRepository.deleteCategoriesByDeadlineBefore(cutoff);
         jobPostingRepository.deleteRegionsByDeadlineBefore(cutoff);
+        jobPostingRepository.deleteStacksByDeadlineBefore(cutoff);
         return jobPostingRepository.deleteAllByDeadlineBefore(cutoff);
+    }
+
+    /**
+     * 이번 목록에 없는 공고를 지우고, 지운 공고 수를 돌려준다. 마감일이 없는 출처는 이렇게만 내려간 공고를 알 수 있다.
+     * 목록을 받지 못한 회사(missedCompanies)의 공고는 남긴다. 받은 공고가 하나도 없으면 지우지 않는다.
+     */
+    @Transactional
+    public int deleteMissingPostings(Long sourceId, List<String> externalIds, Set<String> missedCompanies) {
+        if (externalIds.isEmpty()) {
+            return 0;
+        }
+        List<JobPosting> missing = jobPostingRepository.findAllMissing(sourceId, externalIds).stream()
+                .filter(posting -> !missedCompanies.contains(posting.getCompanyName()))
+                .toList();
+        jobPostingRepository.deleteAll(missing);
+        return missing.size();
     }
 
     // 한 목록 안에 같은 번호가 또 나오면 첫 번째만 쓴다
@@ -112,38 +129,45 @@ public class JobPostingService {
     }
 
     /**
-     * 채용공고 폴더 목록. 탐색기는 파일 이름만 보여 주므로 DB를 조회하지 않고 직군 × 경력 enum으로 만든다.
-     * 공고가 0건인 직군도 폴더와 파일이 보여야 하므로 enum의 values()를 기준으로 돈다. (채용공고 정책 POL-JOB-09)
+     * 채용공고 폴더 목록. 탐색기는 파일 이름만 보여 주므로 DB를 조회하지 않고 enum으로 만든다.
+     * 공고가 0건인 직무도 파일이 보여야 하므로 enum의 values()를 기준으로 돈다. (채용공고 정책 POL-JOB-09)
      */
     public JobFolderListResponse getFolders() {
-        List<JobCategoryFolderResponse> folders = Arrays.stream(JobCategory.values())
-                .map(category -> new JobCategoryFolderResponse(
-                        category,
-                        category.getLabel(),
-                        category.getFolderName(),
-                        Arrays.stream(JobCareer.values())
-                                .map(career -> new JobFileResponse(career, career.getLabel()))
-                                .toList()))
+        List<JobFolderResponse> folders = Arrays.stream(JobGroup.values())
+                .map(group -> new JobFolderResponse(group.getFolderName(), getFiles(group)))
                 .toList();
-        return new JobFolderListResponse(new JobSourceFolderResponse(SARAMIN_FOLDER_NAME, folders));
+        return new JobFolderListResponse(folders);
+    }
+
+    private List<JobFileResponse> getFiles(JobGroup group) {
+        return Arrays.stream(JobCategory.values())
+                .filter(category -> category.getGroup() == group)
+                .map(category -> new JobFileResponse(category, category.getLabel(), category.getFileName()))
+                .toList();
+    }
+
+    /**
+     * 화면의 기술스택 필터에 보여 줄 이름 목록.
+     */
+    public List<String> getStacks() {
+        return Arrays.stream(JobStack.values()).map(JobStack::getLabel).toList();
     }
 
     /**
      * 채용공고 파일 내용. 마감이 지나지 않은 공고를 마감일이 가까운 순으로 200개를 고르고 상시채용은 맨 뒤에 둔다. (채용공고 정책 POL-JOB-15)
      * 고른 공고를 지역 구역으로 묶는다. 근무지가 여러 곳인 공고는 구역마다 들어가고, 공고가 없는 지역은 주지 않는다.
      */
-    public JobPostingFileResponse getPostingFile(String categoryValue, String careerValue) {
-        JobCategory category = parseFilter(JobCategory.values(), categoryValue);
-        JobCareer career = parseFilter(JobCareer.values(), careerValue);
+    public JobPostingFileResponse getPostingFile(String categoryValue) {
+        JobCategory category = parseCategory(categoryValue);
 
-        List<Long> ids = jobPostingRepository.findIdsByCategoryAndExperienceLevels(
-                category, career.getLevels(), LocalDateTime.now(SEOUL), PageRequest.of(0, MAX_POSTING_COUNT));
-        return new JobPostingFileResponse(category, career, groupByRegion(findInIdOrder(ids)));
+        List<Long> ids = jobPostingRepository.findIdsByCategory(
+                category, LocalDateTime.now(SEOUL), PageRequest.of(0, MAX_POSTING_COUNT));
+        return new JobPostingFileResponse(category, groupByRegion(findInIdOrder(ids)));
     }
 
     // enum으로 바로 받으면 공통 INVALID_TYPE_EXCEPTION이 나가므로 문자열로 받아 명세의 INVALID_JOB_FILTER로 바꾼다
-    private <E extends Enum<E>> E parseFilter(E[] values, String value) {
-        return Arrays.stream(values)
+    private JobCategory parseCategory(String value) {
+        return Arrays.stream(JobCategory.values())
                 .filter(candidate -> candidate.name().equals(value))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_JOB_FILTER));
@@ -154,7 +178,7 @@ public class JobPostingService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        Map<Long, JobPosting> postingsById = jobPostingRepository.findAllWithRegionsByIdIn(ids).stream()
+        Map<Long, JobPosting> postingsById = jobPostingRepository.findAllWithRegionsAndStacksByIdIn(ids).stream()
                 .collect(Collectors.toMap(JobPosting::getId, Function.identity()));
         return ids.stream().map(postingsById::get).toList();
     }
