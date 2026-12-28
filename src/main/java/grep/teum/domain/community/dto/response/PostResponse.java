@@ -1,6 +1,7 @@
 package grep.teum.domain.community.dto.response;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record PostResponse(
         Long postId,
@@ -13,5 +14,6 @@ public record PostResponse(
         long likeCount,
         boolean isLiked,
         boolean isMine,
+        List<PostImageResponse> images,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {}

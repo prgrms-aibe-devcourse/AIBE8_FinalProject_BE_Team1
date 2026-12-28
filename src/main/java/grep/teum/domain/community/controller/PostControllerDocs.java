@@ -30,12 +30,14 @@ public interface PostControllerDocs {
 
     @Operation(
             summary = "자유게시판 글 쓰기",
-            description = "제목 100자, 내용 5000자까지다. sourceUrl은 선택이다. 제목이나 내용에 욕설이 있으면 400 PROFANITY_EXCEPTION을 준다")
+            description =
+                    "제목 100자, 내용 5000자까지다. sourceUrl은 선택이다. imageIds에는 사진 올리기 API가 준 번호를 보일 순서대로 5개까지 넣는다. 제목이나 내용에 욕설이 있으면 400 PROFANITY_EXCEPTION을 준다")
     ResponseEntity<PostResponse> createPost(LoginMember loginMember, PostRequest request);
 
     @Operation(
             summary = "자유게시판 글 고치기",
-            description = "작성자만 할 수 있다(아니면 403). 제목·내용·출처 링크를 모두 보낸다. sourceUrl을 빼면 링크가 지워진다")
+            description =
+                    "작성자만 할 수 있다(아니면 403). 제목·내용·출처 링크·사진 번호를 모두 보낸다. sourceUrl을 빼면 링크가, imageIds에서 뺀 사진은 글에서 지워진다")
     ResponseEntity<PostResponse> updatePost(LoginMember loginMember, Long postId, PostRequest request);
 
     @Operation(summary = "자유게시판 글 지우기", description = "작성자만 할 수 있다(아니면 403). 댓글과 좋아요도 함께 지워지고 되돌릴 수 없다")
