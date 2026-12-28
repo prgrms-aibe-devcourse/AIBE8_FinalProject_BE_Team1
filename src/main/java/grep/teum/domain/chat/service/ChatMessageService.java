@@ -5,6 +5,7 @@ import grep.teum.domain.chat.dto.response.ChatMessageResponse;
 import grep.teum.domain.chat.entity.ChatMessage;
 import grep.teum.domain.chat.mapper.ChatMessageMapper;
 import grep.teum.domain.chat.repository.ChatMessageRepository;
+import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
@@ -31,6 +32,7 @@ public class ChatMessageService {
     private final ChatMessageRepository chatMessageRepository;
     private final ChatNicknameService chatNicknameService;
     private final ChatMessageMapper chatMessageMapper;
+    private final ProfanityChecker profanityChecker;
 
     public CursorResponse<ChatMessageResponse> getMessages(Long cursor) {
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
@@ -48,7 +50,8 @@ public class ChatMessageService {
     public ChatMessageResponse createMessage(Long memberId, ChatMessageRequest request) {
         String nickname = chatNicknameService.getNicknameForUpdate(memberId, LocalDate.now(KOREA_ZONE));
         validateSendRate(memberId);
-        ChatMessage message = chatMessageRepository.save(new ChatMessage(memberId, nickname, request.getContent()));
+        String maskedContent = profanityChecker.maskProfanity(request.getContent());
+        ChatMessage message = chatMessageRepository.save(new ChatMessage(memberId, nickname, maskedContent));
         return chatMessageMapper.toResponse(message);
     }
 
