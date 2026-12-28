@@ -26,6 +26,7 @@ public enum ErrorCode {
     PATH_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
     METHOD_NOT_ALLOWED_EXCEPTION(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
     DATA_CONFLICT_EXCEPTION(HttpStatus.CONFLICT, "다른 데이터와 충돌합니다."),
+    FILE_TOO_LARGE_EXCEPTION(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다."),
     INTERNAL_SERVER_ERROR_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
 
     // 회원·친구·신고·커뮤니티·게임 (영서)
@@ -52,6 +53,11 @@ public enum ErrorCode {
     POST_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
     COMMENT_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
     PROFANITY_EXCEPTION(HttpStatus.BAD_REQUEST, "욕설이 들어 있어 등록할 수 없습니다."),
+    INVALID_POST_IMAGE_EXCEPTION(HttpStatus.BAD_REQUEST, "JPG나 PNG 사진만 올릴 수 있습니다."),
+    ADULT_POST_IMAGE_EXCEPTION(HttpStatus.BAD_REQUEST, "올릴 수 없는 사진입니다."),
+    POST_IMAGE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "사진을 찾을 수 없습니다. 다시 올려 주세요."),
+    POST_IMAGE_LIMIT_EXCEPTION(HttpStatus.TOO_MANY_REQUESTS, "하루에 올릴 수 있는 사진 수를 넘었습니다."),
+    POST_IMAGE_UNAVAILABLE_EXCEPTION(HttpStatus.SERVICE_UNAVAILABLE, "지금은 사진을 올릴 수 없습니다. 잠시 후 다시 시도해 주세요."),
     OMOK_GAME_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "오목 판을 찾을 수 없습니다."),
     OMOK_NOT_YOUR_TURN_EXCEPTION(HttpStatus.CONFLICT, "상대 차례입니다."),
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),

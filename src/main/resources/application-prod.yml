@@ -16,6 +16,10 @@ spring:
       port: ${REDIS_PORT:6379}
 
 teum:
+  community:
+    image:
+      # 없으면 사진 올리기만 503으로 답한다. AWS 키는 넣지 않고 서버(EC2)의 IAM 역할을 쓴다
+      bucket: ${POST_IMAGE_BUCKET:}
   oauth2:
     redirect-uri: ${OAUTH2_REDIRECT_URI}
   cors:

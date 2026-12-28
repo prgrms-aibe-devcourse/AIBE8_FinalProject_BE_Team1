@@ -12,6 +12,11 @@ spring:
             scope:
               - profile
               - email
+  servlet:
+    multipart:
+      # 자유게시판 사진 한 장. Rekognition도 5MB까지만 검사한다
+      max-file-size: 5MB
+      max-request-size: 6MB
   profiles:
     # 프로필을 지정하지 않으면 local로 실행한다. 배포 서버는 SPRING_PROFILES_ACTIVE=prod로 실행한다
     default: local
@@ -30,6 +35,9 @@ spring:
       read-timeout: 10s
 
 teum:
+  community:
+    image:
+      region: ap-northeast-2
   newsdata:
     language: ko
     # 우리 카테고리별 NewsData.io category 값. ETC는 요청하지 않는다

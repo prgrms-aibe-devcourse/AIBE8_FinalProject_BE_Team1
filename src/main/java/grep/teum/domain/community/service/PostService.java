@@ -37,6 +37,7 @@ public class PostService {
     private final PostLikeRepository postLikeRepository;
     private final PostMapper postMapper;
     private final AuthorService authorService;
+    private final PostImageService postImageService;
     private final MemberService memberService;
     private final MemberBlockService memberBlockService;
     private final ProfanityChecker profanityChecker;
@@ -106,6 +107,7 @@ public class PostService {
         validateNoProfanity(request);
         Post post = postRepository.save(
                 new Post(memberId, request.getTitle(), request.getContent(), request.getSourceUrl()));
+        postImageService.attachImages(memberId, post.getId(), request.getImageIds());
         return toResponse(post, memberId);
     }
 
@@ -114,6 +116,7 @@ public class PostService {
         Post post = getMyPost(memberId, postId);
         validateNoProfanity(request);
         post.update(request.getTitle(), request.getContent(), request.getSourceUrl());
+        postImageService.attachImages(memberId, postId, request.getImageIds());
         // 저장해야 updatedAt이 바뀐다. 응답을 만들기 전에 저장해서 새 수정 시각을 준다
         postRepository.flush();
         return toResponse(post, memberId);
@@ -158,6 +161,13 @@ public class PostService {
                 .getOrDefault(post.getId(), 0L);
         long likeCount = postLikeRepository.countByPostId(post.getId());
         boolean isLiked = viewerId != null && postLikeRepository.existsByPostIdAndMemberId(post.getId(), viewerId);
-        return postMapper.toResponse(post, author, commentCount, likeCount, isLiked, post.isWrittenBy(viewerId));
+        return postMapper.toResponse(
+                post,
+                author,
+                commentCount,
+                likeCount,
+                isLiked,
+                post.isWrittenBy(viewerId),
+                postImageService.getImages(post.getId()));
     }
 }
