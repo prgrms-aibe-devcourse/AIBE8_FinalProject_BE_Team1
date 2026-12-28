@@ -1,6 +1,6 @@
 package grep.teum.domain.community.repository;
 
-import grep.teum.domain.community.dto.CommentCount;
+import grep.teum.domain.community.dto.CountPerPost;
 import grep.teum.domain.community.entity.Comment;
 import java.util.Collection;
 import java.util.List;
@@ -20,11 +20,11 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     List<Comment> findPage(Long postId, long afterId, Collection<Long> hiddenMemberIds, Limit limit);
 
     @Query("""
-            select new grep.teum.domain.community.dto.CommentCount(c.postId, count(c)) from Comment c
+            select new grep.teum.domain.community.dto.CountPerPost(c.postId, count(c)) from Comment c
             where c.postId in :postIds
             and c.memberId not in :hiddenMemberIds
             group by c.postId""")
-    List<CommentCount> countByPostIds(Collection<Long> postIds, Collection<Long> hiddenMemberIds);
+    List<CountPerPost> countByPostIds(Collection<Long> postIds, Collection<Long> hiddenMemberIds);
 
     @Modifying
     @Query("delete from Comment c where c.memberId in :memberIds")
