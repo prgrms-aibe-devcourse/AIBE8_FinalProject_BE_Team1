@@ -163,7 +163,6 @@ public class NewsDataCollector implements ApiCollector {
 
             fetched += response.results().size();
 
-            boolean reachedSaved = false;
             for (NewsDataArticle raw : response.results()) {
                 NewsDataArticle article = newsDataArticleCleaner.clean(raw);
                 Optional<NewsDataSkipReason> skip = newsDataArticleFilter.check(article);
@@ -178,22 +177,16 @@ public class NewsDataCollector implements ApiCollector {
                         saved++;
                     } else {
                         skipped.merge(NewsDataSkipReason.ALREADY_SAVED, 1, Integer::sum);
-                        reachedSaved = true;
                     }
                 } catch (DataIntegrityViolationException e) {
                     if (!articleService.isGuidDuplicate(e)) {
                         throw e;
                     }
                     skipped.merge(NewsDataSkipReason.ALREADY_SAVED, 1, Integer::sum);
-                    reachedSaved = true;
                 } catch (BusinessException e) {
                     log.warn("NewsData 기사 저장 건너뜀 id={} code={}", article.id(), e.getErrorCode());
                     skipped.merge(NewsDataSkipReason.INVALID_ARTICLE, 1, Integer::sum);
                 }
-            }
-
-            if (reachedSaved) {
-                return result(category, budget, fetched, saved, NewsDataStopReason.REACHED_SAVED, skipped);
             }
 
             if (response.nextPage() == null) {
