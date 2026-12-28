@@ -9,6 +9,7 @@ public record PostResponse(
         String sourceUrl,
         AuthorResponse author,
         int viewCount,
+        long commentCount,
         boolean isMine,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {}

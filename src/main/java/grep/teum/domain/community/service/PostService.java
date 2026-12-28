@@ -1,12 +1,14 @@
 package grep.teum.domain.community.service;
 
 import grep.teum.domain.block.service.MemberBlockService;
+import grep.teum.domain.community.dto.CommentCount;
 import grep.teum.domain.community.dto.request.PostRequest;
 import grep.teum.domain.community.dto.response.AuthorResponse;
 import grep.teum.domain.community.dto.response.PostResponse;
 import grep.teum.domain.community.dto.response.PostSummaryResponse;
 import grep.teum.domain.community.entity.Post;
 import grep.teum.domain.community.mapper.PostMapper;
+import grep.teum.domain.community.repository.CommentRepository;
 import grep.teum.domain.community.repository.PostRepository;
 import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.domain.member.service.MemberService;
@@ -16,6 +18,7 @@ import grep.teum.global.response.CursorResponse;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,7 @@ public class PostService {
     private static final int PAGE_SIZE = 20;
 
     private final PostRepository postRepository;
+    private final CommentRepository commentRepository;
     private final PostMapper postMapper;
     private final AuthorService authorService;
     private final MemberService memberService;
@@ -38,23 +42,31 @@ public class PostService {
     // 로그인하지 않았으면 viewerId가 null이다
     public CursorResponse<PostSummaryResponse> getPosts(Long viewerId, String keyword, Long cursor) {
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
-        List<Long> hiddenMemberIds =
-                viewerId == null ? List.of() : memberBlockService.getBlockRelatedMemberIds(viewerId);
+        List<Long> hiddenMemberIds = authorService.getHiddenMemberIds(viewerId);
         // 다음 페이지가 있는지 알려고 한 개 더 가져온다
         List<Post> found = postRepository.findPage(beforeId, keyword.strip(), hiddenMemberIds, Limit.of(PAGE_SIZE + 1));
         if (found.isEmpty()) return CursorResponse.empty();
 
         List<Post> posts = found.stream().limit(PAGE_SIZE).toList();
         String nextCursor = String.valueOf(posts.getLast().getId());
-        return CursorResponse.of(toSummaryResponses(posts), nextCursor, found.size() > PAGE_SIZE);
+        return CursorResponse.of(toSummaryResponses(posts, hiddenMemberIds), nextCursor, found.size() > PAGE_SIZE);
     }
 
-    private List<PostSummaryResponse> toSummaryResponses(List<Post> posts) {
+    private List<PostSummaryResponse> toSummaryResponses(List<Post> posts, List<Long> hiddenMemberIds) {
         Map<Long, AuthorResponse> authors =
                 authorService.getAuthors(posts.stream().map(Post::getMemberId).toList());
+        Map<Long, Long> commentCounts = countComments(posts, hiddenMemberIds);
         return posts.stream()
-                .map(post -> postMapper.toSummaryResponse(post, authors.get(post.getMemberId())))
+                .map(post -> postMapper.toSummaryResponse(
+                        post, authors.get(post.getMemberId()), commentCounts.getOrDefault(post.getId(), 0L)))
                 .toList();
+    }
+
+    // 차단한 사이인 회원의 댓글은 목록에 안 보이므로 수에서도 뺀다
+    private Map<Long, Long> countComments(List<Post> posts, List<Long> hiddenMemberIds) {
+        List<Long> postIds = posts.stream().map(Post::getId).toList();
+        return commentRepository.countByPostIds(postIds, hiddenMemberIds).stream()
+                .collect(Collectors.toMap(CommentCount::postId, CommentCount::count));
     }
 
     // 조회수를 먼저 올려야 올린 값이 응답에 나온다. 차단한 사이라 예외가 나면 올린 조회수도 되돌아간다
@@ -63,16 +75,16 @@ public class PostService {
         if (postRepository.increaseViewCount(postId) == 0) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND_EXCEPTION);
         }
-        Post post = getPost(postId);
-        validateNotBlocked(viewerId, post);
-        return toResponse(post, viewerId);
+        return toResponse(getVisiblePost(viewerId, postId), viewerId);
     }
 
     // 차단한 사이라고 알려 주면 차단당한 사실이 드러나서 없는 글로 답한다
-    private void validateNotBlocked(Long viewerId, Post post) {
+    public Post getVisiblePost(Long viewerId, Long postId) {
+        Post post = getPost(postId);
         if (viewerId != null && memberBlockService.existsBlockBetween(viewerId, post.getMemberId())) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND_EXCEPTION);
         }
+        return post;
     }
 
     @Transactional
@@ -130,6 +142,8 @@ public class PostService {
     private PostResponse toResponse(Post post, Long viewerId) {
         AuthorResponse author =
                 authorService.getAuthors(List.of(post.getMemberId())).get(post.getMemberId());
-        return postMapper.toResponse(post, author, post.isWrittenBy(viewerId));
+        long commentCount = countComments(List.of(post), authorService.getHiddenMemberIds(viewerId))
+                .getOrDefault(post.getId(), 0L);
+        return postMapper.toResponse(post, author, commentCount, post.isWrittenBy(viewerId));
     }
 }
