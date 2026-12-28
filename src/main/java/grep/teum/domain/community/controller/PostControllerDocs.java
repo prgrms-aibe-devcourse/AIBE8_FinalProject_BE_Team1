@@ -24,7 +24,7 @@ public interface PostControllerDocs {
     @Operation(
             summary = "자유게시판 글 상세",
             description =
-                    "부를 때마다 조회수가 1 늘어난다. 글이 없거나 차단한 사이인 회원의 글이면 404 POST_NOT_FOUND_EXCEPTION을 준다. 탈퇴한 회원의 글은 author.memberId가 null이다")
+                    "부를 때마다 조회수가 1 늘어난다. 글이 없거나 차단한 사이인 회원의 글이면 404 POST_NOT_FOUND_EXCEPTION을 준다. 로그인하지 않았으면 isLiked는 false다. 탈퇴한 회원의 글은 author.memberId가 null이다")
     @SecurityRequirements
     ResponseEntity<PostResponse> viewPost(LoginMember loginMember, Long postId);
 
@@ -38,6 +38,6 @@ public interface PostControllerDocs {
             description = "작성자만 할 수 있다(아니면 403). 제목·내용·출처 링크를 모두 보낸다. sourceUrl을 빼면 링크가 지워진다")
     ResponseEntity<PostResponse> updatePost(LoginMember loginMember, Long postId, PostRequest request);
 
-    @Operation(summary = "자유게시판 글 지우기", description = "작성자만 할 수 있다(아니면 403). 댓글도 함께 지워지고 되돌릴 수 없다")
+    @Operation(summary = "자유게시판 글 지우기", description = "작성자만 할 수 있다(아니면 403). 댓글과 좋아요도 함께 지워지고 되돌릴 수 없다")
     ResponseEntity<Void> deletePost(LoginMember loginMember, Long postId);
 }

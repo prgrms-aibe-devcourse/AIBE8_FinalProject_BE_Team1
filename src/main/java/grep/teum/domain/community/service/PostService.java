@@ -1,7 +1,7 @@
 package grep.teum.domain.community.service;
 
 import grep.teum.domain.block.service.MemberBlockService;
-import grep.teum.domain.community.dto.CommentCount;
+import grep.teum.domain.community.dto.CountPerPost;
 import grep.teum.domain.community.dto.request.PostRequest;
 import grep.teum.domain.community.dto.response.AuthorResponse;
 import grep.teum.domain.community.dto.response.PostResponse;
@@ -9,6 +9,7 @@ import grep.teum.domain.community.dto.response.PostSummaryResponse;
 import grep.teum.domain.community.entity.Post;
 import grep.teum.domain.community.mapper.PostMapper;
 import grep.teum.domain.community.repository.CommentRepository;
+import grep.teum.domain.community.repository.PostLikeRepository;
 import grep.teum.domain.community.repository.PostRepository;
 import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.domain.member.service.MemberService;
@@ -33,6 +34,7 @@ public class PostService {
 
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
+    private final PostLikeRepository postLikeRepository;
     private final PostMapper postMapper;
     private final AuthorService authorService;
     private final MemberService memberService;
@@ -56,9 +58,13 @@ public class PostService {
         Map<Long, AuthorResponse> authors =
                 authorService.getAuthors(posts.stream().map(Post::getMemberId).toList());
         Map<Long, Long> commentCounts = countComments(posts, hiddenMemberIds);
+        Map<Long, Long> likeCounts = countLikes(posts);
         return posts.stream()
                 .map(post -> postMapper.toSummaryResponse(
-                        post, authors.get(post.getMemberId()), commentCounts.getOrDefault(post.getId(), 0L)))
+                        post,
+                        authors.get(post.getMemberId()),
+                        commentCounts.getOrDefault(post.getId(), 0L),
+                        likeCounts.getOrDefault(post.getId(), 0L)))
                 .toList();
     }
 
@@ -66,7 +72,13 @@ public class PostService {
     private Map<Long, Long> countComments(List<Post> posts, List<Long> hiddenMemberIds) {
         List<Long> postIds = posts.stream().map(Post::getId).toList();
         return commentRepository.countByPostIds(postIds, hiddenMemberIds).stream()
-                .collect(Collectors.toMap(CommentCount::postId, CommentCount::count));
+                .collect(Collectors.toMap(CountPerPost::postId, CountPerPost::count));
+    }
+
+    private Map<Long, Long> countLikes(List<Post> posts) {
+        List<Long> postIds = posts.stream().map(Post::getId).toList();
+        return postLikeRepository.countByPostIds(postIds).stream()
+                .collect(Collectors.toMap(CountPerPost::postId, CountPerPost::count));
     }
 
     // 조회수를 먼저 올려야 올린 값이 응답에 나온다. 차단한 사이라 예외가 나면 올린 조회수도 되돌아간다
@@ -144,6 +156,8 @@ public class PostService {
                 authorService.getAuthors(List.of(post.getMemberId())).get(post.getMemberId());
         long commentCount = countComments(List.of(post), authorService.getHiddenMemberIds(viewerId))
                 .getOrDefault(post.getId(), 0L);
-        return postMapper.toResponse(post, author, commentCount, post.isWrittenBy(viewerId));
+        long likeCount = postLikeRepository.countByPostId(post.getId());
+        boolean isLiked = viewerId != null && postLikeRepository.existsByPostIdAndMemberId(post.getId(), viewerId);
+        return postMapper.toResponse(post, author, commentCount, likeCount, isLiked, post.isWrittenBy(viewerId));
     }
 }

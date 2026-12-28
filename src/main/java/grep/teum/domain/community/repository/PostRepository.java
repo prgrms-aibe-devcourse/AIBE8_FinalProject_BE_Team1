@@ -1,10 +1,13 @@
 package grep.teum.domain.community.repository;
 
 import grep.teum.domain.community.entity.Post;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -24,6 +27,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Modifying
     @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :postId")
     int increaseViewCount(Long postId);
+
+    // 같은 글의 좋아요 요청을 한 번에 하나씩 처리하려고 잠근다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Post p where p.id = :postId")
+    Optional<Post> findByIdForUpdate(Long postId);
 
     @Modifying
     @Query("delete from Post p where p.memberId in :memberIds")

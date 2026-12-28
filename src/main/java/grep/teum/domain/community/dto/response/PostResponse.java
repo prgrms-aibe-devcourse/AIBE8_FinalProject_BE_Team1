@@ -10,6 +10,8 @@ public record PostResponse(
         AuthorResponse author,
         int viewCount,
         long commentCount,
+        long likeCount,
+        boolean isLiked,
         boolean isMine,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {}
