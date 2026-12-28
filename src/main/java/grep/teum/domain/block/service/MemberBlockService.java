@@ -60,6 +60,11 @@ public class MemberBlockService {
                 || memberBlockRepository.existsByBlockerIdAndBlockedId(otherMemberId, memberId);
     }
 
+    // 다른 도메인이 글 목록처럼 여러 회원을 한 번에 거를 때 쓴다. 내가 막은 회원과 나를 막은 회원이 모두 들어간다
+    public List<Long> getBlockRelatedMemberIds(Long memberId) {
+        return memberBlockRepository.findAllRelatedMemberIds(memberId);
+    }
+
     // 차단이 없어야만 저장하는 도메인이 쓴다. 부른 쪽 트랜잭션이 끝날 때까지 두 회원 사이의 새 차단을 기다리게 한다
     @Transactional
     public boolean existsBlockBetweenForShare(Long memberId, Long otherMemberId) {

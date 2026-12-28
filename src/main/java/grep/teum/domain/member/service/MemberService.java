@@ -1,5 +1,6 @@
 package grep.teum.domain.member.service;
 
+import grep.teum.domain.member.dto.MembersClearedEvent;
 import grep.teum.domain.member.dto.request.SignupRequest;
 import grep.teum.domain.member.dto.response.AvailabilityResponse;
 import grep.teum.domain.member.dto.response.MemberResponse;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,7 @@ public class MemberService {
     private final BannedNicknameChecker bannedNicknameChecker;
     private final RefreshTokenStore refreshTokenStore;
     private final AuthService authService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public MemberResponse getMyInfo(Long memberId) {
         return memberMapper.toResponse(getMember(memberId));
@@ -148,6 +151,8 @@ public class MemberService {
         List<Member> members =
                 memberRepository.findAllByDeletedAtBeforeAndEmailIsNotNull(now.minus(Member.WITHDRAWAL_GRACE_PERIOD));
         members.forEach(Member::clearPersonalInfo);
+        eventPublisher.publishEvent(
+                new MembersClearedEvent(members.stream().map(Member::getId).toList()));
         return members.size();
     }
 
