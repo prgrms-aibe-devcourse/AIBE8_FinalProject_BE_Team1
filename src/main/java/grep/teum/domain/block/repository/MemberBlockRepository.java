@@ -30,5 +30,10 @@ public interface MemberBlockRepository extends JpaRepository<MemberBlock, Long> 
     @Query("select b from MemberBlock b where b.blockerId = :blockerId and b.blockedId = :blockedId")
     Optional<MemberBlock> findForShare(Long blockerId, Long blockedId);
 
+    @Query("""
+            select case when b.blockerId = :memberId then b.blockedId else b.blockerId end from MemberBlock b
+            where b.blockerId = :memberId or b.blockedId = :memberId""")
+    List<Long> findAllRelatedMemberIds(Long memberId);
+
     List<MemberBlock> findAllByBlockerIdOrderByIdDesc(Long blockerId);
 }

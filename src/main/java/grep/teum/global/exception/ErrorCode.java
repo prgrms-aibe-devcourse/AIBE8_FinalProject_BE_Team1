@@ -49,6 +49,8 @@ public enum ErrorCode {
     OWN_FRIEND_CODE_EXCEPTION(HttpStatus.BAD_REQUEST, "본인 코드입니다."),
     ALREADY_FRIEND_EXCEPTION(HttpStatus.CONFLICT, "이미 친구인 회원의 코드입니다."),
     NOT_FRIEND_EXCEPTION(HttpStatus.FORBIDDEN, "친구가 아닌 회원입니다."),
+    POST_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
+    PROFANITY_EXCEPTION(HttpStatus.BAD_REQUEST, "욕설이 들어 있어 등록할 수 없습니다."),
     OMOK_GAME_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "오목 판을 찾을 수 없습니다."),
     OMOK_NOT_YOUR_TURN_EXCEPTION(HttpStatus.CONFLICT, "상대 차례입니다."),
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
