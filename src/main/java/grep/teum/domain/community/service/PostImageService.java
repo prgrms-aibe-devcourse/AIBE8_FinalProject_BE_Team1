@@ -39,7 +39,7 @@ public class PostImageService {
         validateDailyLimit(memberId);
         String key = "posts/%s.%s".formatted(UUID.randomUUID(), type.getExtension());
         PostImage image = postImageRepository.save(new PostImage(memberId, key));
-        if (postImageModerator.isAdult(file)) {
+        if (postImageModerator.isAdult(file, type)) {
             throw new BusinessException(ErrorCode.ADULT_POST_IMAGE_EXCEPTION);
         }
         postImageStorage.save(key, file, type);

@@ -1,58 +1,73 @@
 package grep.teum.domain.community.service;
 
+import grep.teum.domain.community.dto.OpenAiModerationResponse;
+import grep.teum.domain.community.enums.PostImageType;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
-import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import software.amazon.awssdk.core.SdkBytes;
-import software.amazon.awssdk.core.exception.SdkException;
-import software.amazon.awssdk.services.rekognition.RekognitionClient;
-import software.amazon.awssdk.services.rekognition.model.ImageTooLargeException;
-import software.amazon.awssdk.services.rekognition.model.InvalidImageFormatException;
-import software.amazon.awssdk.services.rekognition.model.InvalidParameterException;
-import software.amazon.awssdk.services.rekognition.model.ModerationLabel;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /**
- * AWS Rekognition으로 음란 사진인지 검사한다. 한 장마다 요금이 붙는다.
+ * OpenAI Moderation API로 음란 사진인지 검사한다. 무료이고, 키마다 분당·하루 횟수 한도가 있다.
  */
 @Slf4j
 @Component
 public class PostImageModerator {
 
-    // 노출과 성행위가 모두 들어 있는 가장 큰 분류. 수영복, 폭력, 술 같은 다른 분류는 막지 않는다
-    private static final String ADULT_LABEL = "Explicit";
-    // 음란물일 확률이 50% 이상이면 막는다. 더 낮추면 정상 사진이 많이 걸린다고 AWS 문서가 안내한다
-    private static final float MIN_CONFIDENCE = 50F;
-    private static final Duration TIMEOUT = Duration.ofSeconds(10);
+    static final String URL = "https://api.openai.com/v1/moderations";
+    private static final String MODEL = "omni-moderation-latest";
 
-    private final RekognitionClient rekognitionClient;
+    private final RestClient restClient;
 
-    public PostImageModerator(PostImageProperties properties) {
-        rekognitionClient = RekognitionClient.builder()
-                .region(properties.region())
-                .credentialsProvider(properties.credentialsProvider())
-                .overrideConfiguration(config -> config.apiCallTimeout(TIMEOUT))
+    public PostImageModerator(RestClient.Builder restClientBuilder, @Value("${OPENAI_API_KEY:}") String apiKey) {
+        this.restClient = restClientBuilder
+                .defaultHeaders(headers -> headers.setBearerAuth(apiKey))
                 .build();
     }
 
-    // 검사하지 못하면 통과시키지 않고 예외를 던진다
-    public boolean isAdult(byte[] file) {
-        return detectLabels(file).stream().anyMatch(label -> ADULT_LABEL.equals(label.name()));
+    // 성적인 사진만 막는다. 폭력 같은 다른 분류는 막지 않는다. 검사하지 못하면 통과시키지 않고 예외를 던진다
+    public boolean isAdult(byte[] file, PostImageType type) {
+        OpenAiModerationResponse response = call(file, type);
+        if (response == null
+                || response.results() == null
+                || response.results().isEmpty()
+                || response.results().getFirst().categories() == null
+                || response.results().getFirst().categories().sexual() == null) {
+            log.error("OpenAI 사진 검사 응답에 결과가 없다");
+            throw new BusinessException(ErrorCode.POST_IMAGE_UNAVAILABLE_EXCEPTION);
+        }
+        return response.results().getFirst().categories().sexual();
     }
 
-    private List<ModerationLabel> detectLabels(byte[] file) {
+    private OpenAiModerationResponse call(byte[] file, PostImageType type) {
+        String dataUrl = "data:%s;base64,%s"
+                .formatted(type.getContentType(), Base64.getEncoder().encodeToString(file));
         try {
-            return rekognitionClient
-                    .detectModerationLabels(request -> request.minConfidence(MIN_CONFIDENCE)
-                            .image(image -> image.bytes(SdkBytes.fromByteArray(file))))
-                    .moderationLabels();
-        } catch (InvalidImageFormatException | ImageTooLargeException | InvalidParameterException e) {
-            // 첫 바이트만 사진인 깨진 파일이거나, 가로세로가 너무 작거나 크다
+            return restClient
+                    .post()
+                    .uri(URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "model",
+                            MODEL,
+                            "input",
+                            List.of(Map.of("type", "image_url", "image_url", Map.of("url", dataUrl)))))
+                    .retrieve()
+                    .body(OpenAiModerationResponse.class);
+        } catch (HttpClientErrorException.BadRequest e) {
+            // 첫 바이트만 사진인 깨진 파일이다
+            log.warn("OpenAI가 읽지 못한 사진이다", e);
             throw new BusinessException(ErrorCode.INVALID_POST_IMAGE_EXCEPTION);
-        } catch (SdkException e) {
-            log.error("Rekognition으로 사진을 검사하지 못했다", e);
+        } catch (RestClientException e) {
+            log.error("OpenAI로 사진을 검사하지 못했다", e);
             throw new BusinessException(ErrorCode.POST_IMAGE_UNAVAILABLE_EXCEPTION);
         }
     }
