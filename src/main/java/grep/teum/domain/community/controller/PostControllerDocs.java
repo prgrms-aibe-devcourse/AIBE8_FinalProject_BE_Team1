@@ -8,6 +8,7 @@ import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 public interface PostControllerDocs {
@@ -20,6 +21,10 @@ public interface PostControllerDocs {
             LoginMember loginMember,
             @Parameter(description = "검색어. 비우면 전체 글") String keyword,
             @Parameter(description = "첫 페이지는 비운다. 다음 페이지는 응답의 nextCursor") Long cursor);
+
+    @Operation(summary = "자유게시판 공지 조회", description = "게시판 맨 위에 고정한 글이다. 하나뿐이고, 없으면 빈 배열이다. 글쓴이와 차단한 사이여도 준다")
+    @SecurityRequirements
+    ResponseEntity<List<PostSummaryResponse>> getNotices(LoginMember loginMember);
 
     @Operation(
             summary = "자유게시판 글 상세",

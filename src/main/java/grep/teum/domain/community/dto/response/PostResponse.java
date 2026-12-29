@@ -14,6 +14,7 @@ public record PostResponse(
         long likeCount,
         boolean isLiked,
         boolean isMine,
+        boolean isNotice,
         List<PostImageResponse> images,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {}

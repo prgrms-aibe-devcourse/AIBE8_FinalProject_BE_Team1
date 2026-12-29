@@ -28,6 +28,19 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :postId")
     int increaseViewCount(Long postId);
 
+    @Query("select p from Post p where p.notice = true")
+    List<Post> findNotices();
+
+    // 이 글만 공지로 남긴다. 한 문장으로 바꿔서 관리자 둘이 동시에 고정해도 공지가 둘이 되지 않는다
+    @Modifying
+    @Query(
+            "update Post p set p.notice = case when p.id = :postId then true else false end where p.notice = true or p.id = :postId")
+    void changeNotice(Long postId);
+
+    @Modifying
+    @Query("update Post p set p.notice = false where p.id = :postId")
+    void removeNotice(Long postId);
+
     // 같은 글의 좋아요 요청을 한 번에 하나씩 처리하려고 잠근다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Post p where p.id = :postId")
