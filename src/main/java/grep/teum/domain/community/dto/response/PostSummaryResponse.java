@@ -9,4 +9,5 @@ public record PostSummaryResponse(
         int viewCount,
         long commentCount,
         long likeCount,
+        boolean isNotice,
         LocalDateTime createdAt) {}
