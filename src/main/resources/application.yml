@@ -14,7 +14,7 @@ spring:
               - email
   servlet:
     multipart:
-      # 자유게시판 사진 한 장. Rekognition도 5MB까지만 검사한다
+      # 자유게시판 사진 한 장
       max-file-size: 5MB
       max-request-size: 6MB
   profiles:

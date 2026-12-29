@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 올릴 수 있는 사진 종류. Rekognition이 검사할 수 있는 JPG와 PNG만 받는다.
+ * 올릴 수 있는 사진 종류. JPG와 PNG만 받는다.
  */
 @Getter
 @RequiredArgsConstructor

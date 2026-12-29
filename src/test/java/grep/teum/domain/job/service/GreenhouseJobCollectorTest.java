@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.api.QuotaGuard;
 import grep.teum.domain.collect.dto.CollectResult;
+import grep.teum.domain.community.service.PostImageModerator;
 import grep.teum.domain.job.entity.JobPosting;
 import grep.teum.domain.job.enums.ExperienceLevel;
 import grep.teum.domain.job.enums.JobCategory;
@@ -52,6 +53,9 @@ class GreenhouseJobCollectorTest {
 
     @MockitoBean
     private HackerNewsClient hackerNewsClient;
+
+    @MockitoBean
+    private PostImageModerator postImageModerator;
 
     @Autowired
     private GreenhouseClient greenhouseClient;
