@@ -47,7 +47,10 @@ public class ChatRoomService {
                 found.stream().limit(PAGE_SIZE).toList().reversed();
         Map<Long, String> nicknames = memberService.findNicknames(List.of(memberId, friendId));
         List<ChatRoomMessageResponse> responses = messages.stream()
-                .map(message -> toResponse(message, nicknames.get(message.getSenderId())))
+                .map(message -> {
+                    Long receiverId = message.getSenderId().equals(memberId) ? friendId : memberId;
+                    return toResponse(message, receiverId, nicknames.get(message.getSenderId()));
+                })
                 .toList();
         String nextCursor = String.valueOf(messages.getFirst().getId());
         return CursorResponse.of(responses, nextCursor, found.size() > PAGE_SIZE);
@@ -61,7 +64,7 @@ public class ChatRoomService {
         ChatRoom chatRoom = getOrCreateChatRoom(memberId, friendId);
         ChatRoomMessage message =
                 chatRoomMessageRepository.save(new ChatRoomMessage(chatRoom, memberId, request.getContent()));
-        return toResponse(message, nickname);
+        return toResponse(message, friendId, nickname);
     }
 
     // 탈퇴한 회원도 친구 줄은 남아 있어서, 친구인지 본 뒤 탈퇴했는지도 확인한다
@@ -79,8 +82,13 @@ public class ChatRoomService {
         });
     }
 
-    private ChatRoomMessageResponse toResponse(ChatRoomMessage message, String nickname) {
+    private ChatRoomMessageResponse toResponse(ChatRoomMessage message, Long receiverId, String nickname) {
         return new ChatRoomMessageResponse(
-                message.getId(), message.getSenderId(), nickname, message.getContent(), message.getCreatedAt());
+                message.getId(),
+                message.getSenderId(),
+                receiverId,
+                nickname,
+                message.getContent(),
+                message.getCreatedAt());
     }
 }
