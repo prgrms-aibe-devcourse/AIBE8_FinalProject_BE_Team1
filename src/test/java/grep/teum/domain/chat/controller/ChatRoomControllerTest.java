@@ -75,13 +75,14 @@ class ChatRoomControllerTest {
     }
 
     @Test
-    void 친구에게_보낸_메시지를_저장하고_보낸_회원_번호와_닉네임을_준다() throws Exception {
+    void 친구에게_보낸_메시지를_저장하고_두_회원_번호와_닉네임을_준다() throws Exception {
         // when
         ResultActions result = sendMessage(me, friend, "안녕");
 
         // then
         result.andExpect(status().isCreated())
                 .andExpect(jsonPath("$.senderId").value(me.getId()))
+                .andExpect(jsonPath("$.receiverId").value(friend.getId()))
                 .andExpect(jsonPath("$.nickname").value("일대일나"))
                 .andExpect(jsonPath("$.content").value("안녕"));
         assertThat(countMessages()).isEqualTo(1);
@@ -170,9 +171,11 @@ class ChatRoomControllerTest {
                     .andExpect(jsonPath("$.items.length()").value(2))
                     .andExpect(jsonPath("$.items[0].content").value("안녕"))
                     .andExpect(jsonPath("$.items[0].senderId").value(me.getId()))
+                    .andExpect(jsonPath("$.items[0].receiverId").value(friend.getId()))
                     .andExpect(jsonPath("$.items[0].nickname").value("일대일나"))
                     .andExpect(jsonPath("$.items[1].content").value("반가워"))
                     .andExpect(jsonPath("$.items[1].senderId").value(friend.getId()))
+                    .andExpect(jsonPath("$.items[1].receiverId").value(me.getId()))
                     .andExpect(jsonPath("$.items[1].nickname").value("일대일친구"));
         }
     }

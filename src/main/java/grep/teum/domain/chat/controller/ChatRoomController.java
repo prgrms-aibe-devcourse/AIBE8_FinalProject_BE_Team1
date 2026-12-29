@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChatRoomController implements ChatRoomControllerDocs {
 
     private final ChatRoomService chatRoomService;
+    private final FriendChatWebSocketHandler friendChatWebSocketHandler;
 
     @Override
     @GetMapping
@@ -43,6 +44,7 @@ public class ChatRoomController implements ChatRoomControllerDocs {
             @PathVariable Long memberId,
             @Valid @RequestBody ChatMessageRequest request) {
         ChatRoomMessageResponse response = chatRoomService.createMessage(loginMember.memberId(), memberId, request);
+        friendChatWebSocketHandler.sendToParticipants(response);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }
