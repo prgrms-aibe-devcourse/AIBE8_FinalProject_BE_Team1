@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.dto.CollectResult;
+import grep.teum.domain.community.service.PostImageModerator;
 import grep.teum.domain.job.service.GreenhouseClient;
 import grep.teum.domain.news.service.newsdata.NewsDataClient;
 import grep.teum.domain.techfeed.dto.CollectedHnItem;
@@ -52,6 +53,9 @@ class HackerNewsCollectorTest {
 
     @MockitoBean
     private GreenhouseClient greenhouseClient;
+
+    @MockitoBean
+    private PostImageModerator postImageModerator;
 
     @Autowired
     private HackerNewsCollector hackerNewsCollector;

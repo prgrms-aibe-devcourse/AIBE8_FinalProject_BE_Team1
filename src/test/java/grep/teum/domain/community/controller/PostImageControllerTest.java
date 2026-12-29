@@ -166,7 +166,7 @@ class PostImageControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_POST_IMAGE_EXCEPTION"));
 
-        verify(postImageModerator, never()).isAdult(any());
+        verify(postImageModerator, never()).isAdult(any(), any());
     }
 
     @Test
@@ -178,7 +178,7 @@ class PostImageControllerTest {
 
     @Test
     void 음란_사진은_저장하지_않는다() throws Exception {
-        given(postImageModerator.isAdult(JPEG)).willReturn(true);
+        given(postImageModerator.isAdult(JPEG, PostImageType.JPEG)).willReturn(true);
 
         upload(JPEG)
                 .andExpect(status().isBadRequest())
@@ -189,7 +189,7 @@ class PostImageControllerTest {
 
     @Test
     void 검사하지_못한_사진은_저장하지_않는다() throws Exception {
-        given(postImageModerator.isAdult(JPEG))
+        given(postImageModerator.isAdult(JPEG, PostImageType.JPEG))
                 .willThrow(new BusinessException(ErrorCode.POST_IMAGE_UNAVAILABLE_EXCEPTION));
 
         upload(JPEG).andExpect(status().isServiceUnavailable());
@@ -200,7 +200,7 @@ class PostImageControllerTest {
     @Test
     void 거절된_사진까지_합쳐_하루에_30장까지만_올릴_수_있다() throws Exception {
         IntStream.range(0, 29).forEach(i -> saveImage(writer, "posts/" + i));
-        given(postImageModerator.isAdult(JPEG)).willReturn(true);
+        given(postImageModerator.isAdult(JPEG, PostImageType.JPEG)).willReturn(true);
         upload(JPEG).andExpect(status().isBadRequest());
 
         upload(JPEG)
