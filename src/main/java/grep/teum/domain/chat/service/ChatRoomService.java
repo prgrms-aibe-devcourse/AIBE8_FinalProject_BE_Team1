@@ -1,0 +1,86 @@
+package grep.teum.domain.chat.service;
+
+import grep.teum.domain.chat.dto.request.ChatMessageRequest;
+import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
+import grep.teum.domain.chat.entity.ChatRoom;
+import grep.teum.domain.chat.entity.ChatRoomMessage;
+import grep.teum.domain.chat.repository.ChatRoomMessageRepository;
+import grep.teum.domain.chat.repository.ChatRoomRepository;
+import grep.teum.domain.friend.service.FriendService;
+import grep.teum.domain.member.service.MemberService;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
+import grep.teum.global.response.CursorResponse;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ChatRoomService {
+
+    private static final int PAGE_SIZE = 50;
+
+    private final ChatRoomRepository chatRoomRepository;
+    private final ChatRoomMessageRepository chatRoomMessageRepository;
+    private final FriendService friendService;
+    private final MemberService memberService;
+
+    // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
+    public CursorResponse<ChatRoomMessageResponse> getMessages(Long memberId, Long friendId, Long cursor) {
+        Optional<ChatRoom> chatRoom = chatRoomRepository.findBetween(memberId, friendId);
+        if (chatRoom.isEmpty()) return CursorResponse.empty();
+
+        long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
+        List<ChatRoomMessage> found = chatRoomMessageRepository.findAllByChatRoomIdAndIdLessThanOrderByIdDesc(
+                chatRoom.get().getId(), beforeId, Limit.of(PAGE_SIZE + 1));
+        if (found.isEmpty()) return CursorResponse.empty();
+
+        List<ChatRoomMessage> messages =
+                found.stream().limit(PAGE_SIZE).toList().reversed();
+        Map<Long, String> nicknames = memberService.findNicknames(List.of(memberId, friendId));
+        List<ChatRoomMessageResponse> responses = messages.stream()
+                .map(message -> toResponse(message, nicknames.get(message.getSenderId())))
+                .toList();
+        String nextCursor = String.valueOf(messages.getFirst().getId());
+        return CursorResponse.of(responses, nextCursor, found.size() > PAGE_SIZE);
+    }
+
+    // READ_COMMITTED: 상대가 동시에 먼저 만든 대화방도 다시 조회할 때 보여야 한다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ChatRoomMessageResponse createMessage(Long memberId, Long friendId, ChatMessageRequest request) {
+        validateReceiver(memberId, friendId);
+        String nickname = memberService.getMember(memberId).getNickname();
+        ChatRoom chatRoom = getOrCreateChatRoom(memberId, friendId);
+        ChatRoomMessage message =
+                chatRoomMessageRepository.save(new ChatRoomMessage(chatRoom, memberId, request.getContent()));
+        return toResponse(message, nickname);
+    }
+
+    // 탈퇴한 회원도 친구 줄은 남아 있어서, 친구인지 본 뒤 탈퇴했는지도 확인한다
+    private void validateReceiver(Long memberId, Long friendId) {
+        if (!friendService.existsFriendBetween(memberId, friendId)) {
+            throw new BusinessException(ErrorCode.NOT_FRIEND_EXCEPTION);
+        }
+        memberService.getMember(friendId);
+    }
+
+    private ChatRoom getOrCreateChatRoom(Long memberId, Long friendId) {
+        return chatRoomRepository.findBetween(memberId, friendId).orElseGet(() -> {
+            chatRoomRepository.createIfAbsent(memberId, friendId, LocalDateTime.now());
+            return chatRoomRepository.findBetween(memberId, friendId).orElseThrow();
+        });
+    }
+
+    private ChatRoomMessageResponse toResponse(ChatRoomMessage message, String nickname) {
+        return new ChatRoomMessageResponse(
+                message.getId(), message.getSenderId(), nickname, message.getContent(), message.getCreatedAt());
+    }
+}

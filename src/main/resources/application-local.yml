@@ -17,6 +17,11 @@ spring:
       port: 6379
 
 teum:
+  community:
+    image:
+      bucket: teum-post-images-dev-9999
+      # ~/.aws/credentials의 프로필. 없어도 서버는 켜지고, 사진 올리기만 503으로 답한다
+      aws-profile: teum
   oauth2:
     redirect-uri: http://localhost:5173/oauth2/callback
   cors:

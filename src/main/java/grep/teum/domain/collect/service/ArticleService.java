@@ -91,6 +91,10 @@ public class ArticleService {
         return CursorResponse.of(items, nextCursor, hasNext);
     }
 
+    public Optional<Long> findArticleId(Long sourceId, String guid) {
+        return articleRepository.findBySourceIdAndGuid(sourceId, guid).map(Article::getId);
+    }
+
     public boolean existsByLink(String link) {
         return articleRepository.existsByLink(link);
     }

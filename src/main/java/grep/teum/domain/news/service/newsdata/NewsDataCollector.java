@@ -4,7 +4,6 @@ import grep.teum.domain.collect.api.ApiCollectContext;
 import grep.teum.domain.collect.api.ApiCollector;
 import grep.teum.domain.collect.dto.CollectResult;
 import grep.teum.domain.collect.service.ArticleService;
-import grep.teum.domain.keyword.service.KeywordService;
 import grep.teum.domain.news.dto.newsdata.NewsDataArticle;
 import grep.teum.domain.news.dto.newsdata.NewsDataCategoryResult;
 import grep.teum.domain.news.dto.newsdata.NewsDataQuery;
@@ -32,7 +31,6 @@ public class NewsDataCollector implements ApiCollector {
     public static final String COLLECTOR_KEY = "NEWSDATA";
 
     private final NewsDataProperties newsDataProperties;
-    private final KeywordService keywordService;
     private final NewsDataClient newsDataClient;
     private final NewsDataQuotaGate quotaGate;
     private final NewsDataWaiter waiter;
@@ -129,7 +127,7 @@ public class NewsDataCollector implements ApiCollector {
             String newsDataCategory,
             LocalDateTime fromDate,
             NewsDataCreditBudget budget) {
-        List<String> words = keywordService.findCollectWords(category);
+        List<String> words = newsDataProperties.titleWordsOf(category);
         NewsDataQuery query = NewsDataQuery.of(newsDataCategory, newsDataProperties.language(), words, fromDate);
         String page = null;
         int fetched = 0;
@@ -165,7 +163,6 @@ public class NewsDataCollector implements ApiCollector {
 
             fetched += response.results().size();
 
-            boolean reachedSaved = false;
             for (NewsDataArticle raw : response.results()) {
                 NewsDataArticle article = newsDataArticleCleaner.clean(raw);
                 Optional<NewsDataSkipReason> skip = newsDataArticleFilter.check(article);
@@ -176,26 +173,20 @@ public class NewsDataCollector implements ApiCollector {
                 }
 
                 try {
-                    if (articleSaver.save(context.sourceId(), article)) {
+                    if (articleSaver.save(context.sourceId(), article, category)) {
                         saved++;
                     } else {
                         skipped.merge(NewsDataSkipReason.ALREADY_SAVED, 1, Integer::sum);
-                        reachedSaved = true;
                     }
                 } catch (DataIntegrityViolationException e) {
                     if (!articleService.isGuidDuplicate(e)) {
                         throw e;
                     }
                     skipped.merge(NewsDataSkipReason.ALREADY_SAVED, 1, Integer::sum);
-                    reachedSaved = true;
                 } catch (BusinessException e) {
                     log.warn("NewsData 기사 저장 건너뜀 id={} code={}", article.id(), e.getErrorCode());
                     skipped.merge(NewsDataSkipReason.INVALID_ARTICLE, 1, Integer::sum);
                 }
-            }
-
-            if (reachedSaved) {
-                return result(category, budget, fetched, saved, NewsDataStopReason.REACHED_SAVED, skipped);
             }
 
             if (response.nextPage() == null) {

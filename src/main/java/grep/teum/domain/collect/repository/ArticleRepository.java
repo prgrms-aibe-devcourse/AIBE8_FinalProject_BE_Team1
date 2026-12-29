@@ -3,6 +3,7 @@ package grep.teum.domain.collect.repository;
 import grep.teum.domain.collect.entity.Article;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +16,8 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
     Set<String> findSavedGuids(Long sourceId, List<String> guids);
 
     boolean existsBySourceIdAndGuid(Long sourceId, String guid);
+
+    Optional<Article> findBySourceIdAndGuid(Long sourceId, String guid);
 
     boolean existsByLink(String link);
 

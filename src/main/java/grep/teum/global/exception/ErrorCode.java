@@ -26,6 +26,7 @@ public enum ErrorCode {
     PATH_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
     METHOD_NOT_ALLOWED_EXCEPTION(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
     DATA_CONFLICT_EXCEPTION(HttpStatus.CONFLICT, "다른 데이터와 충돌합니다."),
+    FILE_TOO_LARGE_EXCEPTION(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다."),
     INTERNAL_SERVER_ERROR_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다."),
 
     // 회원·친구·신고·커뮤니티·게임 (영서)
@@ -49,6 +50,14 @@ public enum ErrorCode {
     OWN_FRIEND_CODE_EXCEPTION(HttpStatus.BAD_REQUEST, "본인 코드입니다."),
     ALREADY_FRIEND_EXCEPTION(HttpStatus.CONFLICT, "이미 친구인 회원의 코드입니다."),
     NOT_FRIEND_EXCEPTION(HttpStatus.FORBIDDEN, "친구가 아닌 회원입니다."),
+    POST_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
+    COMMENT_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "댓글을 찾을 수 없습니다."),
+    PROFANITY_EXCEPTION(HttpStatus.BAD_REQUEST, "욕설이 들어 있어 등록할 수 없습니다."),
+    INVALID_POST_IMAGE_EXCEPTION(HttpStatus.BAD_REQUEST, "JPG나 PNG 사진만 올릴 수 있습니다."),
+    ADULT_POST_IMAGE_EXCEPTION(HttpStatus.BAD_REQUEST, "올릴 수 없는 사진입니다."),
+    POST_IMAGE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "사진을 찾을 수 없습니다. 다시 올려 주세요."),
+    POST_IMAGE_LIMIT_EXCEPTION(HttpStatus.TOO_MANY_REQUESTS, "하루에 올릴 수 있는 사진 수를 넘었습니다."),
+    POST_IMAGE_UNAVAILABLE_EXCEPTION(HttpStatus.SERVICE_UNAVAILABLE, "지금은 사진을 올릴 수 없습니다. 잠시 후 다시 시도해 주세요."),
     OMOK_GAME_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "오목 판을 찾을 수 없습니다."),
     OMOK_NOT_YOUR_TURN_EXCEPTION(HttpStatus.CONFLICT, "상대 차례입니다."),
     OMOK_OUT_OF_BOARD_EXCEPTION(HttpStatus.BAD_REQUEST, "판 밖에는 둘 수 없습니다."),
@@ -108,7 +117,7 @@ public enum ErrorCode {
     NEWSDATA_UNAVAILABLE_EXCEPTION(HttpStatus.BAD_GATEWAY, "NewsData.io가 응답하지 않거나 서버 오류를 돌려줬습니다."),
     NEWSDATA_TITLE_KEYWORDS_TOO_LONG_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 제목 키워드가 100자를 넘습니다."),
     NEWSDATA_CATEGORY_NOT_CONFIGURED_EXCEPTION(
-            HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값이 설정되지 않은 카테고리가 있습니다."),
+            HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값이나 검색어가 설정되지 않은 카테고리가 있습니다."),
     NEWSDATA_ETC_CATEGORY_CONFIGURED_EXCEPTION(
             HttpStatus.INTERNAL_SERVER_ERROR, "NewsData.io 요청 분류값에 기타(ETC)는 설정할 수 없습니다."),
     NEWS_PUBLISHER_GRADE_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "언론사 등급표에 같은 도메인이 두 등급에 있습니다."),
@@ -117,7 +126,8 @@ public enum ErrorCode {
 
     // 테크 피드·채용공고 (지웅)
     HN_API_CALL_FAILED_EXCEPTION(HttpStatus.BAD_GATEWAY, "Hacker News API 호출에 실패했습니다."),
-    INVALID_JOB_FILTER(HttpStatus.BAD_REQUEST, "채용공고 직군이나 경력 값이 올바르지 않습니다."),
+    GREENHOUSE_API_CALL_FAILED_EXCEPTION(HttpStatus.BAD_GATEWAY, "Greenhouse API 호출에 실패했습니다."),
+    INVALID_JOB_FILTER(HttpStatus.BAD_REQUEST, "채용공고 직무 값이 올바르지 않습니다."),
     TECH_FEED_INVALID_CURSOR_EXCEPTION(HttpStatus.BAD_REQUEST, "커서를 해석할 수 없습니다."),
     TECH_FEED_SUBSCRIPTION_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독한 키워드가 아닙니다."),
     ;

@@ -12,6 +12,11 @@ spring:
             scope:
               - profile
               - email
+  servlet:
+    multipart:
+      # 자유게시판 사진 한 장. Rekognition도 5MB까지만 검사한다
+      max-file-size: 5MB
+      max-request-size: 6MB
   profiles:
     # 프로필을 지정하지 않으면 local로 실행한다. 배포 서버는 SPRING_PROFILES_ACTIVE=prod로 실행한다
     default: local
@@ -30,6 +35,9 @@ spring:
       read-timeout: 10s
 
 teum:
+  community:
+    image:
+      region: ap-northeast-2
   newsdata:
     language: ko
     # 우리 카테고리별 NewsData.io category 값. ETC는 요청하지 않는다
@@ -39,6 +47,13 @@ teum:
       SECURITY: technology,crime
       BIGTECH: business,technology
       STARTUP: business
+    # 카테고리별 제목 검색어. 공백이 든 단어의 따옴표와 " OR "까지 합쳐 카테고리마다 100자를 넘을 수 없다
+    title-words:
+      AI: 생성형 AI, AI 에이전트, AI 모델, LLM, 오픈AI, 챗GPT, 클로드, 제미나이, 앤트로픽
+      DEV: 개발자, 코딩, 바이브코딩, SW, 소프트웨어, 오픈소스, 클라우드, 데이터센터, SaaS, 먹통, IT업계
+      SECURITY: 해킹, 랜섬웨어, 취약점, 정보 유출, 개인정보, 악성코드, 사이버 공격, 정보보호
+      BIGTECH: 빅테크, 구글, 애플, MS, 메타, 아마존, 엔비디아, 네이버, 카카오, 삼성전자, SK하이닉스
+      STARTUP: 스타트업, 투자 유치, 프리A, 시리즈A, 시리즈B, 벤처기업, 벤처투자, 팁스, VC
   news:
     list-cache:
       enabled: true
@@ -47,6 +62,22 @@ teum:
       1: etnews.com, it.chosun.com, ddaily.co.kr, techm.kr, itdaily.kr, datanet.co.kr, venturesquare.net, koreaittimes.com, itbiznews.com
       2: news1.kr, newsis.com, yonhapnewstv.co.kr, donga.com, joongang.co.kr, segye.com, dailian.co.kr, khan.co.kr, munhwa.com, nocutnews.co.kr, chosun.com, monthly.chosun.com, pressian.com, seoul.co.kr, sisajournal.com, newscj.com, ohmynews.com, kmib.co.kr, newdaily.co.kr, huffingtonpost.kr, epochtimes.kr, kbs.co.kr, news.kbs.co.kr, mbn.co.kr, ichannela.com
       3: edaily.co.kr, fnnews.com, hankyung.com, ajunews.com, heraldcorp.com, biz.heraldcorp.com, asiae.co.kr, view.asiae.co.kr, metroseoul.co.kr, mk.co.kr, asiatime.co.kr, ekn.kr, wowtv.co.kr, sentv.co.kr, newspim.com, biz.chosun.com, joseilbo.com, queen.co.kr
+  job:
+    greenhouse:
+      # 회사를 더하려면 한 줄을 쓴다. 보드 이름은 https://boards-api.greenhouse.io/v1/boards/<보드 이름>/jobs 로 확인한다
+      companies:
+        daangn: 당근
+        coupang: 쿠팡
+        krafton: 크래프톤
+        furiosaai: 퓨리오사AI
+        moloco: 몰로코
+        sendbird: 센드버드
+        databricks: 데이터브릭스
+        datadog: 데이터독
+        figma: 피그마
+        gitlab: 깃랩
+        appier: 앱피어
+        riotgames: 라이엇게임즈
   jwt:
     # 회원·계정 정책: Access Token 15분, Refresh Token 14일
     access-token-expiration: 15m

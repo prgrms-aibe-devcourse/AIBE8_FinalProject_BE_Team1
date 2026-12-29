@@ -74,6 +74,15 @@ class ArticleServiceTest {
         assertThat(articleCount()).isEqualTo(1);
     }
 
+    @Test
+    void 출처와_guid로_저장된_글의_ID를_찾고_없으면_빈_값을_돌려준다() {
+        Long savedId = articleService.saveWithoutDuplicateCheck(request("guid-1", "제목"));
+
+        assertThat(articleService.findArticleId(SOURCE_ID, "guid-1")).contains(savedId);
+        assertThat(articleService.findArticleId(SOURCE_ID, "guid-2")).isEmpty();
+        assertThat(articleService.findArticleId(OTHER_SOURCE_ID, "guid-1")).isEmpty();
+    }
+
     @ParameterizedTest
     @MethodSource("invalidRequests")
     void 저장_조건을_어기면_저장하지_않고_입력값_예외를_던진다(ArticleSaveRequest request) {

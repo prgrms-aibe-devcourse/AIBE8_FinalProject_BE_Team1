@@ -3,6 +3,7 @@ package grep.teum.domain.job.dto;
 import grep.teum.domain.job.enums.ExperienceLevel;
 import grep.teum.domain.job.enums.JobCategory;
 import grep.teum.domain.job.enums.JobRegion;
+import grep.teum.domain.job.enums.JobStack;
 import java.time.LocalDateTime;
 import java.util.Set;
 
@@ -17,4 +18,5 @@ public record CollectedJobPosting(
         LocalDateTime deadline,
         String url,
         Set<JobCategory> categories,
-        Set<JobRegion> regions) {}
+        Set<JobRegion> regions,
+        Set<JobStack> stacks) {}
