@@ -1,10 +1,12 @@
 package grep.teum.domain.chat.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
@@ -27,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -151,6 +154,108 @@ class ChatRoomControllerTest {
         assertThat(countMessages()).isEqualTo(2);
     }
 
+    @Test
+    void 주고받은_메시지가_두_사람의_조회에_똑같이_나온다() throws Exception {
+        // given
+        sendMessage(me, friend, "안녕").andExpect(status().isCreated());
+        sendMessage(friend, me, "반가워").andExpect(status().isCreated());
+
+        // when
+        ResultActions myResult = getMessages(me, friend, null);
+        ResultActions friendResult = getMessages(friend, me, null);
+
+        // then
+        for (ResultActions result : List.of(myResult, friendResult)) {
+            result.andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(2))
+                    .andExpect(jsonPath("$.items[0].content").value("안녕"))
+                    .andExpect(jsonPath("$.items[0].senderId").value(me.getId()))
+                    .andExpect(jsonPath("$.items[0].nickname").value("일대일나"))
+                    .andExpect(jsonPath("$.items[1].content").value("반가워"))
+                    .andExpect(jsonPath("$.items[1].senderId").value(friend.getId()))
+                    .andExpect(jsonPath("$.items[1].nickname").value("일대일친구"));
+        }
+    }
+
+    @Test
+    void 로그인하지_않고_조회하면_401() throws Exception {
+        // when
+        ResultActions result = mockMvc.perform(get(URL, friend.getId()));
+
+        // then
+        result.andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 다른_회원이_조회하면_두_사람의_대화가_나오지_않는다() throws Exception {
+        // given
+        sendMessage(me, friend, "둘만의 대화").andExpect(status().isCreated());
+
+        // when
+        ResultActions withMe = getMessages(stranger, me, null);
+        ResultActions withFriend = getMessages(stranger, friend, null);
+
+        // then
+        withMe.andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        withFriend.andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void 메시지가_51개면_최신_50개를_주고_커서로_나머지_하나를_준다() throws Exception {
+        // given
+        for (int number = 1; number <= 51; number++) {
+            sendMessage(me, friend, "메시지 " + number).andExpect(status().isCreated());
+        }
+
+        // when
+        ResultActions firstPage = getMessages(me, friend, null);
+        String cursor = JsonPath.read(firstPage.andReturn().getResponse().getContentAsString(), "$.nextCursor");
+        ResultActions secondPage = getMessages(me, friend, cursor);
+
+        // then
+        firstPage
+                .andExpect(jsonPath("$.items.length()").value(50))
+                .andExpect(jsonPath("$.items[0].content").value("메시지 2"))
+                .andExpect(jsonPath("$.items[49].content").value("메시지 51"))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        secondPage
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].content").value("메시지 1"))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
+    void 친구를_끊으면_보낼_수_없고_지난_대화는_조회할_수_있다() throws Exception {
+        // given
+        sendMessage(me, friend, "지난 대화").andExpect(status().isCreated());
+        friendService.deleteFriend(me.getId(), friend.getId());
+
+        // when
+        ResultActions sent = sendMessage(me, friend, "새 메시지");
+        ResultActions result = getMessages(me, friend, null);
+
+        // then
+        sent.andExpect(status().isForbidden());
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].content").value("지난 대화"));
+    }
+
+    @Test
+    void 닉네임을_바꾸면_지난_메시지에도_바뀐_닉네임이_나온다() throws Exception {
+        // given
+        sendMessage(friend, me, "안녕").andExpect(status().isCreated());
+        friend.changeNickname("일대일새이름", LocalDateTime.now());
+        memberRepository.save(friend);
+
+        // when
+        ResultActions result = getMessages(me, friend, null);
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].nickname").value("일대일새이름"));
+    }
+
     private Member saveMember(String email, String nickname, String friendCode) {
         return memberRepository.save(Member.createByEmail(email, "pw", nickname, friendCode));
     }
@@ -161,6 +266,13 @@ class ChatRoomControllerTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"content\":\"" + content + "\"}"));
+    }
+
+    private ResultActions getMessages(Member reader, Member other, String cursor) throws Exception {
+        String accessToken = jwtProvider.createAccessToken(reader.getId(), "USER");
+        MockHttpServletRequestBuilder request =
+                get(URL, other.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
+        return mockMvc.perform(cursor == null ? request : request.param("cursor", cursor));
     }
 
     private int countRooms() {
