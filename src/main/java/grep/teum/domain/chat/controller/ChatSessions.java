@@ -2,6 +2,7 @@ package grep.teum.domain.chat.controller;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.socket.CloseStatus;
@@ -27,11 +28,19 @@ class ChatSessions {
         sessions.remove(session.getId());
     }
 
-    // 느린 연결 하나가 다른 연결과 메시지를 보낸 사람을 기다리게 하지 않도록 연결마다 따로 보낸다
     void sendToAll(WebSocketMessage<?> message) {
-        for (WebSocketSession session : sessions.values()) {
-            Thread.startVirtualThread(() -> send(session, message));
-        }
+        sessions.values().forEach(session -> startSending(session, message));
+    }
+
+    void sendToMembers(Set<Long> memberIds, WebSocketMessage<?> message) {
+        sessions.values().stream()
+                .filter(session -> memberIds.contains(session.getAttributes().get("memberId")))
+                .forEach(session -> startSending(session, message));
+    }
+
+    // 느린 연결 하나가 다른 연결과 메시지를 보낸 사람을 기다리게 하지 않도록 연결마다 따로 보낸다
+    private void startSending(WebSocketSession session, WebSocketMessage<?> message) {
+        Thread.startVirtualThread(() -> send(session, message));
     }
 
     private void send(WebSocketSession session, WebSocketMessage<?> message) {
