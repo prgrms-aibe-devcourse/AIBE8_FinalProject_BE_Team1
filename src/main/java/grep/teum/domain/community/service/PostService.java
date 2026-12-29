@@ -55,6 +55,13 @@ public class PostService {
         return CursorResponse.of(toSummaryResponses(posts, hiddenMemberIds), nextCursor, found.size() > PAGE_SIZE);
     }
 
+    // 공지는 하나뿐이고, 없으면 빈 목록이다. 이용 규칙이라 차단한 사이여도 보여 준다
+    public List<PostSummaryResponse> getNotices(Long viewerId) {
+        List<Post> notices = postRepository.findNotices();
+        if (notices.isEmpty()) return List.of();
+        return toSummaryResponses(notices, authorService.getHiddenMemberIds(viewerId));
+    }
+
     private List<PostSummaryResponse> toSummaryResponses(List<Post> posts, List<Long> hiddenMemberIds) {
         Map<Long, AuthorResponse> authors =
                 authorService.getAuthors(posts.stream().map(Post::getMemberId).toList());
@@ -91,10 +98,12 @@ public class PostService {
         return toResponse(getVisiblePost(viewerId, postId), viewerId);
     }
 
-    // 차단한 사이라고 알려 주면 차단당한 사실이 드러나서 없는 글로 답한다
+    // 차단한 사이라고 알려 주면 차단당한 사실이 드러나서 없는 글로 답한다. 공지는 차단한 사이여도 보여 준다
     public Post getVisiblePost(Long viewerId, Long postId) {
         Post post = getPost(postId);
-        if (viewerId != null && memberBlockService.existsBlockBetween(viewerId, post.getMemberId())) {
+        if (!post.isNotice()
+                && viewerId != null
+                && memberBlockService.existsBlockBetween(viewerId, post.getMemberId())) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND_EXCEPTION);
         }
         return post;
@@ -125,6 +134,24 @@ public class PostService {
     @Transactional
     public void deletePost(Long memberId, Long postId) {
         postRepository.delete(getMyPost(memberId, postId));
+    }
+
+    // 관리자가 규칙을 어긴 글을 지울 때 쓴다. 관리자인지는 SecurityConfig가 주소로 확인한다
+    @Transactional
+    public void deletePostByAdmin(Long postId) {
+        postRepository.delete(getPost(postId));
+    }
+
+    @Transactional
+    public void changeNotice(Long postId) {
+        getPost(postId);
+        postRepository.changeNotice(postId);
+    }
+
+    @Transactional
+    public void removeNotice(Long postId) {
+        getPost(postId);
+        postRepository.removeNotice(postId);
     }
 
     // 탈퇴한 지 2주가 지난 회원의 글을 지울 때 쓴다

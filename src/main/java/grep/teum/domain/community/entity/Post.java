@@ -37,6 +37,10 @@ public class Post extends BaseEntity {
     @Column(nullable = false)
     private int viewCount;
 
+    // 게시판 맨 위에 고정한 공지인지. PostRepository.changeNotice만 바꾼다
+    @Column(nullable = false)
+    private boolean notice;
+
     public Post(Long memberId, String title, String content, String sourceUrl) {
         this.memberId = memberId;
         this.title = title;

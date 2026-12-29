@@ -74,6 +74,12 @@ public class CommentService {
         commentRepository.delete(getMyComment(memberId, commentId));
     }
 
+    // 관리자가 규칙을 어긴 댓글을 지울 때 쓴다. 관리자인지는 SecurityConfig가 주소로 확인한다
+    @Transactional
+    public void deleteCommentByAdmin(Long commentId) {
+        commentRepository.delete(getComment(commentId));
+    }
+
     // 탈퇴한 지 2주가 지난 회원의 댓글을 지울 때 쓴다
     @Transactional
     public void deleteCommentsByMemberIds(Collection<Long> memberIds) {
@@ -81,13 +87,17 @@ public class CommentService {
     }
 
     private Comment getMyComment(Long memberId, Long commentId) {
-        Comment comment = commentRepository
-                .findById(commentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND_EXCEPTION));
+        Comment comment = getComment(commentId);
         if (!comment.isWrittenBy(memberId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN_EXCEPTION);
         }
         return comment;
+    }
+
+    private Comment getComment(Long commentId) {
+        return commentRepository
+                .findById(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND_EXCEPTION));
     }
 
     private void validateNoProfanity(CommentRequest request) {

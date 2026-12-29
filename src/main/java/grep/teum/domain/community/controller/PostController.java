@@ -7,6 +7,7 @@ import grep.teum.domain.community.service.PostService;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,6 +36,12 @@ public class PostController implements PostControllerDocs {
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) Long cursor) {
         return ResponseEntity.ok(postService.getPosts(toMemberId(loginMember), keyword, cursor));
+    }
+
+    @Override
+    @GetMapping("/public/posts/notices")
+    public ResponseEntity<List<PostSummaryResponse>> getNotices(@AuthenticationPrincipal LoginMember loginMember) {
+        return ResponseEntity.ok(postService.getNotices(toMemberId(loginMember)));
     }
 
     @Override
