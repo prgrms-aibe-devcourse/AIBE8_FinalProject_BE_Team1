@@ -31,7 +31,7 @@ class NewsDataPropertiesTest {
 
                     assertThat(properties.language()).isEqualTo("ko");
                     assertThat(properties.newsDataCategoryOf(Category.AI)).contains("technology,science");
-                    assertThat(properties.newsDataCategoryOf(Category.DEV)).contains("technology");
+                    assertThat(properties.newsDataCategoryOf(Category.DEV)).contains("technology,science,business");
                     assertThat(properties.newsDataCategoryOf(Category.SECURITY)).contains("technology,crime");
                     assertThat(properties.newsDataCategoryOf(Category.BIGTECH)).contains("business,technology");
                     assertThat(properties.newsDataCategoryOf(Category.STARTUP)).contains("business");
