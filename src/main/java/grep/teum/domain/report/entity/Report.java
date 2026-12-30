@@ -1,6 +1,7 @@
 package grep.teum.domain.report.entity;
 
 import grep.teum.domain.chat.entity.ChatMessage;
+import grep.teum.domain.chat.entity.ChatRoomMessage;
 import grep.teum.domain.community.entity.Comment;
 import grep.teum.domain.community.entity.Post;
 import grep.teum.domain.report.enums.ReportReason;
@@ -103,6 +104,17 @@ public class Report extends BaseEntity {
                 reporterId,
                 message.getMemberId(),
                 ReportTargetType.CHAT_MESSAGE,
+                message.getId(),
+                null,
+                message.getContent(),
+                reason);
+    }
+
+    public static Report ofChatRoomMessage(Long reporterId, ChatRoomMessage message, ReportReason reason) {
+        return new Report(
+                reporterId,
+                message.getSenderId(),
+                ReportTargetType.CHAT_ROOM_MESSAGE,
                 message.getId(),
                 null,
                 message.getContent(),

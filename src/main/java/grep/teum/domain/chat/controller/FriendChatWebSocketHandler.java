@@ -1,11 +1,13 @@
 package grep.teum.domain.chat.controller;
 
+import grep.teum.domain.chat.dto.ChatRoomMessageChangedEvent;
 import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
@@ -40,9 +42,16 @@ public class FriendChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     public void sendToParticipants(ChatRoomMessageResponse message) {
-        sessions.sendToMembers(
-                Set.of(message.senderId(), message.receiverId()),
-                new TextMessage(jsonMapper.writeValueAsString(message)));
+        send(Set.of(message.senderId(), message.receiverId()), message);
+    }
+
+    @TransactionalEventListener
+    public void handle(ChatRoomMessageChangedEvent event) {
+        send(event.memberIds(), event.message());
+    }
+
+    private void send(Set<Long> memberIds, ChatRoomMessageResponse message) {
+        sessions.sendToMembers(memberIds, new TextMessage(jsonMapper.writeValueAsString(message)));
     }
 
     // 토큰은 연결할 때만 확인하므로, 비밀번호를 바꿔 로그아웃된 기기가 계속 받지 않게 토큰 유효 시간이 지나면 닫는다

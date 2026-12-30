@@ -1,16 +1,19 @@
 package grep.teum.domain.chat.service;
 
+import grep.teum.domain.chat.dto.ChatRoomMessageChangedEvent;
 import grep.teum.domain.chat.dto.ChatRoomUnreadCount;
 import grep.teum.domain.chat.dto.request.ChatMessageRequest;
 import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
 import grep.teum.domain.chat.dto.response.ChatRoomResponse;
 import grep.teum.domain.chat.entity.ChatRoom;
 import grep.teum.domain.chat.entity.ChatRoomMessage;
+import grep.teum.domain.chat.mapper.ChatMessageMapper;
 import grep.teum.domain.chat.repository.ChatRoomMessageRepository;
 import grep.teum.domain.chat.repository.ChatRoomRepository;
 import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.member.service.MemberService;
+import grep.teum.domain.report.enums.ReportTargetType;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
@@ -19,7 +22,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -38,6 +44,7 @@ public class ChatRoomService {
     private final MemberService memberService;
     private final ProfanityChecker profanityChecker;
     private final ChatSanctionService chatSanctionService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     // 친구를 끊은 상대의 방도 나온다. 탈퇴한 상대는 nickname이 null이다
     public List<ChatRoomResponse> getRooms(Long memberId) {
@@ -93,17 +100,95 @@ public class ChatRoomService {
     }
 
     // 상대의 목록과 대화는 그대로 둔다. 두 사람 모두에게 남은 메시지가 없을 때만 방을 지운다.
-    // 탈퇴한 상대는 나간 것으로 본다 (POL-CHAT-24)
+    // 탈퇴한 상대는 나간 것으로 본다 (POL-CHAT-24). 검토 중인 신고가 있으면 검토가 끝난 뒤에 지운다
     private void leave(ChatRoom room, Long memberId) {
         Long lastMessageId = chatRoomMessageRepository
                 .findLastIdUpTo(room.getId(), Long.MAX_VALUE)
                 .orElse(0L);
         room.leave(memberId, lastMessageId);
-        if (room.isLeftByBoth(lastMessageId)
-                || memberService.findWithdrawnIds().contains(room.getOtherMemberId(memberId))) {
+        if (!chatRoomMessageRepository.existsPendingReport(room.getId())) deleteIfAbandoned(room);
+    }
+
+    private void deleteIfAbandoned(ChatRoom room) {
+        Long lastMessageId = chatRoomMessageRepository
+                .findLastIdUpTo(room.getId(), Long.MAX_VALUE)
+                .orElse(0L);
+        List<Long> withdrawnIds = memberService.findWithdrawnIds();
+        boolean lowLeft = room.getLowLeftMessageId() >= lastMessageId;
+        boolean highLeft = room.getHighLeftMessageId() >= lastMessageId;
+        if (lowLeft && highLeft
+                || lowLeft && withdrawnIds.contains(room.getHighMemberId())
+                || highLeft && withdrawnIds.contains(room.getLowMemberId())) {
             chatRoomMessageRepository.deleteAllByChatRoomIds(List.of(room.getId()));
-            chatRoomRepository.delete(room);
+            chatRoomRepository.deleteAllByIdInBatch(List.of(room.getId()));
         }
+    }
+
+    // 신고할 메시지를 가져온다. 나가기와 같은 대화방을 잠가서, 신고하는 사이에 메시지가 지워지지 않게 한다
+    @Transactional
+    public ChatRoomMessage getReportableMessage(Long memberId, Long messageId) {
+        ChatRoomMessage message = findMessageForUpdate(messageId)
+                .filter(found -> !found.isHidden() && found.getChatRoom().canSee(memberId, messageId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.CHAT_MESSAGE_NOT_FOUND_EXCEPTION));
+        if (message.getSenderId().equals(memberId)) {
+            throw new BusinessException(ErrorCode.REPORT_NOT_ALLOWED_EXCEPTION);
+        }
+        return message;
+    }
+
+    // 관리자가 신고를 처리할 때 쓴다. 가리면 보낸 회원에게 제재를 준다
+    @Transactional
+    public void changeHidden(Long messageId, boolean hidden) {
+        findMessageForUpdate(messageId)
+                .filter(message -> message.isHidden() != hidden)
+                .ifPresent(message -> {
+                    message.changeHidden(hidden);
+                    if (hidden) {
+                        chatSanctionService.createSanction(
+                                message.getSenderId(), ReportTargetType.CHAT_ROOM_MESSAGE, messageId);
+                    } else {
+                        chatSanctionService.cancelSanction(ReportTargetType.CHAT_ROOM_MESSAGE, messageId);
+                    }
+                    publishChanged(message);
+                });
+    }
+
+    private void publishChanged(ChatRoomMessage message) {
+        ChatRoom room = message.getChatRoom();
+        Long senderId = message.getSenderId();
+        Long receiverId = room.getOtherMemberId(senderId);
+        String nickname = memberService.findNicknames(List.of(senderId)).get(senderId);
+        Set<Long> memberIds = Stream.of(senderId, receiverId)
+                .filter(memberId -> room.canSee(memberId, message.getId()))
+                .collect(Collectors.toSet());
+        applicationEventPublisher.publishEvent(
+                new ChatRoomMessageChangedEvent(toResponse(message, receiverId, nickname), memberIds));
+    }
+
+    // 검토하느라 남겨 둔 것을 지운다. 같은 대화방에 검토 중인 다른 신고가 있으면 그 신고를 처리할 때 지운다
+    @Transactional
+    public void deleteAfterReview(Long messageId) {
+        findMessageForUpdate(messageId).ifPresent(message -> {
+            ChatRoom room = message.getChatRoom();
+            Long senderId = message.getSenderId();
+            if (memberService.isCleared(senderId)) {
+                chatSanctionService.deleteSanctionsByMemberIds(List.of(senderId));
+                chatRoomMessageRepository.deleteAllByChatRoomIdsAndSenderIds(List.of(room.getId()), List.of(senderId));
+            }
+            if (chatRoomMessageRepository.existsPendingReport(room.getId())) return;
+            // 모두 나간 뒤 다시 대화한 방은 남기고, 두 사람 모두에게 보이지 않는 지난 메시지만 지운다
+            chatRoomMessageRepository.deleteAllUpTo(
+                    room.getId(), Math.min(room.getLowLeftMessageId(), room.getHighLeftMessageId()));
+            deleteIfAbandoned(room);
+        });
+    }
+
+    // 대화방을 먼저 잠근다. 나가기와 같은 순서로 잠가야 서로 기다리는 교착이 생기지 않는다
+    private Optional<ChatRoomMessage> findMessageForUpdate(Long messageId) {
+        return chatRoomMessageRepository
+                .findChatRoomIdById(messageId)
+                .flatMap(chatRoomRepository::findByIdForUpdate)
+                .flatMap(room -> chatRoomMessageRepository.findByIdForUpdate(messageId));
     }
 
     // 상대가 보낸 메시지는 남긴다. 상대에게도 볼 메시지가 없는 방은 통째로 지운다 (POL-CHAT-26)
@@ -193,7 +278,8 @@ public class ChatRoomService {
                 message.getSenderId(),
                 receiverId,
                 nickname,
-                message.getContent(),
+                message.isHidden() ? ChatMessageMapper.HIDDEN_CONTENT : message.getContent(),
+                message.isHidden(),
                 message.getCreatedAt());
     }
 }

@@ -83,7 +83,8 @@ public class ChatRoom extends BaseEntity {
         return memberId.equals(lowMemberId) ? lowLeftMessageId : highLeftMessageId;
     }
 
-    public boolean isLeftByBoth(Long lastMessageId) {
-        return lowLeftMessageId >= lastMessageId && highLeftMessageId >= lastMessageId;
+    // 나가기 전에 온 메시지는 보이지 않는다
+    public boolean canSee(Long memberId, Long messageId) {
+        return hasMember(memberId) && messageId > getLeftMessageId(memberId);
     }
 }

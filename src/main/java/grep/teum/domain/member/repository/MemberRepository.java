@@ -27,6 +27,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 탈퇴한 지 2주가 지났는데 아직 개인정보가 남은 회원
     List<Member> findAllByDeletedAtBeforeAndEmailIsNotNull(LocalDateTime deletedBefore);
 
+    boolean existsByIdAndEmailIsNull(Long memberId);
+
     boolean existsByNickname(String nickname);
 
     @Query("select m.id from Member m where m.deletedAt is not null")

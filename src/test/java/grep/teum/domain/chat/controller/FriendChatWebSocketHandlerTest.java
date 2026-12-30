@@ -23,7 +23,7 @@ class FriendChatWebSocketHandlerTest {
 
     private static final int WAIT_MILLIS = 2_000;
     private static final ChatRoomMessageResponse MESSAGE =
-            new ChatRoomMessageResponse(1L, 1L, 1L, 2L, "소켓나", "안녕", LocalDateTime.of(2026, 12, 29, 15, 0));
+            new ChatRoomMessageResponse(1L, 1L, 1L, 2L, "소켓나", "안녕", false, LocalDateTime.of(2026, 12, 29, 15, 0));
 
     @Test
     void 토큰_유효_시간이_지난_연결은_ping을_보낼_때_닫는다() throws Exception {
