@@ -4,6 +4,7 @@ import grep.teum.domain.chat.dto.ChatRoomUnreadCount;
 import grep.teum.domain.chat.entity.ChatRoom;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -69,4 +70,17 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
                     then greatest(r.highLastReadMessageId, :messageId) else r.highLastReadMessageId end
             where r.id = :chatRoomId""")
     void updateLastRead(Long chatRoomId, Long memberId, Long messageId);
+
+    @Query("select r.id from ChatRoom r where r.lowMemberId in :memberIds or r.highMemberId in :memberIds")
+    List<Long> findAllIdsByMemberIds(Collection<Long> memberIds);
+
+    // memberIds는 탈퇴한 회원들이다. 상대가 나간 뒤에 온 메시지가 없으면 볼 사람이 없는 방이다
+    @Query("""
+            select r.id from ChatRoom r
+            where r.id in :chatRoomIds
+            and not exists (select 1 from ChatRoomMessage m
+                            where m.chatRoom = r
+                            and m.id > case when r.lowMemberId in :memberIds
+                                       then r.highLeftMessageId else r.lowLeftMessageId end)""")
+    List<Long> findAllIdsWithoutVisibleMessage(Collection<Long> chatRoomIds, Collection<Long> memberIds);
 }

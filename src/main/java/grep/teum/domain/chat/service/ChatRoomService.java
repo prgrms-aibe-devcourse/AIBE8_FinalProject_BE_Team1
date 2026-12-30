@@ -15,6 +15,7 @@ import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,7 +58,8 @@ public class ChatRoomService {
                         .ifPresent(lastId -> chatRoomRepository.updateLastRead(room.getId(), memberId, lastId)));
     }
 
-    // 상대의 목록과 대화는 그대로 둔다. 두 사람 모두에게 남은 메시지가 없을 때만 방을 지운다
+    // 상대의 목록과 대화는 그대로 둔다. 두 사람 모두에게 남은 메시지가 없을 때만 방을 지운다.
+    // 탈퇴한 상대는 나간 것으로 본다 (POL-CHAT-24)
     // READ_COMMITTED: 잠금을 기다리는 동안 상대가 보낸 메시지도 마지막 메시지로 보여야 한다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leaveRoom(Long memberId, Long friendId) {
@@ -66,11 +68,23 @@ public class ChatRoomService {
                     .findLastIdUpTo(room.getId(), Long.MAX_VALUE)
                     .orElse(0L);
             room.leave(memberId, lastMessageId);
-            if (room.isLeftByBoth(lastMessageId)) {
-                chatRoomMessageRepository.deleteAllByChatRoomId(room.getId());
+            if (room.isLeftByBoth(lastMessageId)
+                    || memberService.findWithdrawnIds().contains(friendId)) {
+                chatRoomMessageRepository.deleteAllByChatRoomIds(List.of(room.getId()));
                 chatRoomRepository.delete(room);
             }
         });
+    }
+
+    // 상대가 보낸 메시지는 남긴다. 상대에게도 볼 메시지가 없는 방은 통째로 지운다 (POL-CHAT-26)
+    @Transactional
+    public void deleteMessagesByMemberIds(Collection<Long> memberIds) {
+        List<Long> roomIds = chatRoomRepository.findAllIdsByMemberIds(memberIds);
+        chatRoomMessageRepository.deleteAllByChatRoomIdsAndSenderIds(roomIds, memberIds);
+
+        List<Long> emptyRoomIds = chatRoomRepository.findAllIdsWithoutVisibleMessage(roomIds, memberIds);
+        chatRoomMessageRepository.deleteAllByChatRoomIds(emptyRoomIds);
+        chatRoomRepository.deleteAllByIdInBatch(emptyRoomIds);
     }
 
     // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
