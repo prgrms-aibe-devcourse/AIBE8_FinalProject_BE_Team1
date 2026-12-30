@@ -17,7 +17,8 @@ public interface ChatRoomControllerDocs {
             summary = "내 1:1 대화방 목록과 안 읽은 메시지 수",
             description = "최근에 메시지가 오간 방이 먼저 온다. memberId와 nickname은 상대 회원이다. "
                     + "친구를 끊은 상대의 방도 나온다. 탈퇴한 상대는 nickname이 null이다. "
-                    + "다시 친구가 되면 새 대화방이 생겨 같은 상대가 여러 번 나올 수 있다. active가 false면 지난 대화만 볼 수 있다")
+                    + "다시 친구가 되면 새 대화방이 생겨 같은 상대가 여러 번 나올 수 있다. active가 false면 지난 대화만 볼 수 있다. "
+                    + "lastMessage는 그 방의 마지막 메시지다")
     ResponseEntity<List<ChatRoomResponse>> getRooms(LoginMember loginMember);
 
     @Operation(
