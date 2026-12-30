@@ -136,6 +136,8 @@ public class ChatRoomService {
 
     private ChatRoom getOrCreateChatRoom(Long memberId, Long friendId) {
         return chatRoomRepository.findBetweenForShare(memberId, friendId).orElseGet(() -> {
+            // 대화방이 지워진 직후 두 사람이 함께 만들면 교착이 생겨서 한 명씩 만들게 한다 (#429)
+            friendService.lockFriendBetween(memberId, friendId);
             chatRoomRepository.createIfAbsent(memberId, friendId, LocalDateTime.now());
             return chatRoomRepository.findBetweenForShare(memberId, friendId).orElseThrow();
         });

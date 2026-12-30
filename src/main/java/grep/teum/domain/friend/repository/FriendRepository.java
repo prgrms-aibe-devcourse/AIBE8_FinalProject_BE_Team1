@@ -1,9 +1,12 @@
 package grep.teum.domain.friend.repository;
 
 import grep.teum.domain.friend.entity.Friend;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -29,6 +32,13 @@ public interface FriendRepository extends JpaRepository<Friend, Long> {
             where f.lowMemberId = least(:memberId, :otherMemberId)
             and f.highMemberId = greatest(:memberId, :otherMemberId)""")
     boolean existsBetween(Long memberId, Long otherMemberId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select f from Friend f
+            where f.lowMemberId = least(:memberId, :otherMemberId)
+            and f.highMemberId = greatest(:memberId, :otherMemberId)""")
+    Optional<Friend> findBetweenForUpdate(Long memberId, Long otherMemberId);
 
     @Query("select f from Friend f where f.lowMemberId = :memberId or f.highMemberId = :memberId order by f.id desc")
     List<Friend> findAllByMemberId(Long memberId);
