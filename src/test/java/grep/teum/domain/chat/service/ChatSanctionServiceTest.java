@@ -42,13 +42,39 @@ class ChatSanctionServiceTest {
     }
 
     @Test
-    void 금지된_적이_있으면_오래_지나도_그때부터_7일_금지된다() {
+    void 금지된_적이_있고_30일이_지나기_전에_또_가려지면_그때부터_7일_금지된다() {
         LocalDateTime third = now.minusHours(1);
 
         assertSanction(
                 getSanction(third.minusDays(31), third.minusDays(30), third),
                 SanctionType.SEVEN_DAYS,
                 third.plusDays(7));
+    }
+
+    @Test
+    void 금지된_적이_있어도_30일이_지나_또_가려지면_경고부터_다시_시작한다() {
+        // given
+        LocalDateTime third = now.minusHours(1);
+        LocalDateTime second = third.minusDays(30).minusSeconds(1);
+
+        // when
+        SanctionResponse sanction = getSanction(second.minusHours(1), second, third);
+
+        // then
+        assertSanction(sanction, SanctionType.WARNING, null);
+        assertThat(sanction.count()).isEqualTo(1);
+    }
+
+    @Test
+    void 마지막으로_가려지고_30일이_지나면_횟수가_0이_된다() {
+        // given
+        LocalDateTime second = now.minusDays(31);
+
+        // when
+        SanctionResponse sanction = getSanction(second.minusHours(1), second);
+
+        // then
+        assertThat(sanction).isEqualTo(new SanctionResponse(0, null, null));
     }
 
     @Test

@@ -21,25 +21,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChatSanctionService {
 
     private static final int REPEAT_WINDOW_HOURS = 24;
+    private static final int RESET_DAYS = 30;
 
     private final ChatSanctionRepository chatSanctionRepository;
 
     // 단계를 저장하지 않고 계산한다. 관리자가 기각해 한 줄을 지우면 그 뒤에 받은 단계도 함께 바뀐다
     public SanctionResponse getMySanction(Long memberId) {
         List<ChatSanction> sanctions = chatSanctionRepository.findAllByMemberIdOrderByCreatedAtAscIdAsc(memberId);
+        int count = 0;
         SanctionType type = null;
         LocalDateTime hiddenAt = null;
         for (ChatSanction sanction : sanctions) {
+            if (isReset(hiddenAt, sanction.getCreatedAt())) {
+                count = 0;
+                type = null;
+            }
+            count++;
             type = nextType(type, hiddenAt, sanction.getCreatedAt());
             hiddenAt = sanction.getCreatedAt();
         }
-        if (type == null) return new SanctionResponse(0, null, null);
+        if (type == null || isReset(hiddenAt, LocalDateTime.now())) return new SanctionResponse(0, null, null);
 
         LocalDateTime endsAt = hiddenAt.plusDays(type.getSuspensionDays());
-        return new SanctionResponse(sanctions.size(), type, endsAt.isAfter(LocalDateTime.now()) ? endsAt : null);
+        return new SanctionResponse(count, type, endsAt.isAfter(LocalDateTime.now()) ? endsAt : null);
     }
 
-    // 경고를 받고 24시간 안에 또 가려지면 금지하고, 금지된 적이 있으면 계속 7일이다 (POL-CHAT-17)
+    // 마지막으로 가려진 때부터 30일이 지나면 처음부터 다시 센다 (채팅 정책의 예외 상황)
+    private boolean isReset(LocalDateTime lastHiddenAt, LocalDateTime time) {
+        return lastHiddenAt != null && time.isAfter(lastHiddenAt.plusDays(RESET_DAYS));
+    }
+
+    // 경고를 받고 24시간 안에 또 가려지면 금지하고, 금지된 뒤에는 7일이다 (POL-CHAT-17)
     private SanctionType nextType(SanctionType previous, LocalDateTime previousHiddenAt, LocalDateTime hiddenAt) {
         if (previous == null) return SanctionType.WARNING;
         if (previous != SanctionType.WARNING) return SanctionType.SEVEN_DAYS;
