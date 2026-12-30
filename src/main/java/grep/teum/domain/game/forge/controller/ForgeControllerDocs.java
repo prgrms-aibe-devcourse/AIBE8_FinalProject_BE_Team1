@@ -51,7 +51,7 @@ public interface ForgeControllerDocs {
     @Operation(
             summary = "무기 만들기",
             description = "규칙표의 forgeCost만큼 골드를 낸다. 희귀도(확률은 규칙표의 rarities.forgeChance)와 종류를 서버에서 뽑는다. "
-                    + "골드가 모자라면 409 FORGE_NOT_ENOUGH_GOLD_EXCEPTION, 무기고(5자루)가 가득 차면 409 FORGE_WEAPON_LIMIT_EXCEPTION")
+                    + "골드가 모자라면 409 FORGE_NOT_ENOUGH_GOLD_EXCEPTION, 무기고(10자루)가 가득 차면 409 FORGE_WEAPON_LIMIT_EXCEPTION")
     ResponseEntity<ForgeWeaponResultResponse> forge(LoginMember loginMember);
 
     @Operation(
