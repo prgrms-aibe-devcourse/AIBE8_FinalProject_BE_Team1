@@ -85,6 +85,16 @@ class CollectSchedulerTest {
     }
 
     @Test
+    void 전날_저녁과_당일_아침_수집을_모두_놓쳐도_켜질_때_한_번만_수집한다() {
+        given(sourceRepository.findAllByEnabledTrue()).willReturn(List.of(source(NEWSDATA_ID, "0 0 7,19 * * *")));
+        lastStartedAt(NEWSDATA_ID, LocalDateTime.of(2026, 12, 9, 9, 0));
+
+        collectScheduler.collectMissedSources(LocalDateTime.of(2026, 12, 10, 9, 0));
+
+        verify(collectService, after(300).times(1)).collect(NEWSDATA_ID, TriggerType.SCHEDULED);
+    }
+
+    @Test
     void 마지막_수집_뒤_수집_시각이_아직_안_된_출처는_켜질_때_수집하지_않는다() {
         lastStartedAt(RSS_NEWS_ID, LocalDateTime.of(2026, 12, 10, 6, 18));
 

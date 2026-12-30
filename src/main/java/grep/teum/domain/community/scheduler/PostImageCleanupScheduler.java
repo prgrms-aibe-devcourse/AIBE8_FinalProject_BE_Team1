@@ -19,8 +19,8 @@ public class PostImageCleanupScheduler {
 
     private final PostImageService postImageService;
 
-    // 탈퇴 회원의 글을 지우는 4시(MemberCleanupScheduler)보다 뒤에 돈다
-    @Scheduled(cron = "0 30 4 * * *")
+    // 탈퇴 회원의 글을 지우는 10시(MemberCleanupScheduler)보다 뒤에 돈다
+    @Scheduled(cron = "0 30 10 * * *")
     public void deleteUnusedImages() {
         List<PostImage> images =
                 postImageService.getUnusedImages(LocalDateTime.now().minusDays(1));

@@ -19,7 +19,7 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
 
     // 컬렉션 fetch와 개수 제한을 한 쿼리에 쓰면 Hibernate가 메모리에서 자르므로, 공고 id만 먼저 골라 자른다
     // 직무가 없는 공고는 직무 조인에서 빠진다. 마감일이 같거나 모두 상시채용이면 나중에 저장한 공고가 먼저 온다
-    // 마감 지난 공고는 새벽 정리 전까지 DB에 남아 있고 마감일 순의 맨 앞에 오므로 여기서 뺀다
+    // 마감 지난 공고는 오전 10시 정리 전까지 DB에 남아 있고 마감일 순의 맨 앞에 오므로 여기서 뺀다
     @Query("""
             select p.id
             from JobPostingCategory c

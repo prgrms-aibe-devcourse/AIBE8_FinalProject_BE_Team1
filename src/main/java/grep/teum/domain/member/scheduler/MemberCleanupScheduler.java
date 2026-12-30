@@ -17,8 +17,8 @@ public class MemberCleanupScheduler {
 
     private final MemberService memberService;
 
-    // 사용자가 적은 새벽 4시 (서버 시간)
-    @Scheduled(cron = "0 0 4 * * *")
+    // 서버가 늘 켜져 있는 오전 10시 (서버 시간)
+    @Scheduled(cron = "0 0 10 * * *")
     public void clearWithdrawnMembers() {
         int count = memberService.clearWithdrawnMembers(LocalDateTime.now());
         log.info("탈퇴 2주 지난 회원 {}명의 개인정보를 비웠다", count);

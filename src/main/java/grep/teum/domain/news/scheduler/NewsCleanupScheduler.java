@@ -22,7 +22,7 @@ public class NewsCleanupScheduler {
     private final NewsCleanupService newsCleanupService;
     private final NewsListCache newsListCache;
 
-    @Scheduled(cron = "0 0 4 * * *")
+    @Scheduled(cron = "0 0 10 * * *")
     public void deleteOldNews() {
         LocalDateTime cutoff = LocalDateTime.now(SEOUL).minus(RETENTION);
         int deleted = newsCleanupService.deletePublishedBefore(cutoff);
