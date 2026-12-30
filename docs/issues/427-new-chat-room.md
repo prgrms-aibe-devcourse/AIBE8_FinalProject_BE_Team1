@@ -13,9 +13,6 @@
 | 테이블 | `chat_room.friendship_id` 추가. 유니크 키를 두 회원 번호에서 이 칸으로 바꿨다 |
 | 바뀐 API | `GET /api/chat/rooms` — `roomId`와 `active` 추가 |
 | 바뀐 API | `POST /api/chat/friends/{memberId}/messages`의 응답과 실시간 메시지에 `roomId` 추가 |
-| 새 API | `GET /api/chat/rooms/{roomId}/messages` — 그 대화방의 메시지 조회 |
-| 새 API | `PUT /api/chat/rooms/{roomId}/read` — 그 대화방 읽음 처리 |
-| 새 API | `DELETE /api/chat/rooms/{roomId}` — 그 대화방에서 나가기 |
 
 ## 흐름
 
@@ -38,11 +35,10 @@
 - `friendship_id`가 `NULL`인 대화방은 이 칸이 생기기 전에 친구를 끊은 방이다. 지난 대화만 볼 수 있다.
 - `active`는 지금 메시지를 보낼 수 있는 방이면 `true`다. 상대가 탈퇴해도 `false`다.
 - 탈퇴해도 `friend` 행은 지우지 않는다. 2주 안에 복구하면 같은 대화방을 이어서 쓴다.
-- 내가 없는 대화방과 없는 대화방은 똑같이 404로 답한다. 남의 대화방이 있는지 알려 주지 않기 위해서다.
 - 보내기와 나가기는 둘 다 대화방 행을 기본 키로 먼저 잠근다. 순서가 다르면 교착이 생길 수 있다.
 
 ## 한계·다음 이슈
 
-- 회원 번호로 부르는 조회·읽음·나가기는 가장 최근 대화방에 적용된다. 프런트가 새 API로 바뀌면 지운다.
+- 조회·읽음·나가기는 가장 최근 대화방에 적용된다. 옛 대화방은 방 번호로 부르는 API로 고른다. ([427-chat-room-id-api.md](427-chat-room-id-api.md))
 - 프런트를 고치기 전에는 다시 친구가 된 상대가 목록에 두 번 나온다. 프런트와 함께 배포한다.
 - 이 칸이 생기기 전에 친구를 끊었다가 다시 친구가 된 두 사람은 옛 대화방이 이어진다.
