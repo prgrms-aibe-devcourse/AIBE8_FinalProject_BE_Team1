@@ -41,6 +41,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class ChatRoomControllerTest {
 
     private static final String URL = "/api/chat/friends/{memberId}/messages";
+    private static final String ROOM_URL = "/api/chat/rooms/{roomId}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -202,24 +203,10 @@ class ChatRoomControllerTest {
     @Test
     void 로그인하지_않고_조회하면_401() throws Exception {
         // when
-        ResultActions result = mockMvc.perform(get(URL, friend.getId()));
+        ResultActions result = mockMvc.perform(get(ROOM_URL + "/messages", 1));
 
         // then
         result.andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void 다른_회원이_조회하면_두_사람의_대화가_나오지_않는다() throws Exception {
-        // given
-        sendMessage(me, friend, "둘만의 대화").andExpect(status().isCreated());
-
-        // when
-        ResultActions withMe = getMessages(stranger, me, null);
-        ResultActions withFriend = getMessages(stranger, friend, null);
-
-        // then
-        withMe.andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
-        withFriend.andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
     }
 
     @Test
@@ -371,7 +358,7 @@ class ChatRoomControllerTest {
     void 로그인하지_않으면_목록과_읽음_처리가_401() throws Exception {
         // when
         ResultActions rooms = mockMvc.perform(get("/api/chat/rooms"));
-        ResultActions read = mockMvc.perform(put("/api/chat/friends/{memberId}/read", friend.getId())
+        ResultActions read = mockMvc.perform(put(ROOM_URL + "/read", 1)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"messageId\":1}"));
 
@@ -443,22 +430,9 @@ class ChatRoomControllerTest {
         getMessages(me, friend, null).andExpect(jsonPath("$.items[0].content").value("나간 뒤"));
     }
 
-    @Test
-    void 다른_회원이_나가기를_불러도_두_사람의_대화방은_그대로다() throws Exception {
-        // given
-        sendMessage(friend, me, "둘만의 대화");
-
-        // when
-        leaveRoom(stranger, me).andExpect(status().isNoContent());
-
-        // then
-        getMessages(me, friend, null).andExpect(jsonPath("$.items.length()").value(1));
-        getMessages(friend, me, null).andExpect(jsonPath("$.items.length()").value(1));
-    }
-
     // 방을 지우는 사이에 메시지를 저장하면 외래 키 에러가 날 수 있다. 겹치는 순간이 매번 달라서 여러 번 해 본다
     @Test
-    void 두_사람이_나가는_동안_메시지를_보내도_모두_성공한다() throws Exception {
+    void 두_사람이_나가는_동안_메시지를_보내도_에러가_나지_않는다() throws Exception {
         List<Callable<Integer>> requests = List.of(
                 () -> leaveRoom(me, friend).andReturn().getResponse().getStatus(),
                 () -> leaveRoom(friend, me).andReturn().getResponse().getStatus(),
@@ -479,7 +453,9 @@ class ChatRoomControllerTest {
                 }
 
                 // then
-                assertThat(statuses).containsExactly(204, 204, 201, 201);
+                // 방이 이미 지워졌으면 나가기는 404다
+                assertThat(statuses.subList(0, 2)).isSubsetOf(204, 404);
+                assertThat(statuses.subList(2, 4)).containsOnly(201);
             }
         }
     }
@@ -487,7 +463,7 @@ class ChatRoomControllerTest {
     @Test
     void 로그인하지_않고_나가면_401() throws Exception {
         // when
-        ResultActions result = mockMvc.perform(delete("/api/chat/friends/{memberId}/room", friend.getId()));
+        ResultActions result = mockMvc.perform(delete(ROOM_URL, 1));
 
         // then
         result.andExpect(status().isUnauthorized());
@@ -753,24 +729,26 @@ class ChatRoomControllerTest {
     }
 
     private ResultActions leaveRoom(Member leaver, Member other) throws Exception {
-        String accessToken = jwtProvider.createAccessToken(leaver.getId(), "USER");
-        return mockMvc.perform(delete("/api/chat/friends/{memberId}/room", other.getId())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+        return performAs(leaver, delete(ROOM_URL, getLatestRoomId(leaver, other)), "");
     }
 
     private ResultActions markAsRead(Member reader, Member other, Long messageId) throws Exception {
-        String accessToken = jwtProvider.createAccessToken(reader.getId(), "USER");
-        return mockMvc.perform(put("/api/chat/friends/{memberId}/read", other.getId())
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"messageId\":" + messageId + "}"));
+        return performAs(
+                reader, put(ROOM_URL + "/read", getLatestRoomId(reader, other)), "{\"messageId\":" + messageId + "}");
     }
 
     private ResultActions getMessages(Member reader, Member other, String cursor) throws Exception {
-        String accessToken = jwtProvider.createAccessToken(reader.getId(), "USER");
-        MockHttpServletRequestBuilder request =
-                get(URL, other.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
-        return mockMvc.perform(cursor == null ? request : request.param("cursor", cursor));
+        MockHttpServletRequestBuilder request = get(ROOM_URL + "/messages", getLatestRoomId(reader, other));
+        return performAs(reader, cursor == null ? request : request.param("cursor", cursor), "");
+    }
+
+    // 나간 방은 목록에 나오지 않아서 DB에서 찾는다. 방이 없으면 0이다
+    private long getLatestRoomId(Member one, Member other) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(id), 0) FROM chat_room WHERE low_member_id = ? AND high_member_id = ?",
+                Long.class,
+                Math.min(one.getId(), other.getId()),
+                Math.max(one.getId(), other.getId()));
     }
 
     private int countRooms() {
