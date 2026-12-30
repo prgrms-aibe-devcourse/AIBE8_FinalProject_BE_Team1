@@ -19,7 +19,7 @@ public class ChatMessageCleanupScheduler {
 
     private final ChatMessageService chatMessageService;
 
-    @Scheduled(cron = "0 0 4 * * *")
+    @Scheduled(cron = "0 0 10 * * *")
     public void deleteOldMessages() {
         LocalDateTime cutoff = LocalDateTime.now(SEOUL).minus(RETENTION);
         int deleted = chatMessageService.deleteMessagesCreatedBefore(cutoff);

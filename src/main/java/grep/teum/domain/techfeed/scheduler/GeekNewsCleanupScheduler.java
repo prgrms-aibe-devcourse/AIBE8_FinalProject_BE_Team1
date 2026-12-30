@@ -22,7 +22,7 @@ public class GeekNewsCleanupScheduler {
 
     private final GeekNewsTagService geekNewsTagService;
 
-    @Scheduled(cron = "0 0 4 * * *")
+    @Scheduled(cron = "0 0 10 * * *")
     public void deleteOldArticles() {
         LocalDateTime cutoff = LocalDateTime.now(SEOUL).minus(RETENTION);
         int deleted = geekNewsTagService.deletePublishedBefore(cutoff);
