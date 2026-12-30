@@ -28,9 +28,17 @@ public class ChatMessage extends BaseEntity {
     @Column(nullable = false, length = 300)
     private String content;
 
+    // 신고로 가린 메시지인지
+    @Column(nullable = false)
+    private boolean hidden;
+
     public ChatMessage(Long memberId, String nickname, String content) {
         this.memberId = memberId;
         this.nickname = nickname;
         this.content = content;
+    }
+
+    public void changeHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }
