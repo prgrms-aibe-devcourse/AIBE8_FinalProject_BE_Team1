@@ -1,6 +1,7 @@
 package grep.teum.domain.report.service;
 
 import grep.teum.domain.chat.service.ChatMessageService;
+import grep.teum.domain.chat.service.ChatRoomService;
 import grep.teum.domain.community.dto.response.AuthorResponse;
 import grep.teum.domain.community.dto.response.PostImageResponse;
 import grep.teum.domain.community.service.AuthorService;
@@ -27,6 +28,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -45,9 +47,11 @@ public class ReportService {
     private final AuthorService authorService;
     private final MemberService memberService;
     private final ChatMessageService chatMessageService;
+    private final ChatRoomService chatRoomService;
 
     // 대상을 가장 먼저 잠근다. 다른 조회가 앞서면 기다리는 동안 커밋된 신고가 보이지 않아, 세 명이 신고해도 가려지지 않을 수 있다
-    @Transactional
+    // READ_COMMITTED: 1:1 메시지는 대화방 번호를 먼저 찾아야 해서 잠금이 첫 조회가 아니다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void createReport(Long memberId, ReportRequest request) {
         Report report = toReport(memberId, request);
         // 탈퇴해도 Access Token은 만료될 때까지 쓸 수 있어서 회원이 있는지 확인한다
@@ -79,6 +83,11 @@ public class ReportService {
                 Report.ofChatMessage(
                         memberId,
                         chatMessageService.getReportableMessage(memberId, request.getTargetId()),
+                        request.getReason());
+            case CHAT_ROOM_MESSAGE ->
+                Report.ofChatRoomMessage(
+                        memberId,
+                        chatRoomService.getReportableMessage(memberId, request.getTargetId()),
                         request.getReason());
         };
     }
@@ -122,6 +131,7 @@ public class ReportService {
                             reasons.stream().distinct().toList(),
                             reasons.size(),
                             report.getTargetType() == ReportTargetType.CHAT_MESSAGE
+                                            || report.getTargetType() == ReportTargetType.CHAT_ROOM_MESSAGE
                                     ? null
                                     : nextSanctions.get(report.getReportedMemberId()));
                 })
@@ -130,7 +140,8 @@ public class ReportService {
 
     // 신고 하나를 처리하면 같은 대상의 처리하지 않은 신고도 함께 처리된다. 관리자인지는 SecurityConfig가 주소로 확인한다
     // createReport와 같은 순서로 대상을 먼저 잠가야, 처리하는 사이에 들어온 신고가 남지 않는다
-    @Transactional
+    // READ_COMMITTED: 같은 대화방의 다른 신고를 방금 처리했으면 그 결과가 보여야 대화방을 지울지 정할 수 있다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void handleReport(Long reportId, boolean accepted) {
         Report report = reportRepository
                 .findById(reportId)
@@ -146,6 +157,12 @@ public class ReportService {
         if (report.getTargetType() == ReportTargetType.CHAT_MESSAGE) {
             // 채팅 제재는 게시판과 단계가 달라서 여기서 주지 않는다 (#436)
             chatMessageService.deleteIfExpired(report.getTargetId());
+        } else if (report.getTargetType() == ReportTargetType.CHAT_ROOM_MESSAGE) {
+            chatRoomService.deleteAfterReview(report.getTargetId());
+            // 검토하는 사이에 탈퇴 유예가 끝난 회원이면 남겨 둔 신고도 지운다
+            if (memberService.isCleared(report.getReportedMemberId())) {
+                deleteReportsByReportedMemberIds(List.of(report.getReportedMemberId()));
+            }
         } else if (accepted) {
             sanctionService.createSanction(report.getReportedMemberId(), reportId);
         }
@@ -157,10 +174,11 @@ public class ReportService {
             case POST -> postService.changeHidden(report.getTargetId(), hidden);
             case COMMENT -> commentService.changeHidden(report.getTargetId(), hidden);
             case CHAT_MESSAGE -> chatMessageService.changeHidden(report.getTargetId(), hidden);
+            case CHAT_ROOM_MESSAGE -> chatRoomService.changeHidden(report.getTargetId(), hidden);
         }
     }
 
-    // 탈퇴한 지 2주가 지난 회원이 쓴 글의 사본을 지울 때 쓴다
+    // 탈퇴한 지 2주가 지난 회원이 쓴 글의 사본을 지울 때 쓴다. 검토 중인 1:1 채팅 신고는 남긴다
     @Transactional
     public void deleteReportsByReportedMemberIds(Collection<Long> memberIds) {
         reportRepository.deleteAllByReportedMemberIdIn(memberIds);

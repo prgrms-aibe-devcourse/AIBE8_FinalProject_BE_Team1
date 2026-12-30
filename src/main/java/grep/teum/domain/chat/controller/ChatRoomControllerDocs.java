@@ -22,7 +22,7 @@ public interface ChatRoomControllerDocs {
 
     @Operation(
             summary = "대화방 번호로 1:1 대화 조회",
-            description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. "
+            description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. hidden이 true면 가려진 메시지다. "
                     + "없거나 내가 없는 대화방이면 404 CHAT_ROOM_NOT_FOUND_EXCEPTION을 준다")
     ResponseEntity<CursorResponse<ChatRoomMessageResponse>> getRoomMessages(
             LoginMember loginMember,
@@ -59,7 +59,8 @@ public interface ChatRoomControllerDocs {
 
     @Operation(
             summary = "친구와 1:1 대화 조회 (상대와의 가장 최근 대화방)",
-            description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. " + "대화방이 없으면 빈 목록을 준다. 친구를 끊어도 지난 대화는 볼 수 있다")
+            description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. hidden이 true면 가려진 메시지다. "
+                    + "대화방이 없으면 빈 목록을 준다. 친구를 끊어도 지난 대화는 볼 수 있다")
     ResponseEntity<CursorResponse<ChatRoomMessageResponse>> getMessages(
             LoginMember loginMember,
             @Parameter(description = "상대 회원 id") Long memberId,

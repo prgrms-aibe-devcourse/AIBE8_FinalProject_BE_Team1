@@ -38,6 +38,9 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     int handlePending(ReportTargetType targetType, Long targetId, ReportStatus status, LocalDateTime now);
 
     @Modifying
-    @Query("delete from Report r where r.reportedMemberId in :memberIds")
+    @Query("""
+            delete from Report r
+            where r.reportedMemberId in :memberIds
+            and not (r.targetType = CHAT_ROOM_MESSAGE and r.status = PENDING)""")
     void deleteAllByReportedMemberIdIn(Collection<Long> memberIds);
 }

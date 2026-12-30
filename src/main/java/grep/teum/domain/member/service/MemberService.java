@@ -67,6 +67,11 @@ public class MemberService {
         return memberRepository.findAllIdsByDeletedAtIsNotNull();
     }
 
+    // 탈퇴한 지 2주가 지나 개인정보까지 비운 회원인지 본다
+    public boolean isCleared(Long memberId) {
+        return memberRepository.existsByIdAndEmailIsNull(memberId);
+    }
+
     // 다른 도메인이 닉네임으로 회원을 검색할 때 쓴다. 닉네임에 keyword가 들어간 회원 id, 탈퇴한 회원은 빼고
     public List<Long> findIdsByNicknameContaining(String keyword) {
         return memberRepository.findAllByNicknameContainingAndDeletedAtIsNull(keyword).stream()

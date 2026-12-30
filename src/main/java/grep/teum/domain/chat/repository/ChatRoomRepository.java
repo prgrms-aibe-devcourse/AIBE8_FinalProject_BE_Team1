@@ -65,13 +65,16 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
     @Query("select r.id from ChatRoom r where r.lowMemberId in :memberIds or r.highMemberId in :memberIds")
     List<Long> findAllIdsByMemberIds(Collection<Long> memberIds);
 
-    // memberIds는 탈퇴한 회원들이다. 상대가 나간 뒤에 온 메시지가 없으면 볼 사람이 없는 방이다
+    // memberIds는 탈퇴한 회원들이다. 상대가 나간 뒤에 온 메시지가 없으면 볼 사람이 없는 방이다. 검토 중인 신고가 있는 방은 뺀다
     @Query("""
             select r.id from ChatRoom r
             where r.id in :chatRoomIds
             and not exists (select 1 from ChatRoomMessage m
                             where m.chatRoom = r
                             and m.id > case when r.lowMemberId in :memberIds
-                                       then r.highLeftMessageId else r.lowLeftMessageId end)""")
+                                       then r.highLeftMessageId else r.lowLeftMessageId end)
+            and not exists (select 1 from ChatRoomMessage m, Report p
+                            where m.chatRoom = r and p.targetType = CHAT_ROOM_MESSAGE
+                            and p.targetId = m.id and p.status = PENDING)""")
     List<Long> findAllIdsWithoutVisibleMessage(Collection<Long> chatRoomIds, Collection<Long> memberIds);
 }
