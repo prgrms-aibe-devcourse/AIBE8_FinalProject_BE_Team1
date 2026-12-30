@@ -1,11 +1,14 @@
 package grep.teum.domain.chat.controller;
 
 import grep.teum.domain.chat.dto.request.ChatMessageRequest;
+import grep.teum.domain.chat.dto.request.ChatReadRequest;
 import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
+import grep.teum.domain.chat.dto.response.ChatRoomResponse;
 import grep.teum.domain.chat.service.ChatRoomService;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,14 +24,31 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/chat/friends/{memberId}/messages")
+@RequestMapping("/api/chat")
 public class ChatRoomController implements ChatRoomControllerDocs {
 
     private final ChatRoomService chatRoomService;
     private final FriendChatWebSocketHandler friendChatWebSocketHandler;
 
     @Override
-    @GetMapping
+    @GetMapping("/rooms")
+    public ResponseEntity<List<ChatRoomResponse>> getRooms(@AuthenticationPrincipal LoginMember loginMember) {
+        List<ChatRoomResponse> response = chatRoomService.getRooms(loginMember.memberId());
+        return ResponseEntity.ok(response);
+    }
+
+    @Override
+    @PutMapping("/friends/{memberId}/read")
+    public ResponseEntity<Void> markAsRead(
+            @AuthenticationPrincipal LoginMember loginMember,
+            @PathVariable Long memberId,
+            @Valid @RequestBody ChatReadRequest request) {
+        chatRoomService.markAsRead(loginMember.memberId(), memberId, request.getMessageId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @GetMapping("/friends/{memberId}/messages")
     public ResponseEntity<CursorResponse<ChatRoomMessageResponse>> getMessages(
             @AuthenticationPrincipal LoginMember loginMember,
             @PathVariable Long memberId,
@@ -38,7 +59,7 @@ public class ChatRoomController implements ChatRoomControllerDocs {
     }
 
     @Override
-    @PostMapping
+    @PostMapping("/friends/{memberId}/messages")
     public ResponseEntity<ChatRoomMessageResponse> createMessage(
             @AuthenticationPrincipal LoginMember loginMember,
             @PathVariable Long memberId,

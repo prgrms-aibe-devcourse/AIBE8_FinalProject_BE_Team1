@@ -3,6 +3,7 @@ package grep.teum.domain.chat.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -270,6 +271,108 @@ class ChatRoomControllerTest {
                 .andExpect(jsonPath("$.items[0].nickname").value("일대일새이름"));
     }
 
+    @Test
+    void 최근에_대화한_순서로_내_대화방만_나온다() throws Exception {
+        // given
+        friendService.createFriend(me.getId(), stranger.getFriendCode());
+        friendService.createFriend(friend.getId(), stranger.getFriendCode());
+        sendMessage(me, stranger, "먼저 만든 방").andExpect(status().isCreated());
+        sendMessage(me, friend, "나중에 만든 방").andExpect(status().isCreated());
+        sendMessage(friend, stranger, "내가 없는 방").andExpect(status().isCreated());
+        sendMessage(stranger, me, "다시 대화").andExpect(status().isCreated());
+
+        // when
+        ResultActions result = getRooms(me);
+
+        // then
+        result.andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].memberId").value(stranger.getId()))
+                .andExpect(jsonPath("$[0].nickname").value("일대일남"))
+                .andExpect(jsonPath("$[1].memberId").value(friend.getId()));
+    }
+
+    @Test
+    void 상대가_보낸_메시지_가운데_읽지_않은_것만_센다() throws Exception {
+        // given
+        long firstId = sendAndGetId(friend, me, "읽은 메시지");
+        sendMessage(friend, me, "안 읽은 메시지").andExpect(status().isCreated());
+        sendMessage(me, friend, "내가 보낸 메시지").andExpect(status().isCreated());
+
+        // when
+        ResultActions read = markAsRead(me, friend, firstId);
+
+        // then
+        read.andExpect(status().isNoContent());
+        getRooms(me).andExpect(jsonPath("$[0].unreadCount").value(1));
+        getRooms(friend).andExpect(jsonPath("$[0].unreadCount").value(1));
+    }
+
+    @Test
+    void 끝까지_읽으면_0이고_더_작은_번호를_보내도_다시_늘지_않는다() throws Exception {
+        // given
+        long firstId = sendAndGetId(friend, me, "첫 메시지");
+        long lastId = sendAndGetId(friend, me, "마지막 메시지");
+
+        // when
+        markAsRead(me, friend, lastId).andExpect(status().isNoContent());
+        markAsRead(me, friend, firstId).andExpect(status().isNoContent());
+
+        // then
+        getRooms(me).andExpect(jsonPath("$[0].unreadCount").value(0));
+    }
+
+    @Test
+    void 방에_없는_큰_번호로_읽어도_그_뒤에_온_메시지는_안_읽은_것으로_센다() throws Exception {
+        // given
+        sendMessage(friend, me, "읽은 메시지").andExpect(status().isCreated());
+        markAsRead(me, friend, Long.MAX_VALUE).andExpect(status().isNoContent());
+
+        // when
+        sendMessage(friend, me, "새 메시지").andExpect(status().isCreated());
+
+        // then
+        getRooms(me).andExpect(jsonPath("$[0].unreadCount").value(1));
+    }
+
+    @Test
+    void 친구를_끊은_상대의_대화방도_나오고_읽을_수_있다() throws Exception {
+        // given
+        long messageId = sendAndGetId(friend, me, "지난 대화");
+        friendService.deleteFriend(me.getId(), friend.getId());
+
+        // when
+        ResultActions read = markAsRead(me, friend, messageId);
+
+        // then
+        read.andExpect(status().isNoContent());
+        getRooms(me)
+                .andExpect(jsonPath("$[0].memberId").value(friend.getId()))
+                .andExpect(jsonPath("$[0].unreadCount").value(0));
+    }
+
+    @Test
+    void 메시지_번호_없이_읽음_처리하면_400() throws Exception {
+        // when
+        ResultActions result = markAsRead(me, friend, null);
+
+        // then
+        result.andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 로그인하지_않으면_목록과_읽음_처리가_401() throws Exception {
+        // when
+        ResultActions rooms = mockMvc.perform(get("/api/chat/rooms"));
+        ResultActions read = mockMvc.perform(put("/api/chat/friends/{memberId}/read", friend.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"messageId\":1}"));
+
+        // then
+        rooms.andExpect(status().isUnauthorized());
+        read.andExpect(status().isUnauthorized());
+    }
+
     private Member saveMember(String email, String nickname, String friendCode) {
         return memberRepository.save(Member.createByEmail(email, "pw", nickname, friendCode));
     }
@@ -280,6 +383,28 @@ class ChatRoomControllerTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"content\":\"" + content + "\"}"));
+    }
+
+    private long sendAndGetId(Member sender, Member receiver, String content) throws Exception {
+        String response = sendMessage(sender, receiver, content)
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.<Number>read(response, "$.id").longValue();
+    }
+
+    private ResultActions getRooms(Member reader) throws Exception {
+        String accessToken = jwtProvider.createAccessToken(reader.getId(), "USER");
+        return mockMvc.perform(get("/api/chat/rooms").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+    }
+
+    private ResultActions markAsRead(Member reader, Member other, Long messageId) throws Exception {
+        String accessToken = jwtProvider.createAccessToken(reader.getId(), "USER");
+        return mockMvc.perform(put("/api/chat/friends/{memberId}/read", other.getId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"messageId\":" + messageId + "}"));
     }
 
     private ResultActions getMessages(Member reader, Member other, String cursor) throws Exception {

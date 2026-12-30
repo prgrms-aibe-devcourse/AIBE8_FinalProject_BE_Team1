@@ -1,14 +1,29 @@
 package grep.teum.domain.chat.controller;
 
 import grep.teum.domain.chat.dto.request.ChatMessageRequest;
+import grep.teum.domain.chat.dto.request.ChatReadRequest;
 import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
+import grep.teum.domain.chat.dto.response.ChatRoomResponse;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 
 public interface ChatRoomControllerDocs {
+
+    @Operation(
+            summary = "내 1:1 대화방 목록과 안 읽은 메시지 수",
+            description = "최근에 메시지가 오간 방이 먼저 온다. memberId와 nickname은 상대 회원이다. "
+                    + "친구를 끊은 상대의 방도 나온다. 탈퇴한 상대는 nickname이 null이다")
+    ResponseEntity<List<ChatRoomResponse>> getRooms(LoginMember loginMember);
+
+    @Operation(
+            summary = "1:1 대화 읽음 처리",
+            description = "messageId까지 읽은 것으로 저장한다. 전에 읽은 위치보다 앞이면 바뀌지 않는다. " + "대화방이 없어도 204를 준다. 상대에게는 알리지 않는다")
+    ResponseEntity<Void> markAsRead(
+            LoginMember loginMember, @Parameter(description = "상대 회원 id") Long memberId, ChatReadRequest request);
 
     @Operation(
             summary = "친구와 1:1 대화 조회",
