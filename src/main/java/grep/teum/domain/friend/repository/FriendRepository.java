@@ -40,6 +40,12 @@ public interface FriendRepository extends JpaRepository<Friend, Long> {
             and f.highMemberId = greatest(:memberId, :otherMemberId)""")
     Optional<Friend> findBetweenForUpdate(Long memberId, Long otherMemberId);
 
+    @Query("""
+            select f.id from Friend f
+            where f.lowMemberId = least(:memberId, :otherMemberId)
+            and f.highMemberId = greatest(:memberId, :otherMemberId)""")
+    Optional<Long> findIdBetween(Long memberId, Long otherMemberId);
+
     @Query("select f from Friend f where f.lowMemberId = :memberId or f.highMemberId = :memberId order by f.id desc")
     List<Friend> findAllByMemberId(Long memberId);
 }

@@ -561,6 +561,53 @@ class ChatRoomControllerTest {
         assertThat(countMessages()).isZero();
     }
 
+    @Test
+    void 다시_친구가_되면_새_대화방에서_시작하고_옛_대화방은_목록에_남는다() throws Exception {
+        // given
+        sendMessage(friend, me, "옛 대화");
+        reconnectFriend();
+
+        // when
+        sendMessage(friend, me, "새 대화").andExpect(status().isCreated());
+
+        // then
+        getRooms(me)
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[1].active").value(false))
+                .andExpect(jsonPath("$[1].memberId").value(friend.getId()));
+        getMessages(me, friend, null)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].content").value("새 대화"));
+    }
+
+    @Test
+    void 다시_친구가_된_두_사람이_동시에_첫_메시지를_보내도_새_대화방은_하나다() throws Exception {
+        // given
+        sendMessage(friend, me, "옛 대화");
+        reconnectFriend();
+        List<Callable<Integer>> requests = List.of(
+                () -> sendMessage(me, friend, "새 대화").andReturn().getResponse().getStatus(),
+                () -> sendMessage(friend, me, "새 대화").andReturn().getResponse().getStatus());
+
+        // when
+        List<Integer> statuses = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            for (Future<Integer> future : executor.invokeAll(requests)) {
+                statuses.add(future.get());
+            }
+        }
+
+        // then
+        assertThat(statuses).containsExactly(201, 201);
+        assertThat(countRooms()).isEqualTo(2);
+    }
+
+    private void reconnectFriend() {
+        friendService.deleteFriend(me.getId(), friend.getId());
+        friendService.createFriend(me.getId(), friend.getFriendCode());
+    }
+
     private void withdraw(Member member) {
         member.withdraw(LocalDateTime.now());
         memberRepository.save(member);
