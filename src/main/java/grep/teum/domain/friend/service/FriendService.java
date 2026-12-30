@@ -74,6 +74,14 @@ public class FriendService {
         return friendRepository.existsBetween(memberId, otherMemberId);
     }
 
+    // 두 친구가 동시에 같은 일을 하지 않게 한다. 먼저 잠근 쪽의 트랜잭션이 끝날 때까지 기다린다
+    @Transactional
+    public void lockFriendBetween(Long memberId, Long otherMemberId) {
+        friendRepository
+                .findBetweenForUpdate(memberId, otherMemberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FRIEND_EXCEPTION));
+    }
+
     // 한 쌍에 한 줄이라 한 명이 지우면 양쪽 목록에서 사라진다
     @Transactional
     public void deleteFriend(Long memberId, Long friendId) {
