@@ -21,6 +21,31 @@ public interface ChatRoomControllerDocs {
     ResponseEntity<List<ChatRoomResponse>> getRooms(LoginMember loginMember);
 
     @Operation(
+            summary = "대화방 번호로 1:1 대화 조회",
+            description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. "
+                    + "없거나 내가 없는 대화방이면 404 CHAT_ROOM_NOT_FOUND_EXCEPTION을 준다")
+    ResponseEntity<CursorResponse<ChatRoomMessageResponse>> getRoomMessages(
+            LoginMember loginMember,
+            @Parameter(description = "대화방 id. 대화방 목록의 roomId") Long roomId,
+            @Parameter(description = "첫 페이지는 비운다. 이전 메시지는 응답의 nextCursor") Long cursor);
+
+    @Operation(
+            summary = "대화방 번호로 1:1 대화 읽음 처리",
+            description = "messageId까지 읽은 것으로 저장한다. 전에 읽은 위치보다 앞이면 바뀌지 않는다. "
+                    + "없거나 내가 없는 대화방이면 404 CHAT_ROOM_NOT_FOUND_EXCEPTION을 준다")
+    ResponseEntity<Void> markRoomAsRead(
+            LoginMember loginMember,
+            @Parameter(description = "대화방 id. 대화방 목록의 roomId") Long roomId,
+            ChatReadRequest request);
+
+    @Operation(
+            summary = "대화방 번호로 1:1 채팅방 나가기",
+            description = "그 대화방만 내 목록에서 사라진다. 같은 상대의 다른 대화방은 그대로다. "
+                    + "없거나 내가 없는 대화방이면 404 CHAT_ROOM_NOT_FOUND_EXCEPTION을 준다")
+    ResponseEntity<Void> leaveRoomById(
+            LoginMember loginMember, @Parameter(description = "대화방 id. 대화방 목록의 roomId") Long roomId);
+
+    @Operation(
             summary = "1:1 대화 읽음 처리 (상대와의 가장 최근 대화방)",
             description = "messageId까지 읽은 것으로 저장한다. 전에 읽은 위치보다 앞이면 바뀌지 않는다. " + "대화방이 없어도 204를 준다. 상대에게는 알리지 않는다")
     ResponseEntity<Void> markAsRead(

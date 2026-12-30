@@ -54,6 +54,11 @@ public class ChatRoomService {
     }
 
     @Transactional
+    public void markRoomAsRead(Long memberId, Long roomId, Long messageId) {
+        updateLastRead(getRoom(memberId, roomId).getId(), memberId, messageId);
+    }
+
+    @Transactional
     public void markAsRead(Long memberId, Long friendId, Long messageId) {
         chatRoomRepository
                 .findLatestIdBetween(memberId, friendId)
@@ -68,6 +73,16 @@ public class ChatRoomService {
     }
 
     // READ_COMMITTED: 잠금을 기다리는 동안 상대가 보낸 메시지도 마지막 메시지로 보여야 한다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveRoomById(Long memberId, Long roomId) {
+        ChatRoom room = chatRoomRepository
+                .findByIdForUpdate(roomId)
+                .filter(found -> found.hasMember(memberId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.CHAT_ROOM_NOT_FOUND_EXCEPTION));
+        leave(room, memberId);
+    }
+
+    // READ_COMMITTED: leaveRoomById와 같다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leaveRoom(Long memberId, Long friendId) {
         chatRoomRepository
@@ -109,7 +124,7 @@ public class ChatRoomService {
                 .orElseGet(CursorResponse::empty);
     }
 
-    private CursorResponse<ChatRoomMessageResponse> getRoomMessages(Long memberId, Long roomId, Long cursor) {
+    public CursorResponse<ChatRoomMessageResponse> getRoomMessages(Long memberId, Long roomId, Long cursor) {
         ChatRoom room = getRoom(memberId, roomId);
         Long friendId = room.getOtherMemberId(memberId);
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
