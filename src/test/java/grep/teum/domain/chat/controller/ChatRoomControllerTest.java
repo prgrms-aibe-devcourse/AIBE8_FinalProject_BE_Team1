@@ -1,6 +1,7 @@
 package grep.teum.domain.chat.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -373,6 +374,119 @@ class ChatRoomControllerTest {
         read.andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void 나가면_내_목록과_조회에서_빠지고_상대에게는_그대로_남는다() throws Exception {
+        // given
+        sendMessage(friend, me, "지난 대화");
+
+        // when
+        ResultActions result = leaveRoom(me, friend);
+
+        // then
+        result.andExpect(status().isNoContent());
+        getRooms(me).andExpect(jsonPath("$.length()").value(0));
+        getMessages(me, friend, null).andExpect(jsonPath("$.items.length()").value(0));
+        getRooms(friend).andExpect(jsonPath("$[0].memberId").value(me.getId()));
+        getMessages(friend, me, null).andExpect(jsonPath("$.items[0].content").value("지난 대화"));
+    }
+
+    @Test
+    void 나간_뒤_새_메시지가_오면_방이_다시_나타나고_그_메시지만_보인다() throws Exception {
+        // given
+        sendMessage(friend, me, "나가기 전");
+        leaveRoom(me, friend);
+
+        // when
+        sendMessage(friend, me, "나간 뒤");
+
+        // then
+        getRooms(me)
+                .andExpect(jsonPath("$[0].memberId").value(friend.getId()))
+                .andExpect(jsonPath("$[0].unreadCount").value(1));
+        getMessages(me, friend, null)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].content").value("나간 뒤"));
+    }
+
+    @Test
+    void 두_사람이_모두_나가면_대화방과_메시지를_지운다() throws Exception {
+        // given
+        sendMessage(friend, me, "지난 대화");
+        leaveRoom(me, friend);
+
+        // when
+        leaveRoom(friend, me).andExpect(status().isNoContent());
+
+        // then
+        assertThat(countRooms()).isZero();
+        assertThat(countMessages()).isZero();
+    }
+
+    @Test
+    void 먼저_나간_사람에게_새_메시지가_남아_있으면_상대가_나가도_지우지_않는다() throws Exception {
+        // given
+        sendMessage(friend, me, "나가기 전");
+        leaveRoom(me, friend);
+        sendMessage(friend, me, "나간 뒤");
+
+        // when
+        leaveRoom(friend, me);
+
+        // then
+        getRooms(friend).andExpect(jsonPath("$.length()").value(0));
+        getMessages(me, friend, null).andExpect(jsonPath("$.items[0].content").value("나간 뒤"));
+    }
+
+    @Test
+    void 다른_회원이_나가기를_불러도_두_사람의_대화방은_그대로다() throws Exception {
+        // given
+        sendMessage(friend, me, "둘만의 대화");
+
+        // when
+        leaveRoom(stranger, me).andExpect(status().isNoContent());
+
+        // then
+        getMessages(me, friend, null).andExpect(jsonPath("$.items.length()").value(1));
+        getMessages(friend, me, null).andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    // 방을 지우는 사이에 메시지를 저장하면 외래 키 에러가 날 수 있다. 겹치는 순간이 매번 달라서 여러 번 해 본다
+    @Test
+    void 두_사람이_나가는_동안_메시지를_보내도_모두_성공한다() throws Exception {
+        List<Callable<Integer>> requests = List.of(
+                () -> leaveRoom(me, friend).andReturn().getResponse().getStatus(),
+                () -> leaveRoom(friend, me).andReturn().getResponse().getStatus(),
+                () -> sendMessage(friend, me, "겹친 메시지")
+                        .andReturn()
+                        .getResponse()
+                        .getStatus(),
+                () -> sendMessage(me, friend, "겹친 메시지")
+                        .andReturn()
+                        .getResponse()
+                        .getStatus());
+        try (ExecutorService executor = Executors.newFixedThreadPool(4)) {
+            for (int i = 0; i < 20; i++) {
+                // when
+                List<Integer> statuses = new ArrayList<>();
+                for (Future<Integer> future : executor.invokeAll(requests)) {
+                    statuses.add(future.get());
+                }
+
+                // then
+                assertThat(statuses).containsExactly(204, 204, 201, 201);
+            }
+        }
+    }
+
+    @Test
+    void 로그인하지_않고_나가면_401() throws Exception {
+        // when
+        ResultActions result = mockMvc.perform(delete("/api/chat/friends/{memberId}/room", friend.getId()));
+
+        // then
+        result.andExpect(status().isUnauthorized());
+    }
+
     private Member saveMember(String email, String nickname, String friendCode) {
         return memberRepository.save(Member.createByEmail(email, "pw", nickname, friendCode));
     }
@@ -397,6 +511,12 @@ class ChatRoomControllerTest {
     private ResultActions getRooms(Member reader) throws Exception {
         String accessToken = jwtProvider.createAccessToken(reader.getId(), "USER");
         return mockMvc.perform(get("/api/chat/rooms").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
+    }
+
+    private ResultActions leaveRoom(Member leaver, Member other) throws Exception {
+        String accessToken = jwtProvider.createAccessToken(leaver.getId(), "USER");
+        return mockMvc.perform(delete("/api/chat/friends/{memberId}/room", other.getId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken));
     }
 
     private ResultActions markAsRead(Member reader, Member other, Long messageId) throws Exception {

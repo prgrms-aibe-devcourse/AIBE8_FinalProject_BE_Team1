@@ -26,6 +26,12 @@ public interface ChatRoomControllerDocs {
             LoginMember loginMember, @Parameter(description = "상대 회원 id") Long memberId, ChatReadRequest request);
 
     @Operation(
+            summary = "1:1 채팅방 나가기",
+            description = "내 목록과 조회에서 지난 대화가 사라진다. 상대에게는 그대로 남는다. 새 메시지가 오면 방이 다시 나타나고 그 메시지부터 보인다. "
+                    + "두 사람이 모두 나가면 대화방과 메시지를 지운다. 대화방이 없어도 204를 준다")
+    ResponseEntity<Void> leaveRoom(LoginMember loginMember, @Parameter(description = "상대 회원 id") Long memberId);
+
+    @Operation(
             summary = "친구와 1:1 대화 조회",
             description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. " + "대화방이 없으면 빈 목록을 준다. 친구를 끊어도 지난 대화는 볼 수 있다")
     ResponseEntity<CursorResponse<ChatRoomMessageResponse>> getMessages(
