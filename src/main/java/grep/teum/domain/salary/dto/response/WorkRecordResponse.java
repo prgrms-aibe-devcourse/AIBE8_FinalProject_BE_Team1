@@ -8,9 +8,11 @@ import java.time.LocalTime;
 public record WorkRecordResponse(
         LocalDate workDate,
         @JsonFormat(pattern = "HH:mm") LocalTime startTime,
-        @JsonFormat(pattern = "HH:mm") LocalTime endTime) {
+        @JsonFormat(pattern = "HH:mm") LocalTime endTime,
+        boolean unpaidLeave) {
 
     public static WorkRecordResponse from(WorkRecord record) {
-        return new WorkRecordResponse(record.getWorkDate(), record.getStartTime(), record.getEndTime());
+        return new WorkRecordResponse(
+                record.getWorkDate(), record.getStartTime(), record.getEndTime(), record.isUnpaidLeave());
     }
 }

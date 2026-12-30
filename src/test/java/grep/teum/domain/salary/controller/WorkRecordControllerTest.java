@@ -35,6 +35,8 @@ class WorkRecordControllerTest {
             {"startTime": "09:00", "endTime": "21:00"}""";
     private static final String WORKING = """
             {"startTime": "08:30", "endTime": null}""";
+    private static final String UNPAID_LEAVE = """
+            {"unpaidLeave": true}""";
 
     @Autowired
     private MockMvc mockMvc;
@@ -97,6 +99,30 @@ class WorkRecordControllerTest {
     }
 
     @Test
+    void 무급휴가는_시각_없이_저장되고_다시_근무로_바꿀_수_있다() throws Exception {
+        // given
+        save(ME, "2026-10-01", WORKED).andExpect(status().isNoContent());
+
+        // when
+        save(ME, "2026-10-01", UNPAID_LEAVE).andExpect(status().isNoContent());
+
+        // then
+        getRecords(ME, "2026-10")
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].unpaidLeave").value(true))
+                .andExpect(jsonPath("$[0].startTime").isEmpty())
+                .andExpect(jsonPath("$[0].endTime").isEmpty());
+
+        // when
+        save(ME, "2026-10-01", WORKED).andExpect(status().isNoContent());
+
+        // then
+        getRecords(ME, "2026-10")
+                .andExpect(jsonPath("$[0].unpaidLeave").value(false))
+                .andExpect(jsonPath("$[0].startTime").value("09:00"));
+    }
+
+    @Test
     void 하루_기록만_지운다() throws Exception {
         // given
         save(ME, "2026-10-01", WORKED).andExpect(status().isNoContent());
@@ -126,9 +152,11 @@ class WorkRecordControllerTest {
             strings = {
                 "{\"startTime\": \"18:00\", \"endTime\": \"09:00\"}",
                 "{\"startTime\": \"09:00\", \"endTime\": \"09:00\"}",
-                "{\"endTime\": \"21:00\"}"
+                "{\"endTime\": \"21:00\"}",
+                "{\"unpaidLeave\": true, \"startTime\": \"09:00\"}",
+                "{\"unpaidLeave\": true, \"endTime\": \"18:00\"}"
             })
-    void 출근이_없거나_퇴근이_출근보다_늦지_않으면_400이다(String body) throws Exception {
+    void 시각이_없거나_순서가_틀리거나_무급휴가에_시각이_있으면_400이다(String body) throws Exception {
         save(ME, "2026-10-01", body).andExpect(status().isBadRequest());
     }
 

@@ -27,9 +27,12 @@ public class WorkRecord extends BaseEntity {
     @Column(nullable = false)
     private LocalDate workDate;
 
-    @Column(nullable = false)
+    // 무급휴가면 null
     private LocalTime startTime;
 
-    // 아직 일하는 중이면 null
+    // 아직 일하는 중이거나 무급휴가면 null
     private LocalTime endTime;
+
+    @Column(nullable = false)
+    private boolean unpaidLeave;
 }
