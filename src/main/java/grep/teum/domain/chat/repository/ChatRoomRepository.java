@@ -3,7 +3,6 @@ package grep.teum.domain.chat.repository;
 import grep.teum.domain.chat.dto.ChatRoomUnreadCount;
 import grep.teum.domain.chat.entity.ChatRoom;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -15,37 +14,29 @@ import org.springframework.data.jpa.repository.Query;
 // 두 회원 id는 어느 순서로 넘겨도 된다. 작은 id를 앞 칸에 맞추는 일은 쿼리가 한다
 public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
 
-    // 둘이 동시에 첫 메시지를 보내도 unique 키 에러 없이 한 줄만 남는다
-    @Modifying
-    @Query(value = """
-            insert ignore into chat_room (low_member_id, high_member_id, created_at, updated_at)
-            values (least(:memberId, :otherMemberId), greatest(:memberId, :otherMemberId), :now, :now)""", nativeQuery = true)
-    void createIfAbsent(Long memberId, Long otherMemberId, LocalDateTime now);
-
+    // 다시 친구가 된 두 사람은 대화방이 여러 개일 수 있다. 가장 최근 방을 찾는다
     @Query("""
-            select r from ChatRoom r
+            select max(r.id) from ChatRoom r
             where r.lowMemberId = least(:memberId, :otherMemberId)
             and r.highMemberId = greatest(:memberId, :otherMemberId)""")
-    Optional<ChatRoom> findBetween(Long memberId, Long otherMemberId);
+    Optional<Long> findLatestIdBetween(Long memberId, Long otherMemberId);
+
+    @Query("select r.id from ChatRoom r where r.friendshipId = :friendshipId")
+    Optional<Long> findIdByFriendshipId(Long friendshipId);
 
     // 메시지를 저장할 때까지 상대가 나가면서 방을 지우지 못하게 한다. 보내기끼리는 서로 기다리지 않는다
     @Lock(LockModeType.PESSIMISTIC_READ)
-    @Query("""
-            select r from ChatRoom r
-            where r.lowMemberId = least(:memberId, :otherMemberId)
-            and r.highMemberId = greatest(:memberId, :otherMemberId)""")
-    Optional<ChatRoom> findBetweenForShare(Long memberId, Long otherMemberId);
+    @Query("select r from ChatRoom r where r.id = :id")
+    Optional<ChatRoom> findByIdForShare(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            select r from ChatRoom r
-            where r.lowMemberId = least(:memberId, :otherMemberId)
-            and r.highMemberId = greatest(:memberId, :otherMemberId)""")
-    Optional<ChatRoom> findBetweenForUpdate(Long memberId, Long otherMemberId);
+    @Query("select r from ChatRoom r where r.id = :id")
+    Optional<ChatRoom> findByIdForUpdate(Long id);
 
     // 최근에 메시지가 오간 방이 먼저 온다. 나간 뒤 새 메시지가 없는 방은 빠진다
     @Query("""
             select new grep.teum.domain.chat.dto.ChatRoomUnreadCount(
+                r.id, r.friendshipId,
                 case when r.lowMemberId = :memberId then r.highMemberId else r.lowMemberId end,
                 (select count(m) from ChatRoomMessage m
                  where m.chatRoom = r and m.senderId <> :memberId

@@ -14,11 +14,11 @@ import grep.teum.domain.member.service.MemberService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -43,37 +43,51 @@ public class ChatRoomService {
         List<ChatRoomUnreadCount> rooms = chatRoomRepository.findUnreadCounts(memberId);
         Map<Long, String> nicknames = memberService.findNicknames(
                 rooms.stream().map(ChatRoomUnreadCount::memberId).toList());
+        Set<Long> friendshipIds = friendService.findFriendshipIds(memberId);
         return rooms.stream()
-                .map(room -> new ChatRoomResponse(room.memberId(), nicknames.get(room.memberId()), room.unreadCount()))
+                .map(room -> {
+                    String nickname = nicknames.get(room.memberId());
+                    boolean active = nickname != null && friendshipIds.contains(room.friendshipId());
+                    return new ChatRoomResponse(room.roomId(), room.memberId(), nickname, room.unreadCount(), active);
+                })
                 .toList();
     }
 
-    // 그 방에 실제로 있는 메시지까지만 읽은 것으로 저장한다. 없는 큰 번호를 저장하면 앞으로 올 메시지도 읽은 것이 된다
     @Transactional
     public void markAsRead(Long memberId, Long friendId, Long messageId) {
         chatRoomRepository
-                .findBetween(memberId, friendId)
-                .ifPresent(room -> chatRoomMessageRepository
-                        .findLastIdUpTo(room.getId(), messageId)
-                        .ifPresent(lastId -> chatRoomRepository.updateLastRead(room.getId(), memberId, lastId)));
+                .findLatestIdBetween(memberId, friendId)
+                .ifPresent(roomId -> updateLastRead(roomId, memberId, messageId));
+    }
+
+    // 그 방에 실제로 있는 메시지까지만 읽은 것으로 저장한다. 없는 큰 번호를 저장하면 앞으로 올 메시지도 읽은 것이 된다
+    private void updateLastRead(Long roomId, Long memberId, Long messageId) {
+        chatRoomMessageRepository
+                .findLastIdUpTo(roomId, messageId)
+                .ifPresent(lastId -> chatRoomRepository.updateLastRead(roomId, memberId, lastId));
+    }
+
+    // READ_COMMITTED: 잠금을 기다리는 동안 상대가 보낸 메시지도 마지막 메시지로 보여야 한다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveRoom(Long memberId, Long friendId) {
+        chatRoomRepository
+                .findLatestIdBetween(memberId, friendId)
+                .flatMap(chatRoomRepository::findByIdForUpdate)
+                .ifPresent(room -> leave(room, memberId));
     }
 
     // 상대의 목록과 대화는 그대로 둔다. 두 사람 모두에게 남은 메시지가 없을 때만 방을 지운다.
     // 탈퇴한 상대는 나간 것으로 본다 (POL-CHAT-24)
-    // READ_COMMITTED: 잠금을 기다리는 동안 상대가 보낸 메시지도 마지막 메시지로 보여야 한다
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void leaveRoom(Long memberId, Long friendId) {
-        chatRoomRepository.findBetweenForUpdate(memberId, friendId).ifPresent(room -> {
-            Long lastMessageId = chatRoomMessageRepository
-                    .findLastIdUpTo(room.getId(), Long.MAX_VALUE)
-                    .orElse(0L);
-            room.leave(memberId, lastMessageId);
-            if (room.isLeftByBoth(lastMessageId)
-                    || memberService.findWithdrawnIds().contains(friendId)) {
-                chatRoomMessageRepository.deleteAllByChatRoomIds(List.of(room.getId()));
-                chatRoomRepository.delete(room);
-            }
-        });
+    private void leave(ChatRoom room, Long memberId) {
+        Long lastMessageId = chatRoomMessageRepository
+                .findLastIdUpTo(room.getId(), Long.MAX_VALUE)
+                .orElse(0L);
+        room.leave(memberId, lastMessageId);
+        if (room.isLeftByBoth(lastMessageId)
+                || memberService.findWithdrawnIds().contains(room.getOtherMemberId(memberId))) {
+            chatRoomMessageRepository.deleteAllByChatRoomIds(List.of(room.getId()));
+            chatRoomRepository.delete(room);
+        }
     }
 
     // 상대가 보낸 메시지는 남긴다. 상대에게도 볼 메시지가 없는 방은 통째로 지운다 (POL-CHAT-26)
@@ -89,16 +103,19 @@ public class ChatRoomService {
 
     // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
     public CursorResponse<ChatRoomMessageResponse> getMessages(Long memberId, Long friendId, Long cursor) {
-        Optional<ChatRoom> chatRoom = chatRoomRepository.findBetween(memberId, friendId);
-        if (chatRoom.isEmpty()) return CursorResponse.empty();
+        return chatRoomRepository
+                .findLatestIdBetween(memberId, friendId)
+                .map(roomId -> getRoomMessages(memberId, roomId, cursor))
+                .orElseGet(CursorResponse::empty);
+    }
 
+    private CursorResponse<ChatRoomMessageResponse> getRoomMessages(Long memberId, Long roomId, Long cursor) {
+        ChatRoom room = getRoom(memberId, roomId);
+        Long friendId = room.getOtherMemberId(memberId);
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
         List<ChatRoomMessage> found =
                 chatRoomMessageRepository.findAllByChatRoomIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
-                        chatRoom.get().getId(),
-                        chatRoom.get().getLeftMessageId(memberId),
-                        beforeId,
-                        Limit.of(PAGE_SIZE + 1));
+                        roomId, room.getLeftMessageId(memberId), beforeId, Limit.of(PAGE_SIZE + 1));
         if (found.isEmpty()) return CursorResponse.empty();
 
         List<ChatRoomMessage> messages =
@@ -117,35 +134,45 @@ public class ChatRoomService {
     // READ_COMMITTED: 상대가 동시에 먼저 만든 대화방도 다시 조회할 때 보여야 한다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatRoomMessageResponse createMessage(Long memberId, Long friendId, ChatMessageRequest request) {
-        validateReceiver(memberId, friendId);
+        // 탈퇴한 회원도 친구 줄은 남아 있어서, 친구인지 본 뒤 탈퇴했는지도 확인한다
+        Long friendshipId = friendService
+                .findFriendshipId(memberId, friendId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FRIEND_EXCEPTION));
+        memberService.getMember(friendId);
         String nickname = memberService.getMember(memberId).getNickname();
-        ChatRoom chatRoom = getOrCreateChatRoom(memberId, friendId);
+        ChatRoom chatRoom = getOrCreateChatRoom(friendshipId, memberId, friendId);
         String maskedContent = profanityChecker.maskProfanity(request.getContent());
         ChatRoomMessage message =
                 chatRoomMessageRepository.save(new ChatRoomMessage(chatRoom, memberId, maskedContent));
         return toResponse(message, friendId, nickname);
     }
 
-    // 탈퇴한 회원도 친구 줄은 남아 있어서, 친구인지 본 뒤 탈퇴했는지도 확인한다
-    private void validateReceiver(Long memberId, Long friendId) {
-        if (!friendService.existsFriendBetween(memberId, friendId)) {
-            throw new BusinessException(ErrorCode.NOT_FRIEND_EXCEPTION);
-        }
-        memberService.getMember(friendId);
+    // 남의 대화방이 있는지 알려 주지 않으려고 없는 방과 똑같이 답한다
+    private ChatRoom getRoom(Long memberId, Long roomId) {
+        return chatRoomRepository
+                .findById(roomId)
+                .filter(room -> room.hasMember(memberId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.CHAT_ROOM_NOT_FOUND_EXCEPTION));
     }
 
-    private ChatRoom getOrCreateChatRoom(Long memberId, Long friendId) {
-        return chatRoomRepository.findBetweenForShare(memberId, friendId).orElseGet(() -> {
-            // 대화방이 지워진 직후 두 사람이 함께 만들면 교착이 생겨서 한 명씩 만들게 한다 (#429)
-            friendService.lockFriendBetween(memberId, friendId);
-            chatRoomRepository.createIfAbsent(memberId, friendId, LocalDateTime.now());
-            return chatRoomRepository.findBetweenForShare(memberId, friendId).orElseThrow();
+    private ChatRoom getOrCreateChatRoom(Long friendshipId, Long memberId, Long friendId) {
+        return findRoomForShare(friendshipId).orElseGet(() -> {
+            // 두 사람이 함께 만들면 교착이 생겨서 한 명씩 만들게 한다 (#429). 기다리는 동안 상대가 만들었을 수 있어서 다시 찾는다
+            Long lockedId = friendService.lockFriendBetween(memberId, friendId);
+            return findRoomForShare(lockedId)
+                    .orElseGet(() -> chatRoomRepository.save(new ChatRoom(lockedId, memberId, friendId)));
         });
+    }
+
+    // 번호를 먼저 찾고 잠근다. 나가기와 같은 순서로 잠가야 서로 기다리는 교착이 생기지 않는다
+    private Optional<ChatRoom> findRoomForShare(Long friendshipId) {
+        return chatRoomRepository.findIdByFriendshipId(friendshipId).flatMap(chatRoomRepository::findByIdForShare);
     }
 
     private ChatRoomMessageResponse toResponse(ChatRoomMessage message, Long receiverId, String nickname) {
         return new ChatRoomMessageResponse(
                 message.getId(),
+                message.getChatRoom().getId(),
                 message.getSenderId(),
                 receiverId,
                 nickname,

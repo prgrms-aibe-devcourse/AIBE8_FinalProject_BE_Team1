@@ -15,11 +15,11 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
-        uniqueConstraints =
-                @UniqueConstraint(
-                        name = "uk_chat_room_low_high",
-                        columnNames = {"low_member_id", "high_member_id"}),
-        indexes = @Index(name = "idx_chat_room_high", columnList = "high_member_id"))
+        uniqueConstraints = @UniqueConstraint(name = "uk_chat_room_friendship", columnNames = "friendship_id"),
+        indexes = {
+            @Index(name = "idx_chat_room_low_high", columnList = "low_member_id, high_member_id"),
+            @Index(name = "idx_chat_room_high", columnList = "high_member_id")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ChatRoom extends BaseEntity {
@@ -45,6 +45,28 @@ public class ChatRoom extends BaseEntity {
 
     @Column(name = "high_left_message_id", nullable = false)
     private Long highLeftMessageId;
+
+    // 대화방을 만들 때의 friend.id. 다시 친구가 되면 번호가 바뀌어서 새 대화방을 만든다
+    @Column(name = "friendship_id")
+    private Long friendshipId;
+
+    public ChatRoom(Long friendshipId, Long memberId, Long otherMemberId) {
+        this.friendshipId = friendshipId;
+        this.lowMemberId = Math.min(memberId, otherMemberId);
+        this.highMemberId = Math.max(memberId, otherMemberId);
+        this.lowLastReadMessageId = 0L;
+        this.highLastReadMessageId = 0L;
+        this.lowLeftMessageId = 0L;
+        this.highLeftMessageId = 0L;
+    }
+
+    public boolean hasMember(Long memberId) {
+        return memberId.equals(lowMemberId) || memberId.equals(highMemberId);
+    }
+
+    public Long getOtherMemberId(Long memberId) {
+        return memberId.equals(lowMemberId) ? highMemberId : lowMemberId;
+    }
 
     // 보이지 않게 된 메시지를 안 읽은 것으로 세지 않도록 읽은 위치도 함께 옮긴다
     public void leave(Long memberId, Long lastMessageId) {
