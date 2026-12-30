@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import grep.teum.domain.chat.mapper.ChatMessageMapper;
 import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.member.dto.MembersClearedEvent;
 import grep.teum.domain.member.entity.Member;
@@ -632,6 +633,49 @@ class ChatRoomControllerTest {
         // then
         assertThat(statuses).containsExactly(201, 201);
         assertThat(countRooms()).isEqualTo(2);
+    }
+
+    @Test
+    void 대화방_목록에_방마다_마지막_메시지와_보낸_시각이_온다() throws Exception {
+        // given
+        friendService.createFriend(me.getId(), stranger.getFriendCode());
+        sendMessage(friend, me, "처음");
+        sendMessage(me, friend, "마지막");
+        sendMessage(stranger, me, "다른 방");
+
+        // when & then
+        getRooms(me)
+                .andExpect(jsonPath("$[0].lastMessage.content").value("다른 방"))
+                .andExpect(jsonPath("$[1].lastMessage.content").value("마지막"))
+                .andExpect(jsonPath("$[1].lastMessage.senderId").value(me.getId()))
+                .andExpect(jsonPath("$[1].lastMessage.nickname").value("일대일나"))
+                .andExpect(jsonPath("$[1].lastMessage.createdAt").isNotEmpty());
+    }
+
+    @Test
+    void 가려진_마지막_메시지는_내용_대신_안내가_온다() throws Exception {
+        // given
+        long messageId = sendAndGetId(friend, me, "가려질 메시지");
+        jdbcTemplate.update("UPDATE chat_room_message SET hidden = true WHERE id = ?", messageId);
+
+        // when & then
+        getRooms(me)
+                .andExpect(jsonPath("$[0].lastMessage.hidden").value(true))
+                .andExpect(jsonPath("$[0].lastMessage.content").value(ChatMessageMapper.HIDDEN_CONTENT));
+    }
+
+    @Test
+    void 나간_대화방은_새_메시지가_와야_목록에_나오고_그_메시지가_온다() throws Exception {
+        // given
+        sendMessage(friend, me, "나가기 전");
+        leaveRoom(me, friend);
+        getRooms(me).andExpect(jsonPath("$.length()").value(0));
+
+        // when
+        sendMessage(friend, me, "나간 뒤");
+
+        // then
+        getRooms(me).andExpect(jsonPath("$[0].lastMessage.content").value("나간 뒤"));
     }
 
     @Test
