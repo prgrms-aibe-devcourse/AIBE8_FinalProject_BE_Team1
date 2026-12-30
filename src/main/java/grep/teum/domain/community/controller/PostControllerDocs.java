@@ -36,7 +36,7 @@ public interface PostControllerDocs {
     @Operation(
             summary = "자유게시판 글 쓰기",
             description =
-                    "제목 100자, 내용 5000자까지다. sourceUrl은 선택이다. imageIds에는 사진 올리기 API가 준 번호를 보일 순서대로 5개까지 넣는다. 제목이나 내용에 욕설이 있으면 400 PROFANITY_EXCEPTION을 준다")
+                    "제목 100자, 내용 5000자까지다. sourceUrl은 선택이다. imageIds에는 사진 올리기 API가 준 번호를 보일 순서대로 5개까지 넣는다. 제목이나 내용에 욕설이 있으면 400 PROFANITY_EXCEPTION, 글쓰기가 정지된 회원이면 403 WRITING_SUSPENDED_EXCEPTION과 errors.suspendedUntil을 준다")
     ResponseEntity<PostResponse> createPost(LoginMember loginMember, PostRequest request);
 
     @Operation(

@@ -20,7 +20,7 @@ public class JobPostingCleanupScheduler {
 
     private final JobPostingService jobPostingService;
 
-    @Scheduled(cron = "0 0 4 * * *")
+    @Scheduled(cron = "0 0 10 * * *")
     public void deleteExpiredPostings() {
         LocalDateTime cutoff = LocalDateTime.now(SEOUL);
         int deleted = jobPostingService.deleteExpiredPostings(cutoff);

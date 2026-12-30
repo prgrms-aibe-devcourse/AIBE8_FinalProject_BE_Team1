@@ -16,8 +16,8 @@ public class HnItemCleanupScheduler {
 
     private final HnItemService hnItemService;
 
-    // 회원 정리와 같은 새벽 4시 (서버 시간)
-    @Scheduled(cron = "0 0 4 * * *")
+    // 회원 정리와 같은 오전 10시 (서버 시간)
+    @Scheduled(cron = "0 0 10 * * *")
     public void deleteHiddenItems() {
         int count = hnItemService.deleteHiddenItems();
         log.info("화면에서 빠진 Hacker News 글 {}개를 지웠다", count);

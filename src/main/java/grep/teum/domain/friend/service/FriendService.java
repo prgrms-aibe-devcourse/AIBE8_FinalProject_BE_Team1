@@ -3,6 +3,7 @@ package grep.teum.domain.friend.service;
 import grep.teum.domain.block.service.MemberBlockService;
 import grep.teum.domain.friend.dto.response.FriendProfileResponse;
 import grep.teum.domain.friend.dto.response.FriendResponse;
+import grep.teum.domain.friend.entity.Friend;
 import grep.teum.domain.friend.repository.FriendRepository;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.service.MemberService;
@@ -11,6 +12,9 @@ import grep.teum.global.exception.ErrorCode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +76,26 @@ public class FriendService {
     // 친구끼리만 하는 기능(게임·채팅)이 쓴다. 탈퇴한 회원의 친구 줄도 남아 있으므로 상대가 탈퇴했는지는 따로 확인한다
     public boolean existsFriendBetween(Long memberId, Long otherMemberId) {
         return friendRepository.existsBetween(memberId, otherMemberId);
+    }
+
+    // 친구 줄의 번호. 친구를 끊었다가 다시 친구가 되면 새 번호가 된다
+    public Optional<Long> findFriendshipId(Long memberId, Long otherMemberId) {
+        return friendRepository.findIdBetween(memberId, otherMemberId);
+    }
+
+    public Set<Long> findFriendshipIds(Long memberId) {
+        return friendRepository.findAllByMemberId(memberId).stream()
+                .map(Friend::getId)
+                .collect(Collectors.toSet());
+    }
+
+    // 두 친구가 동시에 같은 일을 하지 않게 한다. 먼저 잠근 쪽의 트랜잭션이 끝날 때까지 기다린다
+    @Transactional
+    public Long lockFriendBetween(Long memberId, Long otherMemberId) {
+        return friendRepository
+                .findBetweenForUpdate(memberId, otherMemberId)
+                .map(Friend::getId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FRIEND_EXCEPTION));
     }
 
     // 한 쌍에 한 줄이라 한 명이 지우면 양쪽 목록에서 사라진다

@@ -36,9 +36,16 @@ public class ChatRoomMessage extends BaseEntity {
     @Column(nullable = false, length = 300)
     private String content;
 
+    @Column(nullable = false)
+    private boolean hidden;
+
     public ChatRoomMessage(ChatRoom chatRoom, Long senderId, String content) {
         this.chatRoom = chatRoom;
         this.senderId = senderId;
         this.content = content;
+    }
+
+    public void changeHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }

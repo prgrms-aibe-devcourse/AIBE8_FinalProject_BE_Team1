@@ -8,6 +8,7 @@ import grep.teum.domain.member.service.MemberService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -59,6 +60,14 @@ public class PostImageService {
         return postImageRepository.findAllByPostIdOrderBySortOrder(postId).stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    // 사진이 없는 글은 결과에 나오지 않는다
+    @Transactional(readOnly = true)
+    public Map<Long, List<PostImageResponse>> getImagesByPostIds(Collection<Long> postIds) {
+        return postImageRepository.findAllByPostIdInOrderBySortOrder(postIds).stream()
+                .collect(Collectors.groupingBy(
+                        PostImage::getPostId, Collectors.mapping(this::toResponse, Collectors.toList())));
     }
 
     // 글의 사진을 imageIds와 같게 맞춘다. 빠진 사진은 글에서 떼고, 파일은 매일 도는 정리가 지운다

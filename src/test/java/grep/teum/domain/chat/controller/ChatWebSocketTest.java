@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import grep.teum.domain.chat.service.ChatMessageService;
 import grep.teum.global.security.JwtProvider;
 import java.net.URI;
 import java.util.ArrayList;
@@ -44,6 +45,9 @@ class ChatWebSocketTest {
     private JwtProvider jwtProvider;
 
     @Autowired
+    private ChatMessageService chatMessageService;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Value("${local.server.port}")
@@ -61,6 +65,7 @@ class ChatWebSocketTest {
         }
         jdbcTemplate.update("DELETE FROM chat_message WHERE member_id = ?", MEMBER_ID);
         jdbcTemplate.update("DELETE FROM chat_nickname WHERE member_id = ?", MEMBER_ID);
+        jdbcTemplate.update("DELETE FROM chat_sanction WHERE member_id = ?", MEMBER_ID);
     }
 
     @Test
@@ -102,6 +107,23 @@ class ChatWebSocketTest {
 
         // then
         assertThat(received.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void 가려진_메시지는_보고_있던_사람에게도_전달된다() throws Exception {
+        // given
+        BlockingQueue<String> received = connect(allowedOrigin);
+        sendMessage("가릴 메시지").andExpect(status().isCreated());
+        Integer id = JsonPath.read(received.poll(3, TimeUnit.SECONDS), "$.id");
+
+        // when
+        chatMessageService.changeHidden(id.longValue(), true);
+
+        // then
+        assertThat(JsonPath.<Map<String, Object>>read(received.poll(3, TimeUnit.SECONDS), "$"))
+                .containsEntry("id", id)
+                .containsEntry("hidden", true)
+                .containsEntry("content", "가려진 메시지입니다");
     }
 
     @Test

@@ -19,7 +19,7 @@ public class DisabledSourceCleanupScheduler {
 
     private final SourceService sourceService;
 
-    @Scheduled(cron = "0 0 4 * * *")
+    @Scheduled(cron = "0 0 10 * * *")
     public void deleteDisabledTechBlogs() {
         LocalDateTime cutoff = LocalDateTime.now(SEOUL).minus(RETENTION);
         int deleted = sourceService.deleteTechBlogsDisabledBefore(cutoff);
