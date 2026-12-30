@@ -2,10 +2,12 @@ package grep.teum.domain.chat.repository;
 
 import grep.teum.domain.chat.dto.ChatRoomUnreadCount;
 import grep.teum.domain.chat.entity.ChatRoom;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -25,7 +27,22 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
             and r.highMemberId = greatest(:memberId, :otherMemberId)""")
     Optional<ChatRoom> findBetween(Long memberId, Long otherMemberId);
 
-    // 최근에 메시지가 오간 방이 먼저 온다
+    // 메시지를 저장할 때까지 상대가 나가면서 방을 지우지 못하게 한다. 보내기끼리는 서로 기다리지 않는다
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("""
+            select r from ChatRoom r
+            where r.lowMemberId = least(:memberId, :otherMemberId)
+            and r.highMemberId = greatest(:memberId, :otherMemberId)""")
+    Optional<ChatRoom> findBetweenForShare(Long memberId, Long otherMemberId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select r from ChatRoom r
+            where r.lowMemberId = least(:memberId, :otherMemberId)
+            and r.highMemberId = greatest(:memberId, :otherMemberId)""")
+    Optional<ChatRoom> findBetweenForUpdate(Long memberId, Long otherMemberId);
+
+    // 최근에 메시지가 오간 방이 먼저 온다. 나간 뒤 새 메시지가 없는 방은 빠진다
     @Query("""
             select new grep.teum.domain.chat.dto.ChatRoomUnreadCount(
                 case when r.lowMemberId = :memberId then r.highMemberId else r.lowMemberId end,
@@ -34,7 +51,11 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
                  and m.id > case when r.lowMemberId = :memberId
                             then r.lowLastReadMessageId else r.highLastReadMessageId end))
             from ChatRoom r
-            where r.lowMemberId = :memberId or r.highMemberId = :memberId
+            where (r.lowMemberId = :memberId or r.highMemberId = :memberId)
+            and exists (select 1 from ChatRoomMessage m
+                        where m.chatRoom = r
+                        and m.id > case when r.lowMemberId = :memberId
+                                   then r.lowLeftMessageId else r.highLeftMessageId end)
             order by (select max(m.id) from ChatRoomMessage m where m.chatRoom = r) desc""")
     List<ChatRoomUnreadCount> findUnreadCounts(Long memberId);
 

@@ -39,4 +39,29 @@ public class ChatRoom extends BaseEntity {
 
     @Column(name = "high_last_read_message_id", nullable = false)
     private Long highLastReadMessageId;
+
+    @Column(name = "low_left_message_id", nullable = false)
+    private Long lowLeftMessageId;
+
+    @Column(name = "high_left_message_id", nullable = false)
+    private Long highLeftMessageId;
+
+    // 보이지 않게 된 메시지를 안 읽은 것으로 세지 않도록 읽은 위치도 함께 옮긴다
+    public void leave(Long memberId, Long lastMessageId) {
+        if (memberId.equals(lowMemberId)) {
+            lowLeftMessageId = lastMessageId;
+            lowLastReadMessageId = lastMessageId;
+        } else {
+            highLeftMessageId = lastMessageId;
+            highLastReadMessageId = lastMessageId;
+        }
+    }
+
+    public Long getLeftMessageId(Long memberId) {
+        return memberId.equals(lowMemberId) ? lowLeftMessageId : highLeftMessageId;
+    }
+
+    public boolean isLeftByBoth(Long lastMessageId) {
+        return lowLeftMessageId >= lastMessageId && highLeftMessageId >= lastMessageId;
+    }
 }

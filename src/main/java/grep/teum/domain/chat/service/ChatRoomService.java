@@ -57,14 +57,34 @@ public class ChatRoomService {
                         .ifPresent(lastId -> chatRoomRepository.updateLastRead(room.getId(), memberId, lastId)));
     }
 
+    // 상대의 목록과 대화는 그대로 둔다. 두 사람 모두에게 남은 메시지가 없을 때만 방을 지운다
+    // READ_COMMITTED: 잠금을 기다리는 동안 상대가 보낸 메시지도 마지막 메시지로 보여야 한다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leaveRoom(Long memberId, Long friendId) {
+        chatRoomRepository.findBetweenForUpdate(memberId, friendId).ifPresent(room -> {
+            Long lastMessageId = chatRoomMessageRepository
+                    .findLastIdUpTo(room.getId(), Long.MAX_VALUE)
+                    .orElse(0L);
+            room.leave(memberId, lastMessageId);
+            if (room.isLeftByBoth(lastMessageId)) {
+                chatRoomMessageRepository.deleteAllByChatRoomId(room.getId());
+                chatRoomRepository.delete(room);
+            }
+        });
+    }
+
     // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
     public CursorResponse<ChatRoomMessageResponse> getMessages(Long memberId, Long friendId, Long cursor) {
         Optional<ChatRoom> chatRoom = chatRoomRepository.findBetween(memberId, friendId);
         if (chatRoom.isEmpty()) return CursorResponse.empty();
 
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
-        List<ChatRoomMessage> found = chatRoomMessageRepository.findAllByChatRoomIdAndIdLessThanOrderByIdDesc(
-                chatRoom.get().getId(), beforeId, Limit.of(PAGE_SIZE + 1));
+        List<ChatRoomMessage> found =
+                chatRoomMessageRepository.findAllByChatRoomIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
+                        chatRoom.get().getId(),
+                        chatRoom.get().getLeftMessageId(memberId),
+                        beforeId,
+                        Limit.of(PAGE_SIZE + 1));
         if (found.isEmpty()) return CursorResponse.empty();
 
         List<ChatRoomMessage> messages =
@@ -101,9 +121,9 @@ public class ChatRoomService {
     }
 
     private ChatRoom getOrCreateChatRoom(Long memberId, Long friendId) {
-        return chatRoomRepository.findBetween(memberId, friendId).orElseGet(() -> {
+        return chatRoomRepository.findBetweenForShare(memberId, friendId).orElseGet(() -> {
             chatRoomRepository.createIfAbsent(memberId, friendId, LocalDateTime.now());
-            return chatRoomRepository.findBetween(memberId, friendId).orElseThrow();
+            return chatRoomRepository.findBetweenForShare(memberId, friendId).orElseThrow();
         });
     }
 
