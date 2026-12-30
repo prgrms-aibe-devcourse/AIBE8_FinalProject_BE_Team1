@@ -110,6 +110,9 @@ public enum ErrorCode {
     CHAT_SUSPENDED_EXCEPTION(HttpStatus.FORBIDDEN, "채팅이 금지된 동안에는 메시지를 보낼 수 없습니다."),
     CHAT_ROOM_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "대화방을 찾을 수 없습니다."),
 
+    // 월급 현황 (현정)
+    WORK_RECORD_FUTURE_DATE_EXCEPTION(HttpStatus.BAD_REQUEST, "앞으로 올 날짜는 기록할 수 없습니다."),
+
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
     KEYWORD_TERM_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "단어나 별칭 하나가 키워드 두 개를 가리킵니다."),
