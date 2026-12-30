@@ -86,6 +86,10 @@ public class KeywordService {
         }
     }
 
+    public List<Keyword> findKeywords(List<Long> keywordIds) {
+        return keywordRepository.findAllById(keywordIds);
+    }
+
     public KeywordMatcher getMatcherOf(Long keywordId) {
         Keyword keyword = keywordRepository
                 .findById(keywordId)

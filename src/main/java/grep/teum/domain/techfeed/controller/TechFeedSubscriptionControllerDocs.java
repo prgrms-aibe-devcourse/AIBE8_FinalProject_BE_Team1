@@ -16,10 +16,16 @@ import org.springframework.http.ResponseEntity;
  */
 public interface TechFeedSubscriptionControllerDocs {
 
-    @Operation(summary = "테크 피드 구독 목록", description = "구독 한도(10)와 구독한 키워드를 구독한 순서대로")
+    @Operation(
+            summary = "테크 피드 구독 목록",
+            description = "구독 한도(10)와 구독한 키워드를 구독한 순서대로. 회원이 직접 써서 등록된 단어는 userAdded가 true이다")
     ResponseEntity<MyTechFeedSubscriptionsResponse> getMySubscriptions(LoginMember loginMember);
 
-    @Operation(summary = "테크 피드 키워드 구독", description = "키워드 파일의 단어만. 새로 구독하면 201, 이미 구독했으면 200. 뉴스 구독과 따로 10개")
+    @Operation(
+            summary = "테크 피드 키워드 구독",
+            description = "새로 구독하면 201, 이미 구독했으면 200. 뉴스 구독과 따로 10개. 키워드 파일에 없는 단어는 새로 등록해 구독한다. "
+                    + "새 단어가 공백을 빼고 2~20자가 아니면 400 KEYWORD_LENGTH_INVALID_EXCEPTION, "
+                    + "특수문자나 숫자만으로 됐으면 400 KEYWORD_LETTER_REQUIRED_EXCEPTION")
     ResponseEntity<TechFeedSubscribeResponse> subscribe(LoginMember loginMember, TechFeedSubscribeRequest request);
 
     @Operation(summary = "테크 피드 구독 해제", description = "구독하지 않은 키워드여도 204")
