@@ -562,7 +562,7 @@ class ChatRoomControllerTest {
     }
 
     @Test
-    void 다시_친구가_되면_새_대화방에서_시작하고_옛_대화방은_목록에_남는다() throws Exception {
+    void 다시_친구가_되면_새_대화방에서_시작하고_옛_대화방은_읽기만_할_수_있다() throws Exception {
         // given
         sendMessage(friend, me, "옛 대화");
         reconnectFriend();
@@ -576,9 +576,40 @@ class ChatRoomControllerTest {
                 .andExpect(jsonPath("$[0].active").value(true))
                 .andExpect(jsonPath("$[1].active").value(false))
                 .andExpect(jsonPath("$[1].memberId").value(friend.getId()));
-        getMessages(me, friend, null)
+        getRoomMessages(me, getRoomId(me, 0))
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].content").value("새 대화"));
+        getRoomMessages(me, getRoomId(me, 1))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].content").value("옛 대화"));
+    }
+
+    @Test
+    void 한_대화방을_읽거나_나가도_같은_상대의_다른_대화방은_그대로다() throws Exception {
+        // given
+        sendMessage(friend, me, "옛 대화");
+        reconnectFriend();
+        long newMessageId = sendAndGetId(friend, me, "새 대화");
+        long newRoomId = getRoomId(me, 0);
+        long oldRoomId = getRoomId(me, 1);
+
+        // when
+        performAs(me, put("/api/chat/rooms/{roomId}/read", newRoomId), "{\"messageId\":" + newMessageId + "}")
+                .andExpect(status().isNoContent());
+
+        // then
+        getRooms(me)
+                .andExpect(jsonPath("$[0].unreadCount").value(0))
+                .andExpect(jsonPath("$[1].unreadCount").value(1));
+
+        // when
+        performAs(me, delete("/api/chat/rooms/{roomId}", oldRoomId), "").andExpect(status().isNoContent());
+
+        // then
+        getRooms(me)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].roomId").value(newRoomId));
+        getRooms(friend).andExpect(jsonPath("$.length()").value(2));
     }
 
     @Test
@@ -603,9 +634,42 @@ class ChatRoomControllerTest {
         assertThat(countRooms()).isEqualTo(2);
     }
 
+    @Test
+    void 내가_없는_대화방은_조회와_읽음과_나가기가_모두_404() throws Exception {
+        // given
+        sendMessage(friend, me, "둘만의 대화");
+        long roomId = getRoomId(me, 0);
+
+        // when & then
+        getRoomMessages(stranger, roomId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CHAT_ROOM_NOT_FOUND_EXCEPTION"));
+        performAs(stranger, put("/api/chat/rooms/{roomId}/read", roomId), "{\"messageId\":1}")
+                .andExpect(status().isNotFound());
+        performAs(stranger, delete("/api/chat/rooms/{roomId}", roomId), "").andExpect(status().isNotFound());
+        getRoomMessages(me, roomId).andExpect(jsonPath("$.items.length()").value(1));
+    }
+
     private void reconnectFriend() {
         friendService.deleteFriend(me.getId(), friend.getId());
         friendService.createFriend(me.getId(), friend.getFriendCode());
+    }
+
+    private long getRoomId(Member reader, int index) throws Exception {
+        String response = getRooms(reader).andReturn().getResponse().getContentAsString();
+        return JsonPath.<Number>read(response, "$[" + index + "].roomId").longValue();
+    }
+
+    private ResultActions getRoomMessages(Member reader, long roomId) throws Exception {
+        return performAs(reader, get("/api/chat/rooms/{roomId}/messages", roomId), "");
+    }
+
+    private ResultActions performAs(Member member, MockHttpServletRequestBuilder request, String body)
+            throws Exception {
+        String accessToken = jwtProvider.createAccessToken(member.getId(), "USER");
+        return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private void withdraw(Member member) {

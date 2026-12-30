@@ -39,6 +39,35 @@ public class ChatRoomController implements ChatRoomControllerDocs {
     }
 
     @Override
+    @GetMapping("/rooms/{roomId}/messages")
+    public ResponseEntity<CursorResponse<ChatRoomMessageResponse>> getRoomMessages(
+            @AuthenticationPrincipal LoginMember loginMember,
+            @PathVariable Long roomId,
+            @RequestParam(required = false) Long cursor) {
+        CursorResponse<ChatRoomMessageResponse> response =
+                chatRoomService.getRoomMessages(loginMember.memberId(), roomId, cursor);
+        return ResponseEntity.ok(response);
+    }
+
+    @Override
+    @PutMapping("/rooms/{roomId}/read")
+    public ResponseEntity<Void> markRoomAsRead(
+            @AuthenticationPrincipal LoginMember loginMember,
+            @PathVariable Long roomId,
+            @Valid @RequestBody ChatReadRequest request) {
+        chatRoomService.markRoomAsRead(loginMember.memberId(), roomId, request.getMessageId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @DeleteMapping("/rooms/{roomId}")
+    public ResponseEntity<Void> leaveRoomById(
+            @AuthenticationPrincipal LoginMember loginMember, @PathVariable Long roomId) {
+        chatRoomService.leaveRoomById(loginMember.memberId(), roomId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
     @PutMapping("/friends/{memberId}/read")
     public ResponseEntity<Void> markAsRead(
             @AuthenticationPrincipal LoginMember loginMember,
