@@ -1,5 +1,6 @@
 package grep.teum.domain.report.entity;
 
+import grep.teum.domain.chat.entity.ChatMessage;
 import grep.teum.domain.community.entity.Comment;
 import grep.teum.domain.community.entity.Post;
 import grep.teum.domain.report.enums.ReportReason;
@@ -42,7 +43,7 @@ public class Report extends BaseEntity {
     @Column(nullable = false)
     private Long targetId;
 
-    // 댓글이면 null이다
+    // 댓글이나 채팅 메시지면 null이다
     @Column(length = 100)
     private String title;
 
@@ -94,6 +95,17 @@ public class Report extends BaseEntity {
                 comment.getId(),
                 null,
                 comment.getContent(),
+                reason);
+    }
+
+    public static Report ofChatMessage(Long reporterId, ChatMessage message, ReportReason reason) {
+        return new Report(
+                reporterId,
+                message.getMemberId(),
+                ReportTargetType.CHAT_MESSAGE,
+                message.getId(),
+                null,
+                message.getContent(),
                 reason);
     }
 

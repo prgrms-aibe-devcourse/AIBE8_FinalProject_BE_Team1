@@ -8,8 +8,8 @@ import grep.teum.domain.report.enums.SanctionType;
 import java.time.LocalDateTime;
 import java.util.List;
 
-// 같은 글이나 댓글에 들어온 신고를 하나로 묶은 것. title은 댓글이면 null이다
-// title과 content는 신고한 순간의 것이고, images는 지금 글에 붙어 있는 사진이다. nextSanction은 승인하면 작성자가 받을 제재다
+// 같은 글이나 댓글이나 채팅 메시지에 들어온 신고를 하나로 묶은 것. title은 글이 아니면 null이다
+// title과 content는 신고한 순간의 것이고, images는 지금 글에 붙어 있는 사진이다. nextSanction은 승인하면 작성자가 받을 제재고, 채팅 메시지면 null이다
 public record ReportResponse(
         Long reportId,
         ReportTargetType targetType,

@@ -1,8 +1,10 @@
 package grep.teum.domain.chat.controller;
 
+import grep.teum.domain.chat.dto.ChatMessageChangedEvent;
 import grep.teum.domain.chat.dto.response.ChatMessageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
@@ -25,6 +27,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         sessions.remove(session);
+    }
+
+    @TransactionalEventListener
+    public void handle(ChatMessageChangedEvent event) {
+        broadcast(event.message());
     }
 
     public void broadcast(ChatMessageResponse message) {

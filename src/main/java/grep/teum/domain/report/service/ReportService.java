@@ -1,5 +1,6 @@
 package grep.teum.domain.report.service;
 
+import grep.teum.domain.chat.service.ChatMessageService;
 import grep.teum.domain.community.dto.response.AuthorResponse;
 import grep.teum.domain.community.dto.response.PostImageResponse;
 import grep.teum.domain.community.service.AuthorService;
@@ -34,8 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReportService {
 
     private static final int PAGE_SIZE = 20;
-    // 처리하지 않은 신고가 이만큼 쌓이면 관리자가 보기 전에 가린다
-    private static final int HIDE_COUNT = 3;
 
     private final ReportRepository reportRepository;
     private final ReportMapper reportMapper;
@@ -45,6 +44,7 @@ public class ReportService {
     private final PostImageService postImageService;
     private final AuthorService authorService;
     private final MemberService memberService;
+    private final ChatMessageService chatMessageService;
 
     // 대상을 가장 먼저 잠근다. 다른 조회가 앞서면 기다리는 동안 커밋된 신고가 보이지 않아, 세 명이 신고해도 가려지지 않을 수 있다
     @Transactional
@@ -60,7 +60,7 @@ public class ReportService {
         reportRepository.save(report);
         long count = reportRepository.countByTargetTypeAndTargetIdAndStatus(
                 report.getTargetType(), report.getTargetId(), ReportStatus.PENDING);
-        if (count >= HIDE_COUNT) {
+        if (count >= report.getTargetType().getHideCount()) {
             changeHidden(report, true);
         }
     }
@@ -74,6 +74,11 @@ public class ReportService {
                 Report.ofComment(
                         memberId,
                         commentService.getReportableComment(memberId, request.getTargetId()),
+                        request.getReason());
+            case CHAT_MESSAGE ->
+                Report.ofChatMessage(
+                        memberId,
+                        chatMessageService.getReportableMessage(memberId, request.getTargetId()),
                         request.getReason());
         };
     }
@@ -116,7 +121,9 @@ public class ReportService {
                                     : List.of(),
                             reasons.stream().distinct().toList(),
                             reasons.size(),
-                            nextSanctions.get(report.getReportedMemberId()));
+                            report.getTargetType() == ReportTargetType.CHAT_MESSAGE
+                                    ? null
+                                    : nextSanctions.get(report.getReportedMemberId()));
                 })
                 .toList();
     }
@@ -136,16 +143,20 @@ public class ReportService {
         if (handledCount == 0) {
             throw new BusinessException(ErrorCode.REPORT_ALREADY_HANDLED_EXCEPTION);
         }
-        if (accepted) {
+        if (report.getTargetType() == ReportTargetType.CHAT_MESSAGE) {
+            // 채팅 제재는 게시판과 단계가 달라서 여기서 주지 않는다 (#436)
+            chatMessageService.deleteIfExpired(report.getTargetId());
+        } else if (accepted) {
             sanctionService.createSanction(report.getReportedMemberId(), reportId);
         }
     }
 
-    // 작성자가 이미 지운 글이나 댓글이면 아무 일도 하지 않는다
+    // 이미 지운 글이나 댓글이나 메시지면 아무 일도 하지 않는다
     private void changeHidden(Report report, boolean hidden) {
         switch (report.getTargetType()) {
             case POST -> postService.changeHidden(report.getTargetId(), hidden);
             case COMMENT -> commentService.changeHidden(report.getTargetId(), hidden);
+            case CHAT_MESSAGE -> chatMessageService.changeHidden(report.getTargetId(), hidden);
         }
     }
 

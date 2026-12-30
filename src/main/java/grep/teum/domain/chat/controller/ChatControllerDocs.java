@@ -12,7 +12,10 @@ import org.springframework.http.ResponseEntity;
 
 public interface ChatControllerDocs {
 
-    @Operation(summary = "익명 전체 채팅 메시지 목록", description = "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다")
+    @Operation(
+            summary = "익명 전체 채팅 메시지 목록",
+            description =
+                    "최신 메시지부터 50개씩 준다. 한 페이지 안에서는 오래된 메시지가 먼저 온다. hidden이 true면 신고로 가린 메시지라서 content에 안내 문구가 들어간다")
     @SecurityRequirements
     ResponseEntity<CursorResponse<ChatMessageResponse>> getMessages(
             @Parameter(description = "첫 페이지는 비운다. 이전 메시지는 응답의 nextCursor") Long cursor);
