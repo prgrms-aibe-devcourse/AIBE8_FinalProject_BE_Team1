@@ -6,6 +6,7 @@ import grep.teum.domain.chat.entity.ChatRoom;
 import grep.teum.domain.chat.entity.ChatRoomMessage;
 import grep.teum.domain.chat.repository.ChatRoomMessageRepository;
 import grep.teum.domain.chat.repository.ChatRoomRepository;
+import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.domain.friend.service.FriendService;
 import grep.teum.domain.member.service.MemberService;
 import grep.teum.global.exception.BusinessException;
@@ -32,6 +33,7 @@ public class ChatRoomService {
     private final ChatRoomMessageRepository chatRoomMessageRepository;
     private final FriendService friendService;
     private final MemberService memberService;
+    private final ProfanityChecker profanityChecker;
 
     // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
     public CursorResponse<ChatRoomMessageResponse> getMessages(Long memberId, Long friendId, Long cursor) {
@@ -62,8 +64,9 @@ public class ChatRoomService {
         validateReceiver(memberId, friendId);
         String nickname = memberService.getMember(memberId).getNickname();
         ChatRoom chatRoom = getOrCreateChatRoom(memberId, friendId);
+        String maskedContent = profanityChecker.maskProfanity(request.getContent());
         ChatRoomMessage message =
-                chatRoomMessageRepository.save(new ChatRoomMessage(chatRoom, memberId, request.getContent()));
+                chatRoomMessageRepository.save(new ChatRoomMessage(chatRoom, memberId, maskedContent));
         return toResponse(message, friendId, nickname);
     }
 

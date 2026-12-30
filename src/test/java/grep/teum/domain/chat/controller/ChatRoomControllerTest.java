@@ -89,6 +89,17 @@ class ChatRoomControllerTest {
     }
 
     @Test
+    void 욕설은_별표로_저장되어_응답과_친구의_조회에_똑같이_나온다() throws Exception {
+        // when
+        ResultActions sent = sendMessage(me, friend, "야 씨1발 뭐해");
+        ResultActions found = getMessages(friend, me, null);
+
+        // then
+        sent.andExpect(status().isCreated()).andExpect(jsonPath("$.content").value("야 *** 뭐해"));
+        found.andExpect(jsonPath("$.items[0].content").value("야 *** 뭐해"));
+    }
+
+    @Test
     void 로그인하지_않고_보내면_401() throws Exception {
         // when
         ResultActions result = mockMvc.perform(post(URL, friend.getId())
