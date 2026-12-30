@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import grep.teum.domain.friend.service.FriendService;
+import grep.teum.domain.member.dto.MembersClearedEvent;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
 import grep.teum.global.security.JwtProvider;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -53,6 +55,9 @@ class ChatRoomControllerTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     private Member me;
     private Member friend;
@@ -485,6 +490,85 @@ class ChatRoomControllerTest {
 
         // then
         result.andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 탈퇴한_회원을_정리하면_그_회원이_보낸_메시지만_지운다() throws Exception {
+        // given
+        friendService.createFriend(me.getId(), stranger.getFriendCode());
+        sendMessage(friend, me, "탈퇴할 친구의 말");
+        sendMessage(me, friend, "내가 한 말");
+        sendMessage(stranger, me, "다른 친구의 말");
+        withdraw(friend);
+        getMessages(me, friend, null).andExpect(jsonPath("$.items.length()").value(2));
+
+        // when
+        clearMembers(friend);
+
+        // then
+        getMessages(me, friend, null)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].content").value("내가 한 말"));
+        getMessages(me, stranger, null).andExpect(jsonPath("$.items[0].content").value("다른 친구의 말"));
+    }
+
+    @Test
+    void 상대가_탈퇴한_방에서_나가면_바로_지운다() throws Exception {
+        // given
+        sendMessage(friend, me, "탈퇴할 친구의 말");
+        sendMessage(me, friend, "내가 한 말");
+        withdraw(friend);
+
+        // when
+        leaveRoom(me, friend).andExpect(status().isNoContent());
+
+        // then
+        assertThat(countRooms()).isZero();
+        assertThat(countMessages()).isZero();
+    }
+
+    @Test
+    void 내가_먼저_나간_방은_탈퇴한_상대를_정리할_때_지운다() throws Exception {
+        // given
+        sendMessage(friend, me, "탈퇴할 친구의 말");
+        sendMessage(me, friend, "내가 한 말");
+        leaveRoom(me, friend);
+        withdraw(friend);
+
+        // when
+        clearMembers(friend);
+
+        // then
+        assertThat(countRooms()).isZero();
+        assertThat(countMessages()).isZero();
+    }
+
+    @Test
+    void 두_사람이_차례로_탈퇴해_정리되면_대화방이_남지_않는다() throws Exception {
+        // given
+        sendMessage(friend, me, "먼저 탈퇴할 친구의 말");
+        sendMessage(me, friend, "나중에 탈퇴할 내 말");
+        withdraw(friend);
+        withdraw(me);
+        clearMembers(friend);
+        assertThat(countMessages()).isEqualTo(1);
+
+        // when
+        clearMembers(me);
+
+        // then
+        assertThat(countRooms()).isZero();
+        assertThat(countMessages()).isZero();
+    }
+
+    private void withdraw(Member member) {
+        member.withdraw(LocalDateTime.now());
+        memberRepository.save(member);
+    }
+
+    // clearWithdrawnMembers()를 부르면 로컬 DB의 다른 회원까지 정리되므로 이벤트만 보낸다
+    private void clearMembers(Member member) {
+        eventPublisher.publishEvent(new MembersClearedEvent(List.of(member.getId())));
     }
 
     private Member saveMember(String email, String nickname, String friendCode) {
