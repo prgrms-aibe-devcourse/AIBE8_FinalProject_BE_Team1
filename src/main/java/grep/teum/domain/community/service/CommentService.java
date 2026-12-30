@@ -8,6 +8,7 @@ import grep.teum.domain.community.mapper.CommentMapper;
 import grep.teum.domain.community.repository.CommentRepository;
 import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.domain.member.service.MemberService;
+import grep.teum.domain.report.service.SanctionService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
@@ -32,6 +33,7 @@ public class CommentService {
     private final AuthorService authorService;
     private final MemberService memberService;
     private final ProfanityChecker profanityChecker;
+    private final SanctionService sanctionService;
 
     // 로그인하지 않았으면 viewerId가 null이다
     public CursorResponse<CommentResponse> getComments(Long viewerId, Long postId, Long cursor) {
@@ -51,6 +53,7 @@ public class CommentService {
     public CommentResponse createComment(Long memberId, Long postId, CommentRequest request) {
         // 탈퇴해도 Access Token은 만료될 때까지 쓸 수 있어서 회원이 있는지 확인한다
         memberService.getMember(memberId);
+        sanctionService.validateNotSuspended(memberId);
         postService.getVisiblePost(memberId, postId);
         validateNoProfanity(request);
 
@@ -61,6 +64,10 @@ public class CommentService {
     @Transactional
     public CommentResponse updateComment(Long memberId, Long commentId, CommentRequest request) {
         Comment comment = getMyComment(memberId, commentId);
+        if (comment.isHidden()) {
+            throw new BusinessException(ErrorCode.COMMENT_NOT_FOUND_EXCEPTION);
+        }
+        sanctionService.validateNotSuspended(memberId);
         validateNoProfanity(request);
 
         comment.update(request.getContent());
@@ -78,6 +85,27 @@ public class CommentService {
     @Transactional
     public void deleteCommentByAdmin(Long commentId) {
         commentRepository.delete(getComment(commentId));
+    }
+
+    // 신고할 댓글을 잠그고 가져온다. 잠금이 첫 조회여야 하므로 트랜잭션에서 가장 먼저 부른다
+    @Transactional
+    public Comment getReportableComment(Long memberId, Long commentId) {
+        Comment comment = commentRepository
+                .findByIdForUpdate(commentId)
+                .filter(found -> !found.isHidden()
+                        && !authorService.getHiddenMemberIds(memberId).contains(found.getMemberId()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.COMMENT_NOT_FOUND_EXCEPTION));
+        postService.getVisiblePost(memberId, comment.getPostId());
+        if (comment.isWrittenBy(memberId)) {
+            throw new BusinessException(ErrorCode.REPORT_NOT_ALLOWED_EXCEPTION);
+        }
+        return comment;
+    }
+
+    // 신고가 쌓이거나 관리자가 처리할 때 쓴다. 이미 지운 댓글이면 아무 일도 하지 않는다
+    @Transactional
+    public void changeHidden(Long commentId, boolean hidden) {
+        commentRepository.changeHidden(commentId, hidden);
     }
 
     // 탈퇴한 지 2주가 지난 회원의 댓글을 지울 때 쓴다

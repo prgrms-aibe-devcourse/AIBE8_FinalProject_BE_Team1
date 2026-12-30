@@ -24,10 +24,10 @@ public interface CommentControllerDocs {
     @Operation(
             summary = "자유게시판 댓글 쓰기",
             description =
-                    "500자까지다. 욕설이 있으면 400 PROFANITY_EXCEPTION, 글이 없거나 차단한 사이인 회원의 글이면 404 POST_NOT_FOUND_EXCEPTION을 준다")
+                    "500자까지다. 욕설이 있으면 400 PROFANITY_EXCEPTION, 글쓰기가 정지된 회원이면 403 WRITING_SUSPENDED_EXCEPTION과 errors.suspendedUntil, 글이 없거나 차단한 사이인 회원의 글이면 404 POST_NOT_FOUND_EXCEPTION을 준다")
     ResponseEntity<CommentResponse> createComment(LoginMember loginMember, Long postId, CommentRequest request);
 
-    @Operation(summary = "자유게시판 댓글 고치기", description = "작성자만 할 수 있다(아니면 403)")
+    @Operation(summary = "자유게시판 댓글 고치기", description = "작성자만 할 수 있고(아니면 403), 글쓰기가 정지된 동안에는 할 수 없다")
     ResponseEntity<CommentResponse> updateComment(LoginMember loginMember, Long commentId, CommentRequest request);
 
     @Operation(summary = "자유게시판 댓글 지우기", description = "작성자만 할 수 있다(아니면 403). 지운 댓글은 되돌릴 수 없다")
