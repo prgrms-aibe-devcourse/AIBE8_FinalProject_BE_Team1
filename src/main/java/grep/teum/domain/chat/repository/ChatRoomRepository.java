@@ -1,7 +1,9 @@
 package grep.teum.domain.chat.repository;
 
+import grep.teum.domain.chat.dto.ChatRoomUnreadCount;
 import grep.teum.domain.chat.entity.ChatRoom;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -22,4 +24,28 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
             where r.lowMemberId = least(:memberId, :otherMemberId)
             and r.highMemberId = greatest(:memberId, :otherMemberId)""")
     Optional<ChatRoom> findBetween(Long memberId, Long otherMemberId);
+
+    // 최근에 메시지가 오간 방이 먼저 온다
+    @Query("""
+            select new grep.teum.domain.chat.dto.ChatRoomUnreadCount(
+                case when r.lowMemberId = :memberId then r.highMemberId else r.lowMemberId end,
+                (select count(m) from ChatRoomMessage m
+                 where m.chatRoom = r and m.senderId <> :memberId
+                 and m.id > case when r.lowMemberId = :memberId
+                            then r.lowLastReadMessageId else r.highLastReadMessageId end))
+            from ChatRoom r
+            where r.lowMemberId = :memberId or r.highMemberId = :memberId
+            order by (select max(m.id) from ChatRoomMessage m where m.chatRoom = r) desc""")
+    List<ChatRoomUnreadCount> findUnreadCounts(Long memberId);
+
+    // greatest: 여러 창에서 보낸 읽음 요청의 순서가 바뀌어도 읽은 위치가 뒤로 돌아가지 않는다
+    @Modifying
+    @Query("""
+            update ChatRoom r
+            set r.lowLastReadMessageId = case when r.lowMemberId = :memberId
+                    then greatest(r.lowLastReadMessageId, :messageId) else r.lowLastReadMessageId end,
+                r.highLastReadMessageId = case when r.highMemberId = :memberId
+                    then greatest(r.highLastReadMessageId, :messageId) else r.highLastReadMessageId end
+            where r.id = :chatRoomId""")
+    void updateLastRead(Long chatRoomId, Long memberId, Long messageId);
 }

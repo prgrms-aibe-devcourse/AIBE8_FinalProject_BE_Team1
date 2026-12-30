@@ -1,7 +1,9 @@
 package grep.teum.domain.chat.service;
 
+import grep.teum.domain.chat.dto.ChatRoomUnreadCount;
 import grep.teum.domain.chat.dto.request.ChatMessageRequest;
 import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
+import grep.teum.domain.chat.dto.response.ChatRoomResponse;
 import grep.teum.domain.chat.entity.ChatRoom;
 import grep.teum.domain.chat.entity.ChatRoomMessage;
 import grep.teum.domain.chat.repository.ChatRoomMessageRepository;
@@ -34,6 +36,26 @@ public class ChatRoomService {
     private final FriendService friendService;
     private final MemberService memberService;
     private final ProfanityChecker profanityChecker;
+
+    // 친구를 끊은 상대의 방도 나온다. 탈퇴한 상대는 nickname이 null이다
+    public List<ChatRoomResponse> getRooms(Long memberId) {
+        List<ChatRoomUnreadCount> rooms = chatRoomRepository.findUnreadCounts(memberId);
+        Map<Long, String> nicknames = memberService.findNicknames(
+                rooms.stream().map(ChatRoomUnreadCount::memberId).toList());
+        return rooms.stream()
+                .map(room -> new ChatRoomResponse(room.memberId(), nicknames.get(room.memberId()), room.unreadCount()))
+                .toList();
+    }
+
+    // 그 방에 실제로 있는 메시지까지만 읽은 것으로 저장한다. 없는 큰 번호를 저장하면 앞으로 올 메시지도 읽은 것이 된다
+    @Transactional
+    public void markAsRead(Long memberId, Long friendId, Long messageId) {
+        chatRoomRepository
+                .findBetween(memberId, friendId)
+                .ifPresent(room -> chatRoomMessageRepository
+                        .findLastIdUpTo(room.getId(), messageId)
+                        .ifPresent(lastId -> chatRoomRepository.updateLastRead(room.getId(), memberId, lastId)));
+    }
 
     // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
     public CursorResponse<ChatRoomMessageResponse> getMessages(Long memberId, Long friendId, Long cursor) {
