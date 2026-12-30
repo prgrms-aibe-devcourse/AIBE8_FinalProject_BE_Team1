@@ -37,6 +37,7 @@ public class ChatRoomService {
     private final FriendService friendService;
     private final MemberService memberService;
     private final ProfanityChecker profanityChecker;
+    private final ChatSanctionService chatSanctionService;
 
     // 친구를 끊은 상대의 방도 나온다. 탈퇴한 상대는 nickname이 null이다
     public List<ChatRoomResponse> getRooms(Long memberId) {
@@ -149,6 +150,7 @@ public class ChatRoomService {
     // READ_COMMITTED: 상대가 동시에 먼저 만든 대화방도 다시 조회할 때 보여야 한다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatRoomMessageResponse createMessage(Long memberId, Long friendId, ChatMessageRequest request) {
+        chatSanctionService.validateNotSuspended(memberId);
         // 탈퇴한 회원도 친구 줄은 남아 있어서, 친구인지 본 뒤 탈퇴했는지도 확인한다
         Long friendshipId = friendService
                 .findFriendshipId(memberId, friendId)

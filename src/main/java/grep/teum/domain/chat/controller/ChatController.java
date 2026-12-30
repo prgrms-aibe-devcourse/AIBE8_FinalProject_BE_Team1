@@ -5,6 +5,8 @@ import grep.teum.domain.chat.dto.response.ChatMessageResponse;
 import grep.teum.domain.chat.dto.response.ChatNicknameResponse;
 import grep.teum.domain.chat.service.ChatMessageService;
 import grep.teum.domain.chat.service.ChatNicknameService;
+import grep.teum.domain.chat.service.ChatSanctionService;
+import grep.teum.domain.report.dto.response.SanctionResponse;
 import grep.teum.global.response.CursorResponse;
 import grep.teum.global.security.LoginMember;
 import jakarta.validation.Valid;
@@ -26,6 +28,7 @@ public class ChatController implements ChatControllerDocs {
 
     private final ChatMessageService chatMessageService;
     private final ChatNicknameService chatNicknameService;
+    private final ChatSanctionService chatSanctionService;
     private final ChatWebSocketHandler chatWebSocketHandler;
 
     @Override
@@ -49,6 +52,13 @@ public class ChatController implements ChatControllerDocs {
     @GetMapping("/chat/nicknames/me")
     public ResponseEntity<ChatNicknameResponse> getMyNickname(@AuthenticationPrincipal LoginMember loginMember) {
         ChatNicknameResponse response = chatNicknameService.getTodayNickname(loginMember.memberId());
+        return ResponseEntity.ok(response);
+    }
+
+    @Override
+    @GetMapping("/chat/sanctions/me")
+    public ResponseEntity<SanctionResponse> getMySanction(@AuthenticationPrincipal LoginMember loginMember) {
+        SanctionResponse response = chatSanctionService.getMySanction(loginMember.memberId());
         return ResponseEntity.ok(response);
     }
 }

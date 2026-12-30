@@ -3,10 +3,15 @@ package grep.teum.domain.report.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import grep.teum.domain.chat.dto.request.ChatMessageRequest;
 import grep.teum.domain.chat.dto.response.ChatMessageResponse;
 import grep.teum.domain.chat.entity.ChatMessage;
+import grep.teum.domain.chat.listener.ChatMemberListener;
 import grep.teum.domain.chat.repository.ChatMessageRepository;
 import grep.teum.domain.chat.service.ChatMessageService;
+import grep.teum.domain.chat.service.ChatRoomService;
+import grep.teum.domain.chat.service.ChatSanctionService;
+import grep.teum.domain.member.dto.MembersClearedEvent;
 import grep.teum.domain.member.entity.Member;
 import grep.teum.domain.member.repository.MemberRepository;
 import grep.teum.domain.report.dto.request.ReportRequest;
@@ -14,6 +19,7 @@ import grep.teum.domain.report.dto.response.ReportResponse;
 import grep.teum.domain.report.entity.Report;
 import grep.teum.domain.report.enums.ReportReason;
 import grep.teum.domain.report.enums.ReportTargetType;
+import grep.teum.domain.report.enums.SanctionType;
 import grep.teum.domain.report.repository.ReportRepository;
 import grep.teum.domain.report.repository.SanctionRepository;
 import grep.teum.global.exception.BusinessException;
@@ -49,6 +55,15 @@ class ChatMessageReportTest {
     private ChatMessageService chatMessageService;
 
     @Autowired
+    private ChatRoomService chatRoomService;
+
+    @Autowired
+    private ChatSanctionService chatSanctionService;
+
+    @Autowired
+    private ChatMemberListener chatMemberListener;
+
+    @Autowired
     private ReportRepository reportRepository;
 
     @Autowired
@@ -81,6 +96,8 @@ class ChatMessageReportTest {
     @AfterEach
     void tearDown() {
         jdbcTemplate.update("DELETE FROM sanction WHERE member_id = ?", writerId);
+        jdbcTemplate.update("DELETE FROM chat_sanction WHERE member_id = ?", writerId);
+        jdbcTemplate.update("DELETE FROM chat_nickname WHERE member_id = ?", writerId);
         jdbcTemplate.update("DELETE FROM report WHERE reported_member_id = ?", writerId);
         jdbcTemplate.update("DELETE FROM chat_message WHERE member_id = ?", writerId);
         memberRepository.deleteAllById(reporterIds);
@@ -166,6 +183,61 @@ class ChatMessageReportTest {
 
         reportService.handleReport(getReportId(), false);
         assertThat(chatMessageRepository.existsById(messageId)).isFalse();
+    }
+
+    @Test
+    void 두_번_가려지면_전체_채팅과_일대일_모두_보낼_수_없고_하나를_기각하면_풀린다() {
+        // given
+        reporterIds.forEach(this::report);
+        Long firstReportId = getReportId();
+        assertThat(chatSanctionService.getMySanction(writerId).type()).isEqualTo(SanctionType.WARNING);
+        chatMessageService.createMessage(writerId, toMessage());
+        messageId = chatMessageRepository
+                .save(new ChatMessage(writerId, "배고픈 자바", "두 번째 메시지"))
+                .getId();
+
+        // when
+        reporterIds.forEach(this::report);
+
+        // then
+        assertError(() -> chatMessageService.createMessage(writerId, toMessage()), ErrorCode.CHAT_SUSPENDED_EXCEPTION);
+        assertError(
+                () -> chatRoomService.createMessage(writerId, reporterIds.getFirst(), toMessage()),
+                ErrorCode.CHAT_SUSPENDED_EXCEPTION);
+
+        reportService.handleReport(firstReportId, false);
+        assertThat(chatSanctionService.getMySanction(writerId).type()).isEqualTo(SanctionType.WARNING);
+        chatMessageService.createMessage(writerId, toMessage());
+    }
+
+    @Test
+    void 자동으로_가려진_메시지를_승인해도_제재는_하나다() {
+        // given
+        reporterIds.forEach(this::report);
+
+        // when
+        reportService.handleReport(getReportId(), true);
+
+        // then
+        assertThat(chatSanctionService.getMySanction(writerId).count()).isEqualTo(1);
+    }
+
+    @Test
+    void 탈퇴_정리_때_채팅_제재를_지운다() {
+        // given
+        reporterIds.forEach(this::report);
+
+        // when
+        chatMemberListener.handle(new MembersClearedEvent(List.of(writerId)));
+
+        // then
+        assertThat(chatSanctionService.getMySanction(writerId).count()).isZero();
+    }
+
+    private ChatMessageRequest toMessage() {
+        ChatMessageRequest request = new ChatMessageRequest();
+        ReflectionTestUtils.setField(request, "content", "안녕하세요");
+        return request;
     }
 
     private Long saveMember(String email, String nickname, String code) {

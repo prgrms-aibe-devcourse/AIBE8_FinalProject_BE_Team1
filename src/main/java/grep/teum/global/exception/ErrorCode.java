@@ -107,6 +107,7 @@ public enum ErrorCode {
     // 채팅 (현정)
     CHAT_MESSAGE_TOO_FREQUENT_EXCEPTION(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 보내 주세요."),
     CHAT_MESSAGE_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "메시지를 찾을 수 없습니다."),
+    CHAT_SUSPENDED_EXCEPTION(HttpStatus.FORBIDDEN, "채팅이 금지된 동안에는 메시지를 보낼 수 없습니다."),
     CHAT_ROOM_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "대화방을 찾을 수 없습니다."),
 
     // 뉴스·키워드 (태민)
