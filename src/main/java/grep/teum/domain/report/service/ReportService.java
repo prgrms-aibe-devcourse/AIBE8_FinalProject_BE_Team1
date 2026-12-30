@@ -1,5 +1,6 @@
 package grep.teum.domain.report.service;
 
+import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
 import grep.teum.domain.chat.service.ChatMessageService;
 import grep.teum.domain.chat.service.ChatRoomService;
 import grep.teum.domain.community.dto.response.AuthorResponse;
@@ -136,6 +137,18 @@ public class ReportService {
                                     : nextSanctions.get(report.getReportedMemberId()));
                 })
                 .toList();
+    }
+
+    // 검토가 끝난 뒤에도 개인 대화를 계속 볼 수 없게 처리하지 않은 신고만 보여 준다
+    public List<ChatRoomMessageResponse> getReportedMessages(Long reportId) {
+        Report report = reportRepository
+                .findById(reportId)
+                .filter(found -> found.getTargetType() == ReportTargetType.CHAT_ROOM_MESSAGE)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND_EXCEPTION));
+        if (report.getStatus() != ReportStatus.PENDING) {
+            throw new BusinessException(ErrorCode.REPORT_ALREADY_HANDLED_EXCEPTION);
+        }
+        return chatRoomService.getMessagesAround(report.getTargetId());
     }
 
     // 신고 하나를 처리하면 같은 대상의 처리하지 않은 신고도 함께 처리된다. 관리자인지는 SecurityConfig가 주소로 확인한다

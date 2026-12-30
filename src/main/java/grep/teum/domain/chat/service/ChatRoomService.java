@@ -37,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChatRoomService {
 
     private static final int PAGE_SIZE = 50;
+    private static final int REVIEW_CONTEXT_SIZE = 10;
 
     private final ChatRoomRepository chatRoomRepository;
     private final ChatRoomMessageRepository chatRoomMessageRepository;
@@ -136,6 +137,22 @@ public class ChatRoomService {
         return message;
     }
 
+    // 관리자가 신고된 메시지를 검토할 때 쓴다. 대화방 전체는 보여 주지 않는다
+    public List<ChatRoomMessageResponse> getMessagesAround(Long messageId) {
+        ChatRoom room = chatRoomMessageRepository
+                .findChatRoomIdById(messageId)
+                .flatMap(chatRoomRepository::findById)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CHAT_MESSAGE_NOT_FOUND_EXCEPTION));
+        List<ChatRoomMessage> upToMessage =
+                chatRoomMessageRepository.findAllByChatRoomIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
+                        room.getId(), 0L, messageId + 1, Limit.of(REVIEW_CONTEXT_SIZE + 1));
+        List<ChatRoomMessage> after = chatRoomMessageRepository.findAllByChatRoomIdAndIdGreaterThanOrderByIdAsc(
+                room.getId(), messageId, Limit.of(REVIEW_CONTEXT_SIZE));
+        return toResponses(
+                room,
+                Stream.concat(upToMessage.reversed().stream(), after.stream()).toList());
+    }
+
     // 관리자가 신고를 처리할 때 쓴다. 가리면 보낸 회원에게 제재를 준다
     @Transactional
     public void changeHidden(Long messageId, boolean hidden) {
@@ -212,7 +229,6 @@ public class ChatRoomService {
 
     public CursorResponse<ChatRoomMessageResponse> getRoomMessages(Long memberId, Long roomId, Long cursor) {
         ChatRoom room = getRoom(memberId, roomId);
-        Long friendId = room.getOtherMemberId(memberId);
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
         List<ChatRoomMessage> found =
                 chatRoomMessageRepository.findAllByChatRoomIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
@@ -221,15 +237,8 @@ public class ChatRoomService {
 
         List<ChatRoomMessage> messages =
                 found.stream().limit(PAGE_SIZE).toList().reversed();
-        Map<Long, String> nicknames = memberService.findNicknames(List.of(memberId, friendId));
-        List<ChatRoomMessageResponse> responses = messages.stream()
-                .map(message -> {
-                    Long receiverId = message.getSenderId().equals(memberId) ? friendId : memberId;
-                    return toResponse(message, receiverId, nicknames.get(message.getSenderId()));
-                })
-                .toList();
         String nextCursor = String.valueOf(messages.getFirst().getId());
-        return CursorResponse.of(responses, nextCursor, found.size() > PAGE_SIZE);
+        return CursorResponse.of(toResponses(room, messages), nextCursor, found.size() > PAGE_SIZE);
     }
 
     // READ_COMMITTED: 상대가 동시에 먼저 만든 대화방도 다시 조회할 때 보여야 한다
@@ -269,6 +278,15 @@ public class ChatRoomService {
     // 번호를 먼저 찾고 잠근다. 나가기와 같은 순서로 잠가야 서로 기다리는 교착이 생기지 않는다
     private Optional<ChatRoom> findRoomForShare(Long friendshipId) {
         return chatRoomRepository.findIdByFriendshipId(friendshipId).flatMap(chatRoomRepository::findByIdForShare);
+    }
+
+    private List<ChatRoomMessageResponse> toResponses(ChatRoom room, List<ChatRoomMessage> messages) {
+        Map<Long, String> nicknames =
+                memberService.findNicknames(List.of(room.getLowMemberId(), room.getHighMemberId()));
+        return messages.stream()
+                .map(message -> toResponse(
+                        message, room.getOtherMemberId(message.getSenderId()), nicknames.get(message.getSenderId())))
+                .toList();
     }
 
     private ChatRoomMessageResponse toResponse(ChatRoomMessage message, Long receiverId, String nickname) {

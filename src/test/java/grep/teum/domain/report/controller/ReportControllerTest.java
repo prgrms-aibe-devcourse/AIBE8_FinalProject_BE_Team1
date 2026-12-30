@@ -224,6 +224,7 @@ class ReportControllerTest {
     @Test
     void 관리자가_아니면_신고_목록과_처리를_쓸_수_없다() throws Exception {
         perform(writer, "USER", get(ADMIN_REPORTS_URL)).andExpect(status().isForbidden());
+        perform(writer, "USER", get(ADMIN_REPORTS_URL + "/1/messages")).andExpect(status().isForbidden());
         perform(
                         writer,
                         "USER",
