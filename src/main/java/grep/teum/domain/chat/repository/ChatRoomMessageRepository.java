@@ -35,6 +35,8 @@ public interface ChatRoomMessageRepository extends JpaRepository<ChatRoomMessage
     @Query("delete from ChatRoomMessage m where m.chatRoom.id = :chatRoomId and m.id <= :messageId")
     void deleteAllUpTo(Long chatRoomId, Long messageId);
 
+    List<ChatRoomMessage> findAllByChatRoomIdAndIdGreaterThanOrderByIdAsc(Long chatRoomId, Long afterId, Limit limit);
+
     @Query("select max(m.id) from ChatRoomMessage m where m.chatRoom.id = :chatRoomId and m.id <= :messageId")
     Optional<Long> findLastIdUpTo(Long chatRoomId, Long messageId);
 

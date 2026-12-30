@@ -1,10 +1,12 @@
 package grep.teum.domain.report.controller;
 
+import grep.teum.domain.chat.dto.response.ChatRoomMessageResponse;
 import grep.teum.domain.report.dto.request.ReportHandleRequest;
 import grep.teum.domain.report.dto.response.ReportResponse;
 import grep.teum.domain.report.service.ReportService;
 import grep.teum.global.response.CursorResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,13 @@ public class ReportAdminController implements ReportAdminControllerDocs {
     public ResponseEntity<CursorResponse<ReportResponse>> getPendingReports(
             @RequestParam(required = false) Long cursor) {
         return ResponseEntity.ok(reportService.getPendingReports(cursor));
+    }
+
+    @Override
+    @GetMapping("/{reportId}/messages")
+    public ResponseEntity<List<ChatRoomMessageResponse>> getReportedMessages(@PathVariable Long reportId) {
+        List<ChatRoomMessageResponse> response = reportService.getReportedMessages(reportId);
+        return ResponseEntity.ok(response);
     }
 
     @Override

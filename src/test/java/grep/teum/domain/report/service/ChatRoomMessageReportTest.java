@@ -29,6 +29,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
@@ -223,6 +224,40 @@ class ChatRoomMessageReportTest {
         assertThat(reportRepository.existsById(reportId)).isFalse();
         assertThat(chatRoomRepository.existsById(roomId)).isFalse();
         assertThat(chatSanctionService.getMySanction(writerId).count()).isZero();
+    }
+
+    @Test
+    void 관리자는_신고된_메시지와_앞뒤_10개씩만_본다() {
+        // given
+        List<Long> messageIds = IntStream.range(0, 23)
+                .mapToObj(i -> send(i % 2 == 0 ? writerId : reporterId, i % 2 == 0 ? reporterId : writerId, "메시지" + i)
+                        .id())
+                .toList();
+        messageId = messageIds.get(12);
+        report(reporterId);
+
+        // when
+        List<ChatRoomMessageResponse> messages = reportService.getReportedMessages(getReportId());
+
+        // then
+        assertThat(messages).extracting(ChatRoomMessageResponse::id).isEqualTo(messageIds.subList(2, 23));
+        assertThat(messages.get(10).senderId()).isEqualTo(writerId);
+        assertThat(messages.get(11).senderId()).isEqualTo(reporterId);
+        assertThat(messages.get(11).receiverId()).isEqualTo(writerId);
+    }
+
+    @Test
+    void 두_사람이_모두_나가도_검토_중에는_보이고_처리한_뒤에는_볼_수_없다() {
+        // given
+        report(reporterId);
+        chatRoomService.leaveRoomById(writerId, roomId);
+        chatRoomService.leaveRoomById(reporterId, roomId);
+        Long reportId = getReportId();
+
+        // when & then
+        assertThat(reportService.getReportedMessages(reportId)).hasSize(1);
+        reportService.handleReport(reportId, false);
+        assertError(() -> reportService.getReportedMessages(reportId), ErrorCode.REPORT_ALREADY_HANDLED_EXCEPTION);
     }
 
     @RepeatedTest(5)
