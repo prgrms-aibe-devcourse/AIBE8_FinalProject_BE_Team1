@@ -25,7 +25,8 @@ public class KeywordMatcher {
     private final List<CompiledKeyword> compiledKeywords;
 
     public KeywordMatcher(List<Keyword> keywords) {
-        validateNoSharedSearchWords(keywords);
+        validateNoSharedSearchWords(
+                keywords.stream().filter(keyword -> !keyword.isUserAdded()).toList());
         this.compiledKeywords = keywords.stream().map(CompiledKeyword::from).toList();
     }
 
@@ -55,19 +56,30 @@ public class KeywordMatcher {
                 .filter(compiledKeyword -> compiledKeyword.appearsIn(articleTexts))
                 .toList();
 
+        List<CompiledKeyword> matchedSystemKeywords = matchedKeywords.stream()
+                .filter(matchedKeyword -> !matchedKeyword.userAdded())
+                .toList();
+
         return new KeywordMatchResult(
                 matchedKeywords.stream().map(CompiledKeyword::keywordId).collect(toSet()),
-                matchedKeywords.stream().map(CompiledKeyword::category).collect(toSet()),
-                matchedKeywords.stream().anyMatch(matchedKeyword -> matchedKeyword.type() == KeywordType.COLLECT));
+                matchedSystemKeywords.stream().map(CompiledKeyword::category).collect(toSet()),
+                matchedSystemKeywords.stream()
+                        .anyMatch(matchedKeyword -> matchedKeyword.type() == KeywordType.COLLECT));
     }
 
-    private record CompiledKeyword(Long keywordId, KeywordType type, Category category, List<Pattern> patterns) {
+    public boolean matches(String title, String summary) {
+        return !match(title, summary).keywordIds().isEmpty();
+    }
+
+    private record CompiledKeyword(
+            Long keywordId, KeywordType type, Category category, boolean userAdded, List<Pattern> patterns) {
 
         static CompiledKeyword from(Keyword keyword) {
             return new CompiledKeyword(
                     keyword.getId(),
                     keyword.getType(),
                     keyword.getCategory(),
+                    keyword.isUserAdded(),
                     searchWordsOf(keyword).map(CompiledKeyword::toPattern).toList());
         }
 

@@ -6,7 +6,6 @@ import grep.teum.domain.keyword.dto.response.MySubscriptionsResponse.Subscriptio
 import grep.teum.domain.keyword.entity.Keyword;
 import grep.teum.domain.keyword.entity.SubscriptionCount;
 import grep.teum.domain.keyword.mapper.KeywordMapper;
-import grep.teum.domain.keyword.repository.KeywordRepository;
 import grep.teum.domain.keyword.repository.SubscriptionCountRepository;
 import grep.teum.domain.keyword.repository.SubscriptionRepository;
 import grep.teum.global.exception.BusinessException;
@@ -28,7 +27,7 @@ public class SubscriptionService {
 
     private final SubscriptionRepository subscriptionRepository;
     private final SubscriptionCountRepository subscriptionCountRepository;
-    private final KeywordRepository keywordRepository;
+    private final KeywordService keywordService;
     private final KeywordMapper keywordMapper;
 
     @Transactional
@@ -37,9 +36,7 @@ public class SubscriptionService {
         SubscriptionCount count =
                 subscriptionCountRepository.findByMemberIdForUpdate(memberId).orElseThrow();
 
-        Keyword keyword = keywordRepository
-                .findByWord(Keyword.normalize(word))
-                .orElseThrow(() -> new BusinessException(ErrorCode.KEYWORD_NOT_FOUND_EXCEPTION));
+        Keyword keyword = keywordService.findOrRegister(word);
 
         if (subscriptionRepository.existsByMemberIdAndKeywordId(memberId, keyword.getId())) {
             return keywordMapper.toSubscribeResult(keyword, false);

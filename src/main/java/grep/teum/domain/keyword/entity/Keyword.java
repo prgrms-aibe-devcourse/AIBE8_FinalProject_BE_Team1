@@ -2,6 +2,7 @@ package grep.teum.domain.keyword.entity;
 
 import static grep.teum.domain.news.enums.Category.ETC;
 
+import grep.teum.domain.keyword.enums.KeywordOrigin;
 import grep.teum.domain.keyword.enums.KeywordType;
 import grep.teum.domain.news.enums.Category;
 import grep.teum.global.entity.BaseEntity;
@@ -38,6 +39,10 @@ public class Keyword extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "varchar(20)", nullable = false)
+    private KeywordOrigin origin;
+
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(20)")
     private Category category;
 
     @ElementCollection
@@ -55,11 +60,16 @@ public class Keyword extends BaseEntity {
         this.displayWord = word.strip();
         this.normalizedWord = normalize(word);
         this.type = type;
+        this.origin = KeywordOrigin.SYSTEM;
         this.category = category;
     }
 
     public static String normalize(String value) {
         return value.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
+    public boolean isUserAdded() {
+        return origin == KeywordOrigin.USER;
     }
 
     public void addAlias(String alias) {
