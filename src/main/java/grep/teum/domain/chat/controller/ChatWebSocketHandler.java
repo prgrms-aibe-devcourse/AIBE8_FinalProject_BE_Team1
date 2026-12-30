@@ -34,8 +34,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         broadcast(event.message());
     }
 
+    // 모두에게 같은 내용을 보내므로 보낸 회원 기준의 mine은 지운다
     public void broadcast(ChatMessageResponse message) {
-        sessions.sendToAll(new TextMessage(jsonMapper.writeValueAsString(message)));
+        sessions.sendToAll(new TextMessage(jsonMapper.writeValueAsString(message.withoutMine())));
     }
 
     public void pingAll() {
