@@ -18,10 +18,16 @@ public interface WorkRecordRepository extends JpaRepository<WorkRecord, Long> {
     // 같은 날짜를 저장하는 요청이 동시에 두 번 와도 unique 키 에러 없이 나중 값이 남는다
     @Modifying(clearAutomatically = true)
     @Query(value = """
-            insert into work_record (member_id, work_date, start_time, end_time, created_at, updated_at)
-            values (:memberId, :workDate, :startTime, :endTime, :now, :now)
-            on duplicate key update start_time = :startTime, end_time = :endTime, updated_at = :now""", nativeQuery = true)
-    void createOrUpdate(Long memberId, LocalDate workDate, LocalTime startTime, LocalTime endTime, LocalDateTime now);
+            insert into work_record (member_id, work_date, start_time, end_time, unpaid_leave, created_at, updated_at)
+            values (:memberId, :workDate, :startTime, :endTime, :unpaidLeave, :now, :now)
+            on duplicate key update start_time = :startTime, end_time = :endTime, unpaid_leave = :unpaidLeave, updated_at = :now""", nativeQuery = true)
+    void createOrUpdate(
+            Long memberId,
+            LocalDate workDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            boolean unpaidLeave,
+            LocalDateTime now);
 
     @Modifying
     @Query("delete from WorkRecord r where r.memberId = :memberId and r.workDate = :workDate")

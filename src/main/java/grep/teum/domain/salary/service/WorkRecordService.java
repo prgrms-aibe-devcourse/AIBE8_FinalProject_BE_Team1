@@ -35,7 +35,12 @@ public class WorkRecordService {
             throw new BusinessException(ErrorCode.WORK_RECORD_FUTURE_DATE_EXCEPTION);
         }
         workRecordRepository.createOrUpdate(
-                memberId, workDate, request.getStartTime(), request.getEndTime(), LocalDateTime.now());
+                memberId,
+                workDate,
+                request.getStartTime(),
+                request.getEndTime(),
+                request.isUnpaidLeave(),
+                LocalDateTime.now());
     }
 
     @Transactional
