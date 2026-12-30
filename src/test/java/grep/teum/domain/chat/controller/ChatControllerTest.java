@@ -58,6 +58,7 @@ class ChatControllerTest {
     void deleteTestData() {
         jdbcTemplate.update("DELETE FROM chat_message WHERE member_id IN (?, ?)", MEMBER_ID, OTHER_MEMBER_ID);
         jdbcTemplate.update("DELETE FROM chat_nickname WHERE member_id IN (?, ?)", MEMBER_ID, OTHER_MEMBER_ID);
+        jdbcTemplate.update("DELETE FROM chat_sanction WHERE member_id IN (?, ?)", MEMBER_ID, OTHER_MEMBER_ID);
     }
 
     @Test
@@ -274,6 +275,30 @@ class ChatControllerTest {
 
         // then
         result.andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 채팅이_금지되면_403과_풀리는_시각을_주고_내_제재에서도_보인다() throws Exception {
+        // given
+        for (long messageId = -2; messageId < 0; messageId++) {
+            jdbcTemplate.update(
+                    "INSERT INTO chat_sanction (member_id, target_type, target_id, created_at, updated_at) VALUES (?, 'CHAT_MESSAGE', ?, NOW(6), NOW(6))",
+                    MEMBER_ID,
+                    messageId);
+        }
+
+        // when
+        ResultActions sent = sendMessage("안녕하세요");
+        ResultActions sanction = mockMvc.perform(get("/api/chat/sanctions/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, "USER")));
+
+        // then
+        sent.andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CHAT_SUSPENDED_EXCEPTION"))
+                .andExpect(jsonPath("$.errors.suspendedUntil").isNotEmpty());
+        sanction.andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("THREE_DAYS"))
+                .andExpect(jsonPath("$.suspendedUntil").isNotEmpty());
     }
 
     private MockHttpServletResponse getMyNickname() throws Exception {

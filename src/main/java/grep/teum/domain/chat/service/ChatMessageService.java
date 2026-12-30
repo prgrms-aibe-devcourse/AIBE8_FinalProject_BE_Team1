@@ -7,6 +7,7 @@ import grep.teum.domain.chat.entity.ChatMessage;
 import grep.teum.domain.chat.mapper.ChatMessageMapper;
 import grep.teum.domain.chat.repository.ChatMessageRepository;
 import grep.teum.domain.community.validation.ProfanityChecker;
+import grep.teum.domain.report.enums.ReportTargetType;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
@@ -38,6 +39,7 @@ public class ChatMessageService {
     private final ChatNicknameService chatNicknameService;
     private final ChatMessageMapper chatMessageMapper;
     private final ProfanityChecker profanityChecker;
+    private final ChatSanctionService chatSanctionService;
     private final ApplicationEventPublisher applicationEventPublisher;
 
     public CursorResponse<ChatMessageResponse> getMessages(Long cursor) {
@@ -54,6 +56,7 @@ public class ChatMessageService {
     // READ_COMMITTED: 잠금을 기다리는 동안 다른 요청이 저장한 메시지도 도배 개수에 세야 한다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatMessageResponse createMessage(Long memberId, ChatMessageRequest request) {
+        chatSanctionService.validateNotSuspended(memberId);
         String nickname = chatNicknameService.getNicknameForUpdate(memberId, LocalDate.now(KOREA_ZONE));
         validateSendRate(memberId);
         String maskedContent = profanityChecker.maskProfanity(request.getContent());
@@ -79,7 +82,7 @@ public class ChatMessageService {
         return message;
     }
 
-    // 신고가 쌓이거나 관리자가 처리할 때 쓴다. 이미 지운 메시지면 아무 일도 하지 않는다
+    // 신고가 쌓이거나 관리자가 처리할 때 쓴다. 가리면 보낸 회원에게 제재를 주고 다시 보이게 하면 취소한다. 이미 지운 메시지면 아무 일도 하지 않는다
     @Transactional
     public void changeHidden(Long messageId, boolean hidden) {
         chatMessageRepository
@@ -87,6 +90,12 @@ public class ChatMessageService {
                 .filter(message -> message.isHidden() != hidden)
                 .ifPresent(message -> {
                     message.changeHidden(hidden);
+                    if (hidden) {
+                        chatSanctionService.createSanction(
+                                message.getMemberId(), ReportTargetType.CHAT_MESSAGE, messageId);
+                    } else {
+                        chatSanctionService.cancelSanction(ReportTargetType.CHAT_MESSAGE, messageId);
+                    }
                     applicationEventPublisher.publishEvent(
                             new ChatMessageChangedEvent(chatMessageMapper.toResponse(message)));
                 });

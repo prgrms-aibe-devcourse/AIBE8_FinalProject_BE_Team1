@@ -65,6 +65,7 @@ class ChatWebSocketTest {
         }
         jdbcTemplate.update("DELETE FROM chat_message WHERE member_id = ?", MEMBER_ID);
         jdbcTemplate.update("DELETE FROM chat_nickname WHERE member_id = ?", MEMBER_ID);
+        jdbcTemplate.update("DELETE FROM chat_sanction WHERE member_id = ?", MEMBER_ID);
     }
 
     @Test
