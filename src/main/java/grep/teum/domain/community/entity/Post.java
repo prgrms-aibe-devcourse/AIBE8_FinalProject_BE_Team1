@@ -41,6 +41,10 @@ public class Post extends BaseEntity {
     @Column(nullable = false)
     private boolean notice;
 
+    // 신고로 가린 글인지. PostRepository.changeHidden만 바꾼다
+    @Column(nullable = false)
+    private boolean hidden;
+
     public Post(Long memberId, String title, String content, String sourceUrl) {
         this.memberId = memberId;
         this.title = title;

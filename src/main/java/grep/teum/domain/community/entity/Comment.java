@@ -28,6 +28,10 @@ public class Comment extends BaseEntity {
     @Column(nullable = false, length = 500)
     private String content;
 
+    // 신고로 가린 댓글인지. CommentRepository.changeHidden만 바꾼다
+    @Column(nullable = false)
+    private boolean hidden;
+
     public Comment(Long postId, Long memberId, String content) {
         this.postId = postId;
         this.memberId = memberId;

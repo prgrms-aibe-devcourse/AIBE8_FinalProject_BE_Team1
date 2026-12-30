@@ -20,6 +20,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
             where p.id < :beforeId
             and (locate(:keyword, p.title) > 0 or locate(:keyword, p.content) > 0)
             and p.memberId not in :hiddenMemberIds
+            and p.hidden = false
             order by p.id desc""")
     List<Post> findPage(Long beforeId, String keyword, Collection<Long> hiddenMemberIds, Limit limit);
 
@@ -28,7 +29,7 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("update Post p set p.viewCount = p.viewCount + 1 where p.id = :postId")
     int increaseViewCount(Long postId);
 
-    @Query("select p from Post p where p.notice = true")
+    @Query("select p from Post p where p.notice = true and p.hidden = false")
     List<Post> findNotices();
 
     // 이 글만 공지로 남긴다. 한 문장으로 바꿔서 관리자 둘이 동시에 고정해도 공지가 둘이 되지 않는다
@@ -41,7 +42,11 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Query("update Post p set p.notice = false where p.id = :postId")
     void removeNotice(Long postId);
 
-    // 같은 글의 좋아요 요청을 한 번에 하나씩 처리하려고 잠근다
+    @Modifying
+    @Query("update Post p set p.hidden = :hidden where p.id = :postId")
+    void changeHidden(Long postId, boolean hidden);
+
+    // 같은 글의 좋아요나 신고 요청을 한 번에 하나씩 처리하려고 잠근다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Post p where p.id = :postId")
     Optional<Post> findByIdForUpdate(Long postId);

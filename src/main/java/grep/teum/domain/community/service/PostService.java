@@ -13,6 +13,7 @@ import grep.teum.domain.community.repository.PostLikeRepository;
 import grep.teum.domain.community.repository.PostRepository;
 import grep.teum.domain.community.validation.ProfanityChecker;
 import grep.teum.domain.member.service.MemberService;
+import grep.teum.domain.report.service.SanctionService;
 import grep.teum.global.exception.BusinessException;
 import grep.teum.global.exception.ErrorCode;
 import grep.teum.global.response.CursorResponse;
@@ -41,6 +42,7 @@ public class PostService {
     private final MemberService memberService;
     private final MemberBlockService memberBlockService;
     private final ProfanityChecker profanityChecker;
+    private final SanctionService sanctionService;
 
     // 로그인하지 않았으면 viewerId가 null이다
     public CursorResponse<PostSummaryResponse> getPosts(Long viewerId, String keyword, Long cursor) {
@@ -99,11 +101,13 @@ public class PostService {
     }
 
     // 차단한 사이라고 알려 주면 차단당한 사실이 드러나서 없는 글로 답한다. 공지는 차단한 사이여도 보여 준다
+    // 신고로 가린 글은 작성자에게도 없는 글로 답한다
     public Post getVisiblePost(Long viewerId, Long postId) {
         Post post = getPost(postId);
-        if (!post.isNotice()
+        boolean isBlocked = !post.isNotice()
                 && viewerId != null
-                && memberBlockService.existsBlockBetween(viewerId, post.getMemberId())) {
+                && memberBlockService.existsBlockBetween(viewerId, post.getMemberId());
+        if (post.isHidden() || isBlocked) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND_EXCEPTION);
         }
         return post;
@@ -113,6 +117,7 @@ public class PostService {
     public PostResponse createPost(Long memberId, PostRequest request) {
         // 탈퇴해도 Access Token은 만료될 때까지 쓸 수 있어서 회원이 있는지 확인한다
         memberService.getMember(memberId);
+        sanctionService.validateNotSuspended(memberId);
         validateNoProfanity(request);
         Post post = postRepository.save(
                 new Post(memberId, request.getTitle(), request.getContent(), request.getSourceUrl()));
@@ -123,6 +128,10 @@ public class PostService {
     @Transactional
     public PostResponse updatePost(Long memberId, Long postId, PostRequest request) {
         Post post = getMyPost(memberId, postId);
+        if (post.isHidden()) {
+            throw new BusinessException(ErrorCode.POST_NOT_FOUND_EXCEPTION);
+        }
+        sanctionService.validateNotSuspended(memberId);
         validateNoProfanity(request);
         post.update(request.getTitle(), request.getContent(), request.getSourceUrl());
         postImageService.attachImages(memberId, postId, request.getImageIds());
@@ -152,6 +161,23 @@ public class PostService {
     public void removeNotice(Long postId) {
         getPost(postId);
         postRepository.removeNotice(postId);
+    }
+
+    // 신고할 글을 잠그고 가져온다. 잠금이 첫 조회여야 하므로 트랜잭션에서 가장 먼저 부른다
+    @Transactional
+    public Post getReportablePost(Long memberId, Long postId) {
+        postRepository.findByIdForUpdate(postId);
+        Post post = getVisiblePost(memberId, postId);
+        if (post.isNotice() || post.isWrittenBy(memberId)) {
+            throw new BusinessException(ErrorCode.REPORT_NOT_ALLOWED_EXCEPTION);
+        }
+        return post;
+    }
+
+    // 신고가 쌓이거나 관리자가 처리할 때 쓴다. 이미 지운 글이면 아무 일도 하지 않는다
+    @Transactional
+    public void changeHidden(Long postId, boolean hidden) {
+        postRepository.changeHidden(postId, hidden);
     }
 
     // 탈퇴한 지 2주가 지난 회원의 글을 지울 때 쓴다

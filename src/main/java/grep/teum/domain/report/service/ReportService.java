@@ -1,0 +1,157 @@
+package grep.teum.domain.report.service;
+
+import grep.teum.domain.community.dto.response.AuthorResponse;
+import grep.teum.domain.community.dto.response.PostImageResponse;
+import grep.teum.domain.community.service.AuthorService;
+import grep.teum.domain.community.service.CommentService;
+import grep.teum.domain.community.service.PostImageService;
+import grep.teum.domain.community.service.PostService;
+import grep.teum.domain.member.service.MemberService;
+import grep.teum.domain.report.dto.request.ReportRequest;
+import grep.teum.domain.report.dto.response.ReportResponse;
+import grep.teum.domain.report.entity.Report;
+import grep.teum.domain.report.enums.ReportReason;
+import grep.teum.domain.report.enums.ReportStatus;
+import grep.teum.domain.report.enums.ReportTargetType;
+import grep.teum.domain.report.enums.SanctionType;
+import grep.teum.domain.report.mapper.ReportMapper;
+import grep.teum.domain.report.repository.ReportRepository;
+import grep.teum.global.exception.BusinessException;
+import grep.teum.global.exception.ErrorCode;
+import grep.teum.global.response.CursorResponse;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ReportService {
+
+    private static final int PAGE_SIZE = 20;
+    // 처리하지 않은 신고가 이만큼 쌓이면 관리자가 보기 전에 가린다
+    private static final int HIDE_COUNT = 3;
+
+    private final ReportRepository reportRepository;
+    private final ReportMapper reportMapper;
+    private final SanctionService sanctionService;
+    private final PostService postService;
+    private final CommentService commentService;
+    private final PostImageService postImageService;
+    private final AuthorService authorService;
+    private final MemberService memberService;
+
+    // 대상을 가장 먼저 잠근다. 다른 조회가 앞서면 기다리는 동안 커밋된 신고가 보이지 않아, 세 명이 신고해도 가려지지 않을 수 있다
+    @Transactional
+    public void createReport(Long memberId, ReportRequest request) {
+        Report report = toReport(memberId, request);
+        // 탈퇴해도 Access Token은 만료될 때까지 쓸 수 있어서 회원이 있는지 확인한다
+        memberService.getMember(memberId);
+        if (reportRepository.existsByReporterIdAndTargetTypeAndTargetId(
+                memberId, report.getTargetType(), report.getTargetId())) {
+            throw new BusinessException(ErrorCode.ALREADY_REPORTED_EXCEPTION);
+        }
+
+        reportRepository.save(report);
+        long count = reportRepository.countByTargetTypeAndTargetIdAndStatus(
+                report.getTargetType(), report.getTargetId(), ReportStatus.PENDING);
+        if (count >= HIDE_COUNT) {
+            changeHidden(report, true);
+        }
+    }
+
+    private Report toReport(Long memberId, ReportRequest request) {
+        return switch (request.getTargetType()) {
+            case POST ->
+                Report.ofPost(
+                        memberId, postService.getReportablePost(memberId, request.getTargetId()), request.getReason());
+            case COMMENT ->
+                Report.ofComment(
+                        memberId,
+                        commentService.getReportableComment(memberId, request.getTargetId()),
+                        request.getReason());
+        };
+    }
+
+    public CursorResponse<ReportResponse> getPendingReports(Long cursor) {
+        long afterId = cursor == null ? 0 : cursor;
+        // 다음 페이지가 있는지 알려고 한 개 더 가져온다
+        List<Report> found = reportRepository.findFirstPendingPerTarget(afterId, Limit.of(PAGE_SIZE + 1));
+        if (found.isEmpty()) return CursorResponse.empty();
+
+        List<Report> reports = found.stream().limit(PAGE_SIZE).toList();
+        String nextCursor = String.valueOf(reports.getLast().getId());
+        return CursorResponse.of(toResponses(reports), nextCursor, found.size() > PAGE_SIZE);
+    }
+
+    private List<ReportResponse> toResponses(List<Report> reports) {
+        List<Long> targetIds = reports.stream().map(Report::getTargetId).toList();
+        List<Long> memberIds = reports.stream().map(Report::getReportedMemberId).toList();
+        List<Long> postIds = reports.stream()
+                .filter(report -> report.getTargetType() == ReportTargetType.POST)
+                .map(Report::getTargetId)
+                .toList();
+        // 글 번호와 댓글 번호가 같을 수 있어서, 아래에서 종류까지 같은 것만 고른다
+        List<Report> pendingReports = reportRepository.findAllByStatusAndTargetIdIn(ReportStatus.PENDING, targetIds);
+        Map<Long, AuthorResponse> authors = authorService.getAuthors(memberIds);
+        Map<Long, SanctionType> nextSanctions = sanctionService.getNextTypes(memberIds);
+        Map<Long, List<PostImageResponse>> images = postImageService.getImagesByPostIds(postIds);
+
+        return reports.stream()
+                .map(report -> {
+                    List<ReportReason> reasons = pendingReports.stream()
+                            .filter(report::isSameTarget)
+                            .map(Report::getReason)
+                            .toList();
+                    return reportMapper.toResponse(
+                            report,
+                            authors.get(report.getReportedMemberId()),
+                            report.getTargetType() == ReportTargetType.POST
+                                    ? images.getOrDefault(report.getTargetId(), List.of())
+                                    : List.of(),
+                            reasons.stream().distinct().toList(),
+                            reasons.size(),
+                            nextSanctions.get(report.getReportedMemberId()));
+                })
+                .toList();
+    }
+
+    // 신고 하나를 처리하면 같은 대상의 처리하지 않은 신고도 함께 처리된다. 관리자인지는 SecurityConfig가 주소로 확인한다
+    // createReport와 같은 순서로 대상을 먼저 잠가야, 처리하는 사이에 들어온 신고가 남지 않는다
+    @Transactional
+    public void handleReport(Long reportId, boolean accepted) {
+        Report report = reportRepository
+                .findById(reportId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND_EXCEPTION));
+        changeHidden(report, accepted);
+
+        ReportStatus status = accepted ? ReportStatus.ACCEPTED : ReportStatus.REJECTED;
+        int handledCount = reportRepository.handlePending(
+                report.getTargetType(), report.getTargetId(), status, LocalDateTime.now());
+        if (handledCount == 0) {
+            throw new BusinessException(ErrorCode.REPORT_ALREADY_HANDLED_EXCEPTION);
+        }
+        if (accepted) {
+            sanctionService.createSanction(report.getReportedMemberId(), reportId);
+        }
+    }
+
+    // 작성자가 이미 지운 글이나 댓글이면 아무 일도 하지 않는다
+    private void changeHidden(Report report, boolean hidden) {
+        switch (report.getTargetType()) {
+            case POST -> postService.changeHidden(report.getTargetId(), hidden);
+            case COMMENT -> commentService.changeHidden(report.getTargetId(), hidden);
+        }
+    }
+
+    // 탈퇴한 지 2주가 지난 회원이 쓴 글의 사본을 지울 때 쓴다
+    @Transactional
+    public void deleteReportsByReportedMemberIds(Collection<Long> memberIds) {
+        reportRepository.deleteAllByReportedMemberIdIn(memberIds);
+    }
+}
