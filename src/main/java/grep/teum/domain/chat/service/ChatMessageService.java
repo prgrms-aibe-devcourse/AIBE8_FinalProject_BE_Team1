@@ -42,7 +42,7 @@ public class ChatMessageService {
     private final ChatSanctionService chatSanctionService;
     private final ApplicationEventPublisher applicationEventPublisher;
 
-    public CursorResponse<ChatMessageResponse> getMessages(Long cursor) {
+    public CursorResponse<ChatMessageResponse> getMessages(Long viewerId, Long cursor) {
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;
         List<ChatMessage> found =
                 chatMessageRepository.findAllByIdLessThanOrderByIdDesc(beforeId, Limit.of(PAGE_SIZE + 1));
@@ -50,7 +50,8 @@ public class ChatMessageService {
 
         List<ChatMessage> messages = found.stream().limit(PAGE_SIZE).toList().reversed();
         String nextCursor = String.valueOf(messages.getFirst().getId());
-        return CursorResponse.of(chatMessageMapper.toResponses(messages), nextCursor, found.size() > PAGE_SIZE);
+        return CursorResponse.of(
+                chatMessageMapper.toResponses(messages, viewerId), nextCursor, found.size() > PAGE_SIZE);
     }
 
     // READ_COMMITTED: 잠금을 기다리는 동안 다른 요청이 저장한 메시지도 도배 개수에 세야 한다
@@ -61,7 +62,7 @@ public class ChatMessageService {
         validateSendRate(memberId);
         String maskedContent = profanityChecker.maskProfanity(request.getContent());
         ChatMessage message = chatMessageRepository.save(new ChatMessage(memberId, nickname, maskedContent));
-        return chatMessageMapper.toResponse(message);
+        return chatMessageMapper.toResponse(message, memberId);
     }
 
     @Transactional
@@ -97,7 +98,7 @@ public class ChatMessageService {
                         chatSanctionService.cancelSanction(ReportTargetType.CHAT_MESSAGE, messageId);
                     }
                     applicationEventPublisher.publishEvent(
-                            new ChatMessageChangedEvent(chatMessageMapper.toResponse(message)));
+                            new ChatMessageChangedEvent(chatMessageMapper.toResponse(message, null)));
                 });
     }
 

@@ -34,8 +34,9 @@ public class ChatController implements ChatControllerDocs {
     @Override
     @GetMapping("/public/chat/messages")
     public ResponseEntity<CursorResponse<ChatMessageResponse>> getMessages(
-            @RequestParam(required = false) Long cursor) {
-        CursorResponse<ChatMessageResponse> response = chatMessageService.getMessages(cursor);
+            @AuthenticationPrincipal LoginMember loginMember, @RequestParam(required = false) Long cursor) {
+        Long viewerId = loginMember == null ? null : loginMember.memberId();
+        CursorResponse<ChatMessageResponse> response = chatMessageService.getMessages(viewerId, cursor);
         return ResponseEntity.ok(response);
     }
 

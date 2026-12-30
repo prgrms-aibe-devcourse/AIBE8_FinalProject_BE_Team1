@@ -24,7 +24,7 @@ class ChatWebSocketHandlerTest {
 
     private static final int WAIT_MILLIS = 2_000;
     private static final ChatMessageResponse MESSAGE =
-            new ChatMessageResponse(1L, "쓸쓸한 자바", "안녕하세요", false, LocalDateTime.of(2026, 12, 24, 15, 0));
+            new ChatMessageResponse(1L, "쓸쓸한 자바", "안녕하세요", false, false, LocalDateTime.of(2026, 12, 24, 15, 0));
 
     private final ChatWebSocketHandler handler = new ChatWebSocketHandler(new JsonMapper());
 
