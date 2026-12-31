@@ -77,6 +77,7 @@ public class ForgeWeaponService {
     }
 
     // 강화: 비용은 결과와 상관없이 낸다. 새 모습(+6·+11·+16·+20)에 오르면 도감에 남긴다.
+    // +20이 되면 잠근다 (어렵게 만든 무기를 실수로 팔지 않게)
     // 일반 무기를 종류마다 처음 +20으로 만들면(도감의 +20 칸이 처음 채워지면) 계정 전투력 보너스가 오른다
     @ForgeTransactional
     public ForgeEnhanceResponse enhance(Long memberId, Long weaponId) {
@@ -95,6 +96,9 @@ public class ForgeWeaponService {
             case KEEP -> {}
             case DOWN -> weapon.levelDown();
             case DESTROY -> destroy(profile, weapon);
+        }
+        if (weapon.isMaxLevel()) {
+            weapon.lock();
         }
 
         boolean tierChanged = weapon.getTier() > tierBefore;

@@ -38,12 +38,12 @@ class ForgeDiceTest {
 
     @Test
     void 강화는_뽑은_수가_확률표의_어느_구간에_드는지로_정한다() {
-        // 에픽 +10: 성공 297, 유지 525, 하락 120, 파괴 25, 도약 33
+        // 에픽 +10: 성공 297, 유지 555, 하락 90, 파괴 25, 도약 33
         assertThat(diceRolling(0).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.SUCCESS);
         assertThat(diceRolling(296).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.SUCCESS);
         assertThat(diceRolling(297).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
-        assertThat(diceRolling(821).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
-        assertThat(diceRolling(822).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
+        assertThat(diceRolling(851).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.KEEP);
+        assertThat(diceRolling(852).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
         assertThat(diceRolling(941).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DOWN);
         assertThat(diceRolling(942).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DESTROY);
         assertThat(diceRolling(966).rollEnhance(Rarity.EPIC, 10)).isEqualTo(EnhanceResult.DESTROY);
