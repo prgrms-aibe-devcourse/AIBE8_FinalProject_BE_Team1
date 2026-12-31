@@ -93,4 +93,6 @@ public interface NewsArticleRepository extends JpaRepository<NewsArticle, Long> 
     Optional<NewsArticle> findRepresentative(NewsEvent event);
 
     List<NewsArticle> findAllByEvent(NewsEvent event);
+
+    List<NewsArticle> findAllByPublishedAtGreaterThanEqual(LocalDateTime publishedFrom);
 }

@@ -263,7 +263,7 @@ class ChatMessageReportTest {
     }
 
     private ChatMessageResponse getMessage() {
-        return chatMessageService.getMessages(messageId + 1).items().getLast();
+        return chatMessageService.getMessages(null, messageId + 1).items().getLast();
     }
 
     private void assertError(Runnable action, ErrorCode errorCode) {

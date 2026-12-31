@@ -5,11 +5,15 @@ import grep.teum.domain.collect.dto.SourceInfo;
 import grep.teum.domain.collect.enums.SourceDomain;
 import grep.teum.domain.collect.service.ArticleService;
 import grep.teum.domain.collect.service.SourceService;
+import grep.teum.domain.keyword.service.KeywordMatcher;
 import grep.teum.domain.keyword.service.KeywordService;
 import grep.teum.domain.techfeed.entity.GeekNewsTag;
+import grep.teum.domain.techfeed.enums.TechFeedSource;
 import grep.teum.domain.techfeed.repository.GeekNewsTagRepository;
+import grep.teum.global.response.CursorResponse;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class GeekNewsTagService {
+
+    private static final int PAGE_SIZE = 100;
 
     private final GeekNewsTagRepository geekNewsTagRepository;
     private final KeywordService keywordService;
@@ -34,6 +40,30 @@ public class GeekNewsTagService {
                         .map(keywordId -> new GeekNewsTag(content.id(), keywordId, content.publishedAt())))
                 .toList();
         return geekNewsTagRepository.saveAll(tags).size();
+    }
+
+    @Transactional
+    public int tagSavedArticles(Long keywordId, LocalDateTime publishedFrom) {
+        Optional<Long> sourceId = sourceService.findSourceIdByName(TechFeedSource.GEEKNEWS.getLabel());
+        if (sourceId.isEmpty()) {
+            return 0;
+        }
+
+        KeywordMatcher matcher = keywordService.getMatcherOf(keywordId);
+        int tagged = 0;
+        String cursor = null;
+        CursorResponse<ArticleContent> page;
+
+        do {
+            page = articleService.findLatestArticles(sourceId.get(), publishedFrom, cursor, PAGE_SIZE);
+            List<GeekNewsTag> tags = page.items().stream()
+                    .filter(content -> matcher.matches(content.title(), content.summary()))
+                    .map(content -> new GeekNewsTag(content.id(), keywordId, content.publishedAt()))
+                    .toList();
+            tagged += geekNewsTagRepository.saveAll(tags).size();
+            cursor = page.nextCursor();
+        } while (page.hasNext());
+        return tagged;
     }
 
     /**

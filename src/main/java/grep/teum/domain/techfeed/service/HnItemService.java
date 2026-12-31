@@ -1,5 +1,6 @@
 package grep.teum.domain.techfeed.service;
 
+import grep.teum.domain.keyword.service.KeywordMatcher;
 import grep.teum.domain.keyword.service.KeywordService;
 import grep.teum.domain.techfeed.dto.CollectedHnItem;
 import grep.teum.domain.techfeed.dto.HnItemSaveResult;
@@ -56,6 +57,16 @@ public class HnItemService {
         return hnItemRepository.findAllByHnIdIn(hnIds).stream()
                 .map(HnItem::getHnId)
                 .collect(Collectors.toSet());
+    }
+
+    @Transactional
+    public int tagSavedItems(Long keywordId) {
+        KeywordMatcher matcher = keywordService.getMatcherOf(keywordId);
+        List<HnItemTag> tags = hnItemRepository.findAll().stream()
+                .filter(item -> matcher.matches(item.getTitle(), ""))
+                .map(item -> new HnItemTag(item, keywordId))
+                .toList();
+        return hnItemTagRepository.saveAll(tags).size();
     }
 
     /**

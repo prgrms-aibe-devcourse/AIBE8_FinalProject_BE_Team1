@@ -16,7 +16,7 @@ public interface KeywordMapper {
     @Mapping(target = "keywordId", source = "keyword.id")
     @Mapping(target = "word", source = "keyword.displayWord")
     @Mapping(target = "category", source = "keyword.category")
-    @Mapping(target = "userAdded", constant = "false")
+    @Mapping(target = "userAdded", source = "keyword.userAdded")
     SubscriptionItem toSubscriptionItem(Subscription subscription);
 
     List<SubscriptionItem> toSubscriptionItemList(List<Subscription> subscriptions);

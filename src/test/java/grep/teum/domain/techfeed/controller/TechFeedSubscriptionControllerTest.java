@@ -80,14 +80,15 @@ class TechFeedSubscriptionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.limit").value(10))
                 .andExpect(jsonPath("$.subscriptions[0].keywordId").value(keyword.keywordId()))
+                .andExpect(jsonPath("$.subscriptions[0].userAdded").value(false))
                 .andExpect(jsonPath("$.subscriptions.length()").value(1));
     }
 
     @Test
-    void 없는_단어는_404_빈_단어는_400이다() throws Exception {
-        subscribe("없는키워드zz")
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("KEYWORD_NOT_FOUND_EXCEPTION"));
+    void 등록할_수_없는_단어와_빈_단어는_400이다() throws Exception {
+        subscribe("2026!!")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("KEYWORD_LETTER_REQUIRED_EXCEPTION"));
         subscribe(" ").andExpect(status().isBadRequest());
     }
 

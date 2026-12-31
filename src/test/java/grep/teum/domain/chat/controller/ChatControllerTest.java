@@ -77,6 +77,36 @@ class ChatControllerTest {
     }
 
     @Test
+    void 익명_이름이_달라도_내가_쓴_글만_mine이_true이다() throws Exception {
+        // given
+        chatMessageRepository.save(new ChatMessage(MEMBER_ID, "어제의 자바", "어제 쓴 글"));
+        chatMessageRepository.save(new ChatMessage(OTHER_MEMBER_ID, "배고픈 자바", "남이 쓴 글"));
+        ResultActions sent = sendMessage("오늘 쓴 글");
+
+        // when
+        ResultActions result = mockMvc.perform(get("/api/public/chat/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(MEMBER_ID, "USER")));
+
+        // then
+        sent.andExpect(jsonPath("$.mine").value(true));
+        result.andExpect(jsonPath("$.items[-3].mine").value(true))
+                .andExpect(jsonPath("$.items[-2].mine").value(false))
+                .andExpect(jsonPath("$.items[-1].mine").value(true));
+    }
+
+    @Test
+    void 로그인하지_않고_조회하면_mine이_false이다() throws Exception {
+        // given
+        saveMessages(MEMBER_ID, 1);
+
+        // when
+        ResultActions result = mockMvc.perform(get("/api/public/chat/messages"));
+
+        // then
+        result.andExpect(jsonPath("$.items[-1].mine").value(false));
+    }
+
+    @Test
     void 욕설은_별표로_저장되어_응답과_조회에_똑같이_나온다() throws Exception {
         // when
         ResultActions sent = sendMessage("야 씨1발 뭐해");

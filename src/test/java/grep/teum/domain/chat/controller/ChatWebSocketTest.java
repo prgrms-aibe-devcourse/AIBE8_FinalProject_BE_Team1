@@ -69,7 +69,7 @@ class ChatWebSocketTest {
     }
 
     @Test
-    void 비로그인_연결_두_개가_새_메시지를_받고_회원_번호는_없다() throws Exception {
+    void 비로그인_연결_두_개가_새_메시지를_받고_mine은_false이고_회원_번호는_없다() throws Exception {
         // given
         BlockingQueue<String> first = connect(allowedOrigin);
         BlockingQueue<String> second = connect(allowedOrigin);
@@ -83,6 +83,7 @@ class ChatWebSocketTest {
 
         // then
         Map<String, Object> saved = JsonPath.read(response, "$");
+        saved.put("mine", false);
         for (BlockingQueue<String> received : List.of(first, second)) {
             String message = received.poll(3, TimeUnit.SECONDS);
             assertThat(message).isNotNull();
