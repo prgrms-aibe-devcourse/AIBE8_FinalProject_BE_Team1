@@ -83,10 +83,11 @@ class SubscriptionControllerTest {
     }
 
     @Test
-    void 목록에_없는_단어는_404() throws Exception {
-        subscribe("목록에없는단어")
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("KEYWORD_NOT_FOUND_EXCEPTION"));
+    void 숫자나_특수문자만으로_된_새_단어는_400과_이유() throws Exception {
+        subscribe("2026!!")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("KEYWORD_LETTER_REQUIRED_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("특수문자나 숫자만으로 된 단어는 구독할 수 없습니다."));
     }
 
     @Test
@@ -97,10 +98,11 @@ class SubscriptionControllerTest {
     }
 
     @Test
-    void 단어가_25자면_길이_검사를_통과한다() throws Exception {
-        subscribe("가".repeat(25))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("KEYWORD_NOT_FOUND_EXCEPTION"));
+    void 공백을_빼고_20자를_넘는_새_단어는_400과_이유() throws Exception {
+        subscribe("가".repeat(21))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("KEYWORD_LENGTH_INVALID_EXCEPTION"))
+                .andExpect(jsonPath("$.message").value("구독할 단어는 공백을 빼고 2~20자로 입력해 주세요."));
     }
 
     @Test

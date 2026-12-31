@@ -124,11 +124,11 @@ class SubscriptionServiceTest {
     }
 
     @Test
-    void 목록에_없는_단어는_키워드_없음() {
-        assertThatThrownBy(() -> subscriptionService.subscribe(MEMBER_ID, "목록에없는단어"))
+    void 등록할_수_없는_단어를_구독하면_예외이고_행이_생기지_않는다() {
+        assertThatThrownBy(() -> subscriptionService.subscribe(MEMBER_ID, "가"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.KEYWORD_NOT_FOUND_EXCEPTION);
+                .isEqualTo(ErrorCode.KEYWORD_LENGTH_INVALID_EXCEPTION);
         assertThat(subscriptionRows()).isZero();
     }
 

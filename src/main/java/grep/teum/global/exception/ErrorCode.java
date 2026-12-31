@@ -116,6 +116,8 @@ public enum ErrorCode {
     // 뉴스·키워드 (태민)
     KEYWORD_CATEGORY_NOT_ALLOWED_EXCEPTION(HttpStatus.BAD_REQUEST, "키워드 카테고리에 기타(ETC)는 쓸 수 없습니다."),
     KEYWORD_TERM_DUPLICATED_EXCEPTION(HttpStatus.INTERNAL_SERVER_ERROR, "단어나 별칭 하나가 키워드 두 개를 가리킵니다."),
+    KEYWORD_LENGTH_INVALID_EXCEPTION(HttpStatus.BAD_REQUEST, "구독할 단어는 공백을 빼고 2~20자로 입력해 주세요."),
+    KEYWORD_LETTER_REQUIRED_EXCEPTION(HttpStatus.BAD_REQUEST, "특수문자나 숫자만으로 된 단어는 구독할 수 없습니다."),
     KEYWORD_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독할 수 있는 키워드가 아닙니다."),
     SUBSCRIPTION_LIMIT_EXCEEDED_EXCEPTION(HttpStatus.CONFLICT, "구독은 10개까지 할 수 있습니다."),
     SUBSCRIPTION_NOT_FOUND_EXCEPTION(HttpStatus.NOT_FOUND, "구독하지 않은 키워드입니다."),
