@@ -107,11 +107,11 @@ class TechFeedSubscriptionServiceTest {
     }
 
     @Test
-    void 키워드_파일에_없는_단어는_구독할_수_없다() {
-        assertThatThrownBy(() -> techFeedSubscriptionService.subscribe(MEMBER_ID, "없는키워드zz"))
+    void 등록할_수_없는_단어는_구독할_수_없다() {
+        assertThatThrownBy(() -> techFeedSubscriptionService.subscribe(MEMBER_ID, "가"))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
-                .isEqualTo(ErrorCode.KEYWORD_NOT_FOUND_EXCEPTION);
+                .isEqualTo(ErrorCode.KEYWORD_LENGTH_INVALID_EXCEPTION);
     }
 
     @Test
