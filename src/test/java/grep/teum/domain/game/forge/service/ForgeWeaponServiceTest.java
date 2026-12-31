@@ -110,7 +110,7 @@ class ForgeWeaponServiceTest {
         ForgeWeaponResponse epic = weapons.get(1);
         assertThat(epic.representative()).isFalse();
         assertThat(epic.nextCost()).isEqualTo(ForgeRule.enhanceCost(Rarity.EPIC, 10));
-        assertThat(epic.nextChances()).isEqualTo(new ForgeWeaponResponse.Chances(297, 525, 120, 25, 33));
+        assertThat(epic.nextChances()).isEqualTo(new ForgeWeaponResponse.Chances(297, 555, 90, 25, 33));
         assertThat(weapons.getFirst().representative()).isTrue();
         assertThat(weapons.getFirst().name()).isEqualTo("녹슨 장검");
     }
@@ -376,6 +376,18 @@ class ForgeWeaponServiceTest {
         forgeWeaponService.unlock(memberId, weapon.getId());
         forgeWeaponService.sell(memberId, weapon.getId());
         assertThat(weaponRepository.findById(weapon.getId())).isEmpty();
+    }
+
+    @Test
+    void 강화로_플러스20이_되면_자동으로_잠겨_팔_수_없다() {
+        raiseStarter(ForgeRule.MAX_LEVEL - 1);
+        assertThat(weaponRepository.findById(starterId).orElseThrow().isLocked())
+                .isFalse();
+
+        assertThat(forgeWeaponService.enhance(memberId, starterId).weapon().locked())
+                .isTrue();
+        assertThat(errorOf(() -> forgeWeaponService.sell(memberId, starterId)))
+                .isEqualTo(ErrorCode.FORGE_WEAPON_LOCKED_EXCEPTION);
     }
 
     @Test

@@ -63,7 +63,7 @@ class ForgeControllerTest {
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].cost").value(130))
                 .andExpect(jsonPath("$.rarities[2].enhanceTable[0].success").value(765))
                 .andExpect(jsonPath("$.chanceTotal").value(1000))
-                .andExpect(jsonPath("$.weaponLimit").value(5))
+                .andExpect(jsonPath("$.weaponLimit").value(10))
                 .andExpect(jsonPath("$.powerBonusTotal").value(1000))
                 .andExpect(jsonPath("$.powerBonusPerMastery").value(4))
                 .andExpect(jsonPath("$.duel.limitPerDay").value(10))

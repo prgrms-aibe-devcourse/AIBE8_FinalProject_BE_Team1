@@ -51,13 +51,30 @@ public class ChatRoomService {
     public List<ChatRoomResponse> getRooms(Long memberId) {
         List<ChatRoomUnreadCount> rooms = chatRoomRepository.findUnreadCounts(memberId);
         Map<Long, String> nicknames = memberService.findNicknames(
-                rooms.stream().map(ChatRoomUnreadCount::memberId).toList());
+                Stream.concat(Stream.of(memberId), rooms.stream().map(ChatRoomUnreadCount::memberId))
+                        .toList());
+        Map<Long, ChatRoomMessage> lastMessages =
+                chatRoomMessageRepository
+                        .findLastMessages(
+                                rooms.stream().map(ChatRoomUnreadCount::roomId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(
+                                message -> message.getChatRoom().getId(), message -> message));
         Set<Long> friendshipIds = friendService.findFriendshipIds(memberId);
         return rooms.stream()
                 .map(room -> {
                     String nickname = nicknames.get(room.memberId());
                     boolean active = nickname != null && friendshipIds.contains(room.friendshipId());
-                    return new ChatRoomResponse(room.roomId(), room.memberId(), nickname, room.unreadCount(), active);
+                    // 볼 수 있는 메시지가 있는 방만 목록에 나오므로 마지막 메시지가 꼭 있다
+                    ChatRoomMessage last = lastMessages.get(room.roomId());
+                    Long receiverId = last.getSenderId().equals(memberId) ? room.memberId() : memberId;
+                    return new ChatRoomResponse(
+                            room.roomId(),
+                            room.memberId(),
+                            nickname,
+                            room.unreadCount(),
+                            active,
+                            toResponse(last, receiverId, nicknames.get(last.getSenderId())));
                 })
                 .toList();
     }
@@ -65,13 +82,6 @@ public class ChatRoomService {
     @Transactional
     public void markRoomAsRead(Long memberId, Long roomId, Long messageId) {
         updateLastRead(getRoom(memberId, roomId).getId(), memberId, messageId);
-    }
-
-    @Transactional
-    public void markAsRead(Long memberId, Long friendId, Long messageId) {
-        chatRoomRepository
-                .findLatestIdBetween(memberId, friendId)
-                .ifPresent(roomId -> updateLastRead(roomId, memberId, messageId));
     }
 
     // 그 방에 실제로 있는 메시지까지만 읽은 것으로 저장한다. 없는 큰 번호를 저장하면 앞으로 올 메시지도 읽은 것이 된다
@@ -89,15 +99,6 @@ public class ChatRoomService {
                 .filter(found -> found.hasMember(memberId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.CHAT_ROOM_NOT_FOUND_EXCEPTION));
         leave(room, memberId);
-    }
-
-    // READ_COMMITTED: leaveRoomById와 같다
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void leaveRoom(Long memberId, Long friendId) {
-        chatRoomRepository
-                .findLatestIdBetween(memberId, friendId)
-                .flatMap(chatRoomRepository::findByIdForUpdate)
-                .ifPresent(room -> leave(room, memberId));
     }
 
     // 상대의 목록과 대화는 그대로 둔다. 두 사람 모두에게 남은 메시지가 없을 때만 방을 지운다.
@@ -219,14 +220,7 @@ public class ChatRoomService {
         chatRoomRepository.deleteAllByIdInBatch(emptyRoomIds);
     }
 
-    // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않고 두 사람의 대화방만 찾는다
-    public CursorResponse<ChatRoomMessageResponse> getMessages(Long memberId, Long friendId, Long cursor) {
-        return chatRoomRepository
-                .findLatestIdBetween(memberId, friendId)
-                .map(roomId -> getRoomMessages(memberId, roomId, cursor))
-                .orElseGet(CursorResponse::empty);
-    }
-
+    // 친구를 끊어도 지난 대화는 볼 수 있어서 친구인지 확인하지 않는다
     public CursorResponse<ChatRoomMessageResponse> getRoomMessages(Long memberId, Long roomId, Long cursor) {
         ChatRoom room = getRoom(memberId, roomId);
         long beforeId = cursor == null ? Long.MAX_VALUE : cursor;

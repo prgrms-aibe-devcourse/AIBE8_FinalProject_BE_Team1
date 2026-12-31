@@ -47,9 +47,9 @@ class ForgeRuleTest {
     void 에픽은_기준표를_그대로_쓰고_성공의_10퍼센트는_도약이다() {
         assertThat(ForgeRule.chancesAt(Rarity.EPIC, 5)).containsExactly(558, 375, 0, 5, 62);
         assertThat(ForgeRule.chancesAt(Rarity.EPIC, 9)).containsExactly(360, 580, 0, 20, 40);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 10)).containsExactly(297, 525, 120, 25, 33);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 18)).containsExactly(81, 605, 240, 65, 9);
-        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 19)).containsExactly(65, 615, 250, 70, 0);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 10)).containsExactly(297, 555, 90, 25, 33);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 18)).containsExactly(81, 665, 180, 65, 9);
+        assertThat(ForgeRule.chancesAt(Rarity.EPIC, 19)).containsExactly(65, 677, 188, 70, 0);
         assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 1)).isEqualTo(130);
         assertThat(ForgeRule.enhanceCost(Rarity.EPIC, 19)).isEqualTo(3_000_000);
     }

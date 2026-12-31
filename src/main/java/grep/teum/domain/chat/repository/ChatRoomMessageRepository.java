@@ -16,6 +16,12 @@ public interface ChatRoomMessageRepository extends JpaRepository<ChatRoomMessage
     List<ChatRoomMessage> findAllByChatRoomIdAndIdGreaterThanAndIdLessThanOrderByIdDesc(
             Long chatRoomId, Long afterId, Long beforeId, Limit limit);
 
+    @Query("""
+            select m from ChatRoomMessage m
+            where m.id in (
+                select max(l.id) from ChatRoomMessage l where l.chatRoom.id in :chatRoomIds group by l.chatRoom.id)""")
+    List<ChatRoomMessage> findLastMessages(Collection<Long> chatRoomIds);
+
     @Query("select m.chatRoom.id from ChatRoomMessage m where m.id = :messageId")
     Optional<Long> findChatRoomIdById(Long messageId);
 

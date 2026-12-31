@@ -14,13 +14,6 @@ import org.springframework.data.jpa.repository.Query;
 // 두 회원 id는 어느 순서로 넘겨도 된다. 작은 id를 앞 칸에 맞추는 일은 쿼리가 한다
 public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
 
-    // 다시 친구가 된 두 사람은 대화방이 여러 개일 수 있다. 가장 최근 방을 찾는다
-    @Query("""
-            select max(r.id) from ChatRoom r
-            where r.lowMemberId = least(:memberId, :otherMemberId)
-            and r.highMemberId = greatest(:memberId, :otherMemberId)""")
-    Optional<Long> findLatestIdBetween(Long memberId, Long otherMemberId);
-
     @Query("select r.id from ChatRoom r where r.friendshipId = :friendshipId")
     Optional<Long> findIdByFriendshipId(Long friendshipId);
 
